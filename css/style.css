@@ -170,6 +170,7 @@ h2.secao{scroll-margin-top:84px}
 .aprecos b{font-variant-numeric:tabular-nums}
 .asin{margin:6px 0 0;font-size:13.5px;line-height:1.55}
 .asin[hidden]{display:none}
+.atrad{display:block;margin-top:6px;color:var(--muted);font-size:12px;font-style:italic}
 .asin.vazia{color:var(--muted);font-style:italic}
 .ac .acts{margin-top:8px}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:var(--radius-s);padding:9px 15px;font-size:14px;font-weight:600}

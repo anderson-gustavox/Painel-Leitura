@@ -117,8 +117,12 @@
           Livros.info(i.isbn).then(inf => {
             vs.disabled = false; sin.dataset.ok = '1';
             quem.textContent = [inf.autores, inf.editora].filter(Boolean).join(' · ');
-            if (inf.sinopse) { sin.textContent = inf.sinopse; sin.className = 'asin'; }
-            else sin.textContent = 'Sinopse em português não encontrada. Dá para ver na Amazon.';
+            if (inf.sinopse) {
+              sin.textContent = inf.sinopse; sin.className = 'asin';
+              const aviso = inf.traduzida ? 'Traduzida automaticamente do ' + Livros.nomeLingua(inf.traduzida) + '.'
+                : inf.original ? 'Não consegui traduzir: texto original em ' + Livros.nomeLingua(inf.original) + '.' : '';
+              if (aviso) { const sm = document.createElement('small'); sm.className = 'atrad'; sm.textContent = aviso; sin.appendChild(sm); }
+            } else sin.textContent = 'Sinopse não encontrada. Dá para ver na Amazon.';
           });
         });
         acts.appendChild(vs);

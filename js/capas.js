@@ -1,7 +1,7 @@
 'use strict';
 // ===== Capas e informações do livro pelo ISBN (usado no controle de estoque e na análise por XML) =====
 // Capa: Amazon, Google Livros e Open Library, nessa ordem.
-// Sinopse: Google Livros, BrasilAPI e Open Library, consultados juntos.
+// Sinopse: Google Livros, BrasilAPI e Open Library, consultados juntos; se não houver em português, é traduzida.
 // O resultado fica guardado no navegador (localStorage), então o mesmo ISBN abre na hora da próxima vez.
 
 // Deixa só dígitos (e X); devolve null se não tiver cara de ISBN (10 ou 13).
@@ -148,22 +148,80 @@ const Livros = (() => {
     return pt >= 3 && pt > en && pt > es;
   }
 
-  // {sinopse, autores, editora}: as três fontes são consultadas ao mesmo tempo; vale a primeira que tiver, nessa ordem.
-  const info = memo('info3', filaInfo, v => !!(v && v.sinopse), async isbn => {
+  // Tradução automática para português: Google Tradutor; se ele recusar, MyMemory. Devolve {texto, de} ou null.
+  // Os textos vão em pedaços (cortados no fim das frases) porque os tradutores têm limite de tamanho.
+  function pedacos(t, max) {
+    const frases = t.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [t];
+    const out = [];
+    let cur = '';
+    frases.forEach(f => {
+      while (f.length > max) { out.push(f.slice(0, max)); f = f.slice(max); }
+      if ((cur + f).length > max) { if (cur) out.push(cur); cur = f; } else cur += f;
+    });
+    if (cur.trim()) out.push(cur);
+    return out.map(x => x.trim()).filter(Boolean);
+  }
+  async function tradGoogle(t) {
+    const ps = await Promise.all(pedacos(t, 1500).map(async q => {
+      const r = await fetch('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=pt&q=' + encodeURIComponent(q));
+      if (!r.ok) throw new Error('google ' + r.status);
+      const j = await r.json(), x = Array.isArray(j[0]) ? j[0] : j;
+      return {texto: String(x[0] || ''), de: String(x[1] || '')};
+    }));
+    return {texto: ps.map(x => x.texto).join(' '), de: ps[0] && ps[0].de};
+  }
+  async function tradMyMemory(t, de) {
+    const ps = await Promise.all(pedacos(t, 450).map(async q => {
+      const r = await fetch('https://api.mymemory.translated.net/get?mt=1&langpair=' + (de || 'en') + '|pt-BR&q=' + encodeURIComponent(q));
+      const j = r.ok ? await r.json() : null;
+      if (!j || j.responseStatus !== 200 || !j.responseData || !j.responseData.translatedText) throw new Error('mymemory');
+      return j.responseData.translatedText;
+    }));
+    return {texto: ps.join(' '), de: de || 'en'};
+  }
+  async function traduzir(t, de) {
+    for (const f of [() => tradGoogle(t), () => tradMyMemory(t, de)]) {
+      try { const r = await f(); if (r.texto && emPortugues(r.texto)) return r; } catch (e) {}
+    }
+    return null;
+  }
+  function lingua(t) {
+    const ps = t.toLowerCase().match(/[a-zà-úç]+/g) || [];
+    let en = 0, es = 0;
+    ps.forEach(w => { if (EN.has(w)) en++; if (ES.has(w)) es++; });
+    return es > en ? 'es' : 'en';
+  }
+
+  // {sinopse, autores, editora, traduzida, original}: as três fontes são consultadas ao mesmo tempo.
+  // Sinopse: a primeira em português; se nenhuma estiver, a primeira que houver, traduzida para o português.
+  // traduzida: língua de origem ('en', 'es'...) quando foi traduzida; original: 'en'... quando não deu para traduzir.
+  const info = memo('info4', filaInfo, v => !!(v && v.sinopse), async isbn => {
     const [gl, br, ol] = await Promise.all([google(isbn), json('https://brasilapi.com.br/api/isbn/v1/' + isbn), openLibrary(isbn)]);
-    const out = {sinopse: '', autores: '', editora: ''};
+    const out = {sinopse: '', autores: '', editora: '', traduzida: '', original: ''};
     const limpa = v => String(v || '').replace(/<[^>]+>/g, ' ').replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1').replace(/\s+/g, ' ').trim(); // tira HTML e marcação **negrito**
-    const junta = (k, v) => { v = limpa(v); if (!out[k] && v && (k !== 'sinopse' || emPortugues(v))) out[k] = v; };
+    const junta = (k, v) => { v = limpa(v); if (!out[k] && v) out[k] = v; };
     const autores = a => Array.isArray(a) ? a.filter(Boolean).join(', ') : '';
-    gl.forEach(v => { junta('sinopse', v.description); junta('autores', autores(v.authors)); junta('editora', v.publisher); });
-    if (br) { junta('sinopse', br.synopsis); junta('autores', autores(br.authors)); junta('editora', br.publisher); }
-    junta('sinopse', ol);
+    const sinopses = [];
+    gl.forEach(v => { sinopses.push(v.description); junta('autores', autores(v.authors)); junta('editora', v.publisher); });
+    if (br) { sinopses.push(br.synopsis); junta('autores', autores(br.authors)); junta('editora', br.publisher); }
+    sinopses.push(ol);
+    const lista = sinopses.map(limpa).filter(t => t.length > 20);
+    const pt = lista.find(emPortugues);
+    if (pt) out.sinopse = pt;
+    else if (lista.length) {
+      const orig = lista[0], tr = await traduzir(orig, lingua(orig));
+      if (tr) { out.sinopse = tr.texto; out.traduzida = tr.de || lingua(orig); }
+      else { out.sinopse = orig; out.original = lingua(orig); }
+    }
     return out;
   });
 
+  const LINGUAS = {en: 'inglês', es: 'espanhol', fr: 'francês', it: 'italiano', de: 'alemão'};
+  const nomeLingua = c => LINGUAS[String(c || '').slice(0, 2)] || 'outra língua';
+
   const amazon = isbn => 'https://www.amazon.com.br/s?k=' + isbn + '&i=stripbooks';
 
-  return {capa, info, amazon};
+  return {capa, info, amazon, nomeLingua};
 })();
 
 // Janela no meio da tela com a capa grande; embaixo o título e os pares [rótulo, valor].
