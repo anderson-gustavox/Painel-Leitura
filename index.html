@@ -7,19 +7,22 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<main>
+<header class="top"><div class="top-in">
+<div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z"/><path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/></svg></span>Painel Leitura</div>
 <nav>
 <a id="nPrec" href="#precificacao" title="Calcula custo real e preço de venda a partir do XML da nota de compra">Precificação por XML</a>
 <a id="nConf" href="#conferencia" title="Confere fisicamente os livros bipados com o XML de uma nota emitida">Conferência de nota</a>
 <a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora">Controle de estoque</a>
 </nav>
+</div></header>
+<main>
 
 <!-- ===== Precificação ===== -->
 <section id="v-prec">
 <h1>Precificação por XML</h1>
 <p class="sub">Suba o XML da nota fiscal e veja custo real e preço de venda sugerido.</p>
 
-<div class="card drop" id="drop" title="Carrega o XML da nota de compra para calcular custo e preço de venda">Clique aqui ou arraste o XML da nota
+<div class="card drop" id="drop" title="Carrega o XML da nota de compra para calcular custo e preço de venda"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o XML da nota</strong><span class="hint">Arquivo .xml da nota de compra</span>
 <input type="file" id="file" accept=".xml,text/xml,application/xml" hidden>
 <div class="err" id="err"></div></div>
 
@@ -35,6 +38,8 @@
 <div><label for="pct">Desconto aplicado aos itens sem desconto (%)</label><input type="number" id="pct" step="0.01" min="0" max="100" title="Desconto usado nos itens que não trazem desconto próprio no XML. Vem do total da nota, mas pode ser corrigido"></div>
 <div><label for="mult">Multiplicador do preço de venda</label><input type="number" id="mult" step="0.01" min="0" value="2" title="Preço de venda = custo real × este número (2 = o dobro do custo)"></div>
 <label class="chk" title="Arredonda o preço de venda sugerido para terminar em ,90"><input type="checkbox" id="r90"> Arredondar para ,90</label>
+</div>
+<div class="acts">
 <button id="exp" title="Baixa uma planilha Excel com os preços finais, o desconto ao cliente e a margem">Exportar planilha</button>
 <button id="exp2" title="Baixa o arquivo CSV (MS-DOS) do modelo promoção: coluna A com o ISBN, B vazia e C com o preço sem vírgula (59,90 vira 5990)">Exportar planilha promoção</button>
 <button id="clr" class="sec" title="Descarta os preços que você digitou e volta ao valor sugerido">Voltar aos preços sugeridos</button>
@@ -52,7 +57,7 @@
 <section id="v-conf" hidden>
 <h1>Conferência física da nota</h1>
 <p class="sub">Suba o XML da nota emitida e bipe os livros para conferir o que está saindo.</p>
-<div class="card drop" id="cdrop" title="Carrega o XML da nota (devolução etc.) para conferir contra o físico">Clique aqui ou arraste o XML da nota emitida
+<div class="card drop" id="cdrop" title="Carrega o XML da nota (devolução etc.) para conferir contra o físico"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o XML da nota emitida</strong><span class="hint">Arquivo .xml da nota que vai sair</span>
 <input type="file" id="cfile" accept=".xml,text/xml,application/xml" hidden>
 <div class="err" id="cerr"></div></div>
 <div id="cout" hidden>
@@ -86,28 +91,30 @@
 <section id="v-est" hidden>
 <h1>Controle de estoque / estoque antigo</h1>
 <p class="sub">Suba a planilha de estoque do sistema base, escolha o ano e veja o custo por editora.</p>
-<div class="card drop" id="edrop" title="Carrega a planilha Excel (.xlsx) de estoque gerada pelo sistema base">Clique aqui ou arraste a planilha de estoque (.xlsx)
+<div class="card drop" id="edrop" title="Carrega a planilha Excel (.xlsx) de estoque gerada pelo sistema base"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste a planilha de estoque</strong><span class="hint">Arquivo .xlsx gerado pelo sistema base</span>
 <input type="file" id="efile" accept=".xlsx,.xls" hidden>
 <div class="msg" id="emsg"></div></div>
 <div id="eout" hidden>
 <div class="card">
 <label>Ano da última entrada</label>
-<div id="eyears" class="ctrl" style="margin:4px 0 0"></div>
+<div id="eyears" class="chips"></div>
 <div class="ctrl">
 <div><label for="em1">Do mês</label><select id="em1" title="Primeiro mês do período (vale quando um ano está escolhido)"></select></div>
 <div><label for="em2">Até o mês</label><select id="em2" title="Último mês do período. Para o ano todo, use Jan até Dez"></select></div>
 <div><label for="etp">Tipo de estoque</label><select id="etp" title="Escolhe se conta o estoque total, só o próprio ou só o consignado"><option value="t">Todos (próprio + consignado)</option><option value="p">Só próprio</option><option value="c">Só consignado</option></select></div>
 <div><label for="eq">Buscar editora</label><input class="tx" id="eq" title="Filtra os cards pelo nome da editora"></div>
 </div>
-<div class="stats" id="esum" style="margin-top:12px"></div>
+<div class="stats" id="esum" style="margin-top:16px"></div>
 </div>
 <div id="ecards" class="cards"></div>
 <div id="edet" hidden>
 <div class="card">
 <button id="eback" class="sec" title="Volta para os cards das editoras">← Voltar</button>
-<h2 id="etitle" style="margin:10px 0 2px"></h2><div class="sub" id="edsub" style="margin:0 0 10px"></div>
+<div class="dhead"><h2 id="etitle"></h2><div class="sub" id="edsub" style="margin:0"></div></div>
+<div class="acts">
 <button id="eexp" title="Baixa a planilha de devolução de consignação (modelo .xls) com os produtos desta editora, a quantidade do filtro atual e o custo unitário">Exportar planilha de devolução</button>
 <button id="epro" title="Baixa o arquivo CSV (MS-DOS) do modelo promoção com o preço de custo arredondado para cima no ,99 (35,32 vira 35,99; 36,00 vira 36,99). Coluna A com o ISBN, B vazia e C com o preço sem vírgula">Exportar planilha de promoção (preço de custo)</button>
+</div>
 <div class="err" id="edmsg"></div>
 </div>
 <div class="wrap"><table>
