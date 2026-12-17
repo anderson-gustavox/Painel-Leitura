@@ -118,6 +118,7 @@
     $('edrows').replaceChildren(frag);
     $('eexp').onclick = () => eExport(o, its);
     $('epro').onclick = () => ePromo(o, its);
+    $('ecol').onclick = () => eColeta(o, its);
   }
 
   // ===== Capas pelo ISBN =====
@@ -227,6 +228,20 @@
       const b = new Blob([XLSX.write(wb, {type: 'array', bookType: 'xls'})], {type: 'application/vnd.ms-excel'});
       const per = eY > 0 ? eY : eY === 0 ? 'sem-data' : 'todos';
       baixar(b, 'devolucao-' + nrm(o.ed).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + per + '.xls');
+    } catch (e) { $('edmsg').textContent = 'Não consegui gerar a planilha (' + ((e && e.message) || 'erro') + ').'; }
+  }
+
+  // Planilha de coleta: ISBN, descrição, localização e quantidade total (próprio + consignado), na ordem da localização.
+  function eColeta(o, its) {
+    try {
+      const H = ['ISBN', 'Descrição', 'Localização', 'Quantidade'];
+      const rows = its.map(({r}) => ({'ISBN': r.isbn, 'Descrição': r.desc, 'Localização': r.loc || 'Sem localização', 'Quantidade': r.et || 0}));
+      const wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(rows, {header: H});
+      ws['!cols'] = [{wch: 16}, {wch: 50}, {wch: 22}, {wch: 12}];
+      XLSX.utils.book_append_sheet(wb, ws, 'Coleta');
+      const b = new Blob([XLSX.write(wb, {type: 'array', bookType: 'xlsx'})], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const per = eY > 0 ? eY : eY === 0 ? 'sem-data' : 'todos';
+      baixar(b, 'coleta-' + nrm(o.ed).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + per + '.xlsx');
     } catch (e) { $('edmsg').textContent = 'Não consegui gerar a planilha (' + ((e && e.message) || 'erro') + ').'; }
   }
 
