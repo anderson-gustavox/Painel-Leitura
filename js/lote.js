@@ -115,7 +115,8 @@
       n, cl, tipo, arquivo, cancelada: /cancelad/i.test(arquivo),
       qtd: n.itens.reduce((s, i) => s + i.qtd, 0),
       nomes: n.itens.map(i => nrm(i.nome)),
-      bases: n.itens.map(i => tituloBase(i.nome)),
+      // Itens que entram no cruzamento com a lista de faltas: só compra e consignação (pelo CFOP do item).
+      chega: n.itens.map(i => { const c = Cfop.buscar(i.cfop); return !!c && (c.tipo === 'compra' || c.tipo === 'consignacao'); }),
       digs: n.itens.map(i => [...new Set([i.isbn, i.ean, i.cod].map(digitos).filter(Boolean))]),
       faltas: new Map(),
       codigos: n.itens.map(i => [i.isbn, i.ean, i.cod].filter(Boolean).join(' ')),
@@ -269,8 +270,7 @@
       x.exp = exp; aberta = x; outDoLote = true;
       x.el.classList.add('aberta'); x.btn.textContent = 'Fechar nota'; x.btn.classList.add('sec');
       Analise.mostrar(x.n);
-      Analise.etiquetar(new Map([...x.faltas].map(([k, f]) => [k, '★ Lista de faltas' + (f.rank != null ? ' · #' + f.rank + ' no ranking' : '')
-        + (f.tipo === 'titulo' ? ' · mesmo título, outro ISBN' : '')])));
+      Analise.etiquetar(new Map([...x.faltas].map(([k, f]) => [k, '★ Lista de faltas' + (f.rank != null ? ' · #' + f.rank + ' no ranking' : '')])));
     }
     Analise.marcar(ks || []);
     if (!ks || !ks.length) x.el.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -289,13 +289,11 @@
 
   // ----- Lista de falta dos mais vendidos -----
   // Cruza cada livro da lista com os itens das notas: primeiro pelo código de barras (ISBN/EAN);
-  // se não achar, pelo título principal igual, marcado à parte como "mesmo título, outro ISBN" (pode ser outra edição).
+  // Só pelo código de barras (ISBN/EAN igual nos dois) e só com itens de compra ou consignação: o objetivo é saber
+  // se o livro que falta vai chegar. Acerto de consignação fica de fora, porque é livro que já foi vendido.
   const FALTAS = '\u0000faltas'; // chave do filtro "com livros da lista de faltas"
   let faltas = null, ffiltro = 'isbn';
   function digitos(v) { return typeof v === 'number' ? String(Math.round(v)) : String(v == null ? '' : v).replace(/\D/g, ''); }
-  // Título principal: sem acento, pontuação, o que vem entre parênteses ou depois de " - "
-  // (ex.: "O Idiota - Edição Luxo" e "O idiota" viram os dois "o idiota").
-  function tituloBase(d) { return nrm(String(d).replace(/\(.*?\)/g, ' ').split(/\s[-–]\s/)[0]).replace(/[^a-z0-9]+/g, ' ').trim(); }
 
   async function carregarFaltas(f) {
     $('ferr').textContent = '';
@@ -337,37 +335,37 @@
       const cod = digitos(l[cCod]), desc = cDesc >= 0 ? String(l[cDesc]).trim() : '';
       if (!/^\d{8,14}$/.test(cod) && !desc) return;
       const rank = cRank >= 0 && l[cRank] !== '' && !isNaN(num(l[cRank])) ? num(l[cRank]) : null;
-      lista.push({cod, desc, rank, ordem: i, base: tituloBase(desc), achados: [], tipo: 'nao'});
+      lista.push({cod, desc, rank, ordem: i, achados: [], tipo: 'nao'});
     });
     const pos = f => f.rank == null ? Infinity : f.rank;
     return lista.sort((a, b) => pos(a) - pos(b) || a.ordem - b.ordem);
   }
 
   function cruzar() {
-    const idx = new Map(), porTitulo = new Map();
-    const pos = (m, c, v) => { if (!m.has(c)) m.set(c, []); m.get(c).push(v); };
+    const idx = new Map();
     notas.forEach(x => {
       x.faltas = new Map();
-      x.digs.forEach((ds, k) => ds.forEach(d => pos(idx, d, {x, k})));
-      x.bases.forEach((b, k) => { if (b.length >= 4) pos(porTitulo, b, {x, k}); });
+      if (x.cancelada) return;
+      x.digs.forEach((ds, k) => {
+        if (x.chega[k]) ds.forEach(d => { if (!idx.has(d)) idx.set(d, []); idx.get(d).push({x, k}); });
+      });
     });
     faltas.lista.forEach(f => {
-      let ach = f.cod ? idx.get(f.cod) || [] : [], tipo = 'isbn';
-      if (!ach.length) { ach = porTitulo.get(f.base) || []; tipo = 'titulo'; }
-      f.achados = ach; f.tipo = ach.length ? tipo : 'nao';
+      const ach = f.cod ? idx.get(f.cod) || [] : [];
+      f.achados = ach; f.tipo = ach.length ? 'isbn' : 'nao';
       ach.forEach(({x, k}) => { if (!x.faltas.has(k)) x.faltas.set(k, f); });
     });
   }
 
-  const SIT = {isbn: 'Estão nas notas', titulo: 'Mesmo título, outro ISBN', nao: 'Não estão nas notas', todos: 'Todos'};
+  const SIT = {isbn: 'Vão chegar', nao: 'Não estão nas notas', todos: 'Todos'};
   function renderFaltas() {
     $('fres').hidden = !faltas;
     if (!faltas) return;
     const L = faltas.lista, n = t => L.filter(f => f.tipo === t).length;
-    $('fres-sub').textContent = faltas.nome + ': ' + n('isbn') + ' de ' + L.length + ' livros da lista estão nestas notas'
-      + (n('titulo') ? ', e ' + n('titulo') + ' têm o mesmo título com outro ISBN (pode ser outra edição)' : '') + '.';
+    $('fres-sub').textContent = faltas.nome + ': ' + n('isbn') + ' de ' + L.length + ' livros da lista estão em notas de compra ou de consignação'
+      + ' (mesmo ISBN). Notas de acerto de consignação não entram, porque são livros que já foram vendidos.';
     const fc = document.createDocumentFragment();
-    ['isbn', 'titulo', 'nao', 'todos'].forEach(t => {
+    ['isbn', 'nao', 'todos'].forEach(t => {
       const c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (t === ffiltro ? ' on' : '');
       c.textContent = SIT[t] + ' (' + (t === 'todos' ? L.length : n(t)) + ')';
       c.addEventListener('click', () => { ffiltro = t; renderFaltas(); });
@@ -379,12 +377,12 @@
       const tr = document.createElement('tr'); tr.className = 'f-' + f.tipo;
       td(tr, f.rank != null ? nf(f.rank) : '—'); td(tr, f.cod || '—', 'l'); td(tr, f.desc, 'l d');
       const onde = td(tr, '', 'l onde');
-      if (!f.achados.length) onde.textContent = 'Não está nestas notas';
+      if (!f.achados.length) onde.textContent = 'Não está em nota de compra nem de consignação';
       f.achados.forEach(({x, k}) => {
         const i = x.n.itens[k], b = document.createElement('button');
         b.type = 'button'; b.className = 'nlink';
         b.textContent = 'Nota ' + (x.n.num || '—') + ' · ' + (x.n.emit || 'fornecedor?') + ' · ' + nf(i.qtd) + ' un. · ' + x.tipo.nome
-          + (f.tipo === 'titulo' ? ' · "' + i.nome + '", ISBN ' + (i.isbn || i.ean || i.cod) : '');
+;
         b.title = 'Abre esta nota direto neste livro';
         b.addEventListener('click', () => abrirDaFalta(x, k));
         onde.appendChild(b);
@@ -404,10 +402,9 @@
   function exportarFaltas() {
     const rows = faltas.lista.map(f => ({
       'Ranking': f.rank != null ? f.rank : '', 'Código de barras': f.cod, 'Descrição': f.desc,
-      'Situação': {isbn: 'Está nas notas', titulo: 'Mesmo título, outro ISBN', nao: 'Não está'}[f.tipo],
+      'Situação': f.tipo === 'isbn' ? 'Vai chegar' : 'Não está nas notas',
       'Quantidade nas notas': f.achados.reduce((s, {x, k}) => s + x.n.itens[k].qtd, 0),
-      'Notas': f.achados.map(({x, k}) => x.n.num + ' (' + x.n.emit + ', ' + nf(x.n.itens[k].qtd) + ' un., ' + x.tipo.nome
-        + (f.tipo === 'titulo' ? ', ISBN ' + (x.n.itens[k].isbn || x.n.itens[k].ean || x.n.itens[k].cod) : '') + ')').join('; ')
+      'Notas': f.achados.map(({x, k}) => x.n.num + ' (' + x.n.emit + ', ' + nf(x.n.itens[k].qtd) + ' un., ' + x.tipo.nome + ')').join('; ')
     }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Faltas x notas');

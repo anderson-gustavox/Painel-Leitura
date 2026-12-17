@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612175">
+<link rel="stylesheet" href="css/style.css?v=202612176">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -43,7 +43,7 @@
 <li>Arraste o arquivo .rar aqui embaixo, ou clique para escolher.</li>
 </ol>
 <p>Aparece uma lista com todas as notas do arquivo, com CFOP e natureza da operação. Clique em <b>Abrir nota</b> para ver a análise completa dela (conteúdo, quanto foi pago e precificação). Na pesquisa, digite um ISBN ou título para saber em qual nota o livro está: a nota é aberta direto nele.</p>
-<p>Para conferir vários livros de uma vez, coloque o Excel da <b>lista de falta dos mais vendidos</b> depois de abrir as notas: o painel cruza o ISBN e a descrição de cada livro da lista com os livros das notas e mostra em qual nota cada um está.</p>
+<p>Para conferir vários livros de uma vez, coloque o Excel da <b>lista de falta dos mais vendidos</b> depois de abrir as notas: o painel procura o ISBN de cada livro da lista nas notas de compra e de consignação e mostra em qual nota ele vai chegar. Notas de acerto de consignação ficam de fora, porque são livros que já foram vendidos.</p>
 <p class="hint">Também aceita .zip ou vários .xml de uma vez. Os arquivos são lidos no seu computador, nada é enviado.</p>
 </div>
 <div class="card drop" id="ldrop" title="Carrega o arquivo .rar com os XMLs baixados do Qive"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o arquivo .rar com os XMLs</strong><span class="hint">Arquivo .rar baixado do Qive (também aceita .zip ou vários .xml)</span>
@@ -64,7 +64,7 @@
 <div class="err" id="lnote"></div>
 <div class="drop fdrop" id="fdrop" title="Cruza a lista de falta dos mais vendidos com os livros destas notas"><input type="file" id="ffile" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
 <strong>Arraste aqui ou clique para colocar o Excel da lista de falta dos mais vendidos</strong>
-<span class="hint">O painel procura cada livro da lista (pelo ISBN e pela descrição) dentro das notas acima</span>
+<span class="hint">O painel procura o ISBN de cada livro da lista nas notas de compra e de consignação acima</span>
 <div class="err" id="ferr"></div></div>
 </div>
 
@@ -201,16 +201,16 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612175"></script>
-<script src="js/cfop-dados.js?v=202612175"></script>
-<script src="js/cfop.js?v=202612175"></script>
-<script src="js/capas.js?v=202612175"></script>
-<script src="js/nfe.js?v=202612175"></script>
-<script src="js/precificacao.js?v=202612175"></script>
-<script src="js/lote.js?v=202612175"></script>
-<script src="js/conferencia.js?v=202612175"></script>
-<script src="js/estoque-parse.js?v=202612175"></script>
-<script src="js/estoque.js?v=202612175"></script>
-<script src="js/app.js?v=202612175"></script>
+<script src="js/comum.js?v=202612176"></script>
+<script src="js/cfop-dados.js?v=202612176"></script>
+<script src="js/cfop.js?v=202612176"></script>
+<script src="js/capas.js?v=202612176"></script>
+<script src="js/nfe.js?v=202612176"></script>
+<script src="js/precificacao.js?v=202612176"></script>
+<script src="js/lote.js?v=202612176"></script>
+<script src="js/conferencia.js?v=202612176"></script>
+<script src="js/estoque-parse.js?v=202612176"></script>
+<script src="js/estoque.js?v=202612176"></script>
+<script src="js/app.js?v=202612176"></script>
 </body>
 </html>
