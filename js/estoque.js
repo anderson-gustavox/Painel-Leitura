@@ -132,10 +132,10 @@
     } catch (e) { $('edmsg').textContent = 'Não consegui gerar a planilha (' + ((e && e.message) || 'erro') + ').'; }
   }
 
-  // Custo arredondado para cima no ,90, em centavos: 35,32 -> 3590; 35,90 -> 3590; 35,95 -> 3690.
-  function centavos90(custo) {
+  // Custo arredondado para cima no ,99 (queima de estoque), em centavos: 35,32 -> 3599; 35,99 -> 3599; 36,00 -> 3699.
+  function centavos99(custo) {
     const c = Math.round(custo * 100);
-    const p = Math.floor(c / 100) * 100 + 90;
+    const p = Math.floor(c / 100) * 100 + 99;
     return p >= c ? p : p + 100;
   }
 
@@ -149,7 +149,7 @@
       if (!/^\d{8,14}$/.test(isbn) || !(r.custo > 0)) { skip++; return; }
       if (vistos.has(isbn)) return;
       vistos.add(isbn);
-      lines.push(isbn + ';;' + centavos90(r.custo));
+      lines.push(isbn + ';;' + centavos99(r.custo));
     });
     if (!lines.length) { $('edmsg').textContent = 'Nenhum produto com ISBN numérico e custo para exportar.'; return; }
     $('edmsg').textContent = skip ? skip + ' item(ns) ficaram de fora por não ter ISBN numérico ou custo.' : '';
