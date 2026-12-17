@@ -148,6 +148,9 @@ input.fi{width:72px;text-align:right;padding:5px 8px}
 /* ===== Análise por XML ===== */
 h2.secao{font-size:20px;letter-spacing:-.01em;margin:30px 0 4px}
 h2.secao + .sub{margin-bottom:14px}
+h2.secao{scroll-margin-top:84px}
+.secao-l{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:30px 0 12px}
+.secao-l h2.secao{margin:0}
 #ptab.semean th:nth-child(3),#ptab.semean td:nth-child(3){display:none}
 .alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-bottom:8px}
 .ac{display:flex;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);scroll-margin-top:90px}

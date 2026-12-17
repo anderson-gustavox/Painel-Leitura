@@ -1,8 +1,8 @@
 'use strict';
 // ===== Capas e informações do livro pelo ISBN (usado no controle de estoque e na análise por XML) =====
 // Capa: Amazon, Google Livros e Open Library, nessa ordem.
-// Sinopse: Google Livros, BrasilAPI e Open Library, nessa ordem.
-// Cada ISBN é buscado uma vez só enquanto a página estiver aberta.
+// Sinopse: Google Livros, BrasilAPI e Open Library, consultados juntos.
+// O resultado fica guardado no navegador (localStorage), então o mesmo ISBN abre na hora da próxima vez.
 
 // Deixa só dígitos (e X); devolve null se não tiver cara de ISBN (10 ou 13).
 function isbnLimpo(v) {
@@ -18,41 +18,75 @@ const quandoVisivel = (() => {
     obs.unobserve(e.target);
     const fn = fns.get(e.target); fns.delete(e.target);
     if (fn) fn(e.target);
-  }), {rootMargin: '200px 0px'}) : null;
+  }), {rootMargin: '800px 0px'}) : null;
   return (el, fn) => { if (obs) { fns.set(el, fn); obs.observe(el); } else fn(el); };
 })();
 
 const Livros = (() => {
-  // Fila: no máximo 4 buscas ao mesmo tempo.
-  const fila = [];
-  let ativas = 0;
-  function enfileirar(tarefa) {
-    return new Promise(ok => {
-      fila.push(() => tarefa().catch(() => null).then(ok));
-      prox();
-    });
+  // Filas separadas: capa (rápida, só imagem) não espera atrás da sinopse (várias consultas).
+  function fila(max) {
+    const f = [];
+    let ativas = 0;
+    const prox = () => {
+      while (ativas < max && f.length) {
+        ativas++;
+        f.shift()().finally(() => { ativas--; prox(); });
+      }
+    };
+    return tarefa => new Promise(ok => { f.push(() => tarefa().catch(() => null).then(ok)); prox(); });
   }
-  function prox() {
-    while (ativas < 4 && fila.length) {
-      ativas++;
-      fila.shift()().finally(() => { ativas--; prox(); });
-    }
+  const filaCapa = fila(8), filaInfo = fila(6);
+
+  // Guarda no navegador o que já foi achado, para a próxima vez abrir na hora.
+  // Achou: 60 dias. Não achou: 7 dias (pode aparecer depois).
+  const DIA = 864e5;
+  function lerGuardado(tipo, isbn) {
+    try {
+      const x = JSON.parse(localStorage.getItem('livro:' + tipo + ':' + isbn));
+      if (x && Date.now() - x.t < (x.ok ? 60 : 7) * DIA) return x;
+    } catch (e) {}
+    return null;
+  }
+  function guardar(tipo, isbn, v, ok) {
+    try { localStorage.setItem('livro:' + tipo + ':' + isbn, JSON.stringify({t: Date.now(), ok, v})); } catch (e) {}
   }
 
-  const memo = (cache, fn) => isbn => {
-    if (!cache.has(isbn)) cache.set(isbn, enfileirar(() => fn(isbn)));
-    return cache.get(isbn);
+  const memo = (tipo, fila, achou, fn) => {
+    const cache = new Map();
+    return isbn => {
+      if (!cache.has(isbn)) {
+        const g = lerGuardado(tipo, isbn);
+        cache.set(isbn, g ? Promise.resolve(g.v) : fila(() => fn(isbn)).then(v => {
+          const ok = achou(v);
+          if (ok || navigator.onLine !== false) guardar(tipo, isbn, v, ok); // sem internet não grava como "não achou"
+          return v;
+        }));
+      }
+      return cache.get(isbn);
+    };
   };
 
   async function json(u) {
     try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; }
   }
 
-  // Uma chamada só ao Google Livros por ISBN, usada pela capa e pela sinopse.
+  // Google Livros: se ele recusar (sem cota), para de tentar por 6 horas, porque cada recusa demora mais de 1 segundo.
+  let googleOff = +(localStorage.getItem('livro:googleOff') || 0) > Date.now();
   const gCache = new Map();
   function google(isbn) {
-    if (!gCache.has(isbn)) gCache.set(isbn, json('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn + '&fields=items(volumeInfo(description,authors,publisher,imageLinks))')
-      .then(j => ((j && j.items) || []).map(i => i.volumeInfo).filter(Boolean)));
+    if (googleOff) return Promise.resolve([]);
+    if (!gCache.has(isbn)) gCache.set(isbn, (async () => {
+      try {
+        const r = await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn + '&fields=items(volumeInfo(description,authors,publisher,imageLinks))');
+        if (r.status === 429 || r.status === 403) {
+          googleOff = true;
+          try { localStorage.setItem('livro:googleOff', Date.now() + 6 * 36e5); } catch (e) {}
+          return [];
+        }
+        const j = r.ok ? await r.json() : null;
+        return ((j && j.items) || []).map(i => i.volumeInfo).filter(Boolean);
+      } catch (e) { return []; }
+    })());
     return gCache.get(isbn);
   }
 
@@ -86,31 +120,31 @@ const Livros = (() => {
     return null;
   }
 
-  const capa = memo(new Map(), async isbn => {
+  const capa = memo('capa', filaCapa, v => !!v, async isbn => {
     const i10 = isbn10(isbn);
     return (i10 && await testarImagem('https://images-na.ssl-images-amazon.com/images/P/' + i10 + '.01.LZZZZZZZ.jpg'))
       || await capaGoogle(isbn)
       || await testarImagem('https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false');
   });
 
-  // {sinopse, autores, editora}: o que achar; campos vazios ficam ''.
-  const info = memo(new Map(), async isbn => {
+  async function openLibrary(isbn) {
+    const ed = await json('https://openlibrary.org/isbn/' + isbn + '.json');
+    const d = x => x && (typeof x === 'string' ? x : x.value);
+    const desc = d(ed && ed.description);
+    if (desc) return desc;
+    const w = ed && ed.works && ed.works[0] && ed.works[0].key;
+    return w ? d((await json('https://openlibrary.org' + w + '.json') || {}).description) : '';
+  }
+
+  // {sinopse, autores, editora}: as três fontes são consultadas ao mesmo tempo; vale a primeira que tiver, nessa ordem.
+  const info = memo('info', filaInfo, v => !!(v && v.sinopse), async isbn => {
+    const [gl, br, ol] = await Promise.all([google(isbn), json('https://brasilapi.com.br/api/isbn/v1/' + isbn), openLibrary(isbn)]);
     const out = {sinopse: '', autores: '', editora: ''};
     const junta = (k, v) => { if (!out[k] && v) out[k] = String(v).trim(); };
     const autores = a => Array.isArray(a) ? a.filter(Boolean).join(', ') : '';
-
-    for (const v of await google(isbn)) { junta('sinopse', v.description); junta('autores', autores(v.authors)); junta('editora', v.publisher); }
-    if (!out.sinopse || !out.autores) {
-      const b = await json('https://brasilapi.com.br/api/isbn/v1/' + isbn);
-      if (b) { junta('sinopse', b.synopsis); junta('autores', autores(b.authors)); junta('editora', b.publisher); }
-    }
-    if (!out.sinopse) {
-      const ed = await json('https://openlibrary.org/isbn/' + isbn + '.json');
-      const w = ed && ed.works && ed.works[0] && ed.works[0].key;
-      const d = x => x && (typeof x === 'string' ? x : x.value);
-      junta('sinopse', d(ed && ed.description));
-      if (!out.sinopse && w) junta('sinopse', d((await json('https://openlibrary.org' + w + '.json') || {}).description));
-    }
+    gl.forEach(v => { junta('sinopse', v.description); junta('autores', autores(v.authors)); junta('editora', v.publisher); });
+    if (br) { junta('sinopse', br.synopsis); junta('autores', autores(br.authors)); junta('editora', br.publisher); }
+    junta('sinopse', ol);
     out.sinopse = out.sinopse.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     return out;
   });

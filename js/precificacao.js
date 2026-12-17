@@ -189,6 +189,8 @@
   }
 
   ['pct', 'mult', 'r90'].forEach(id => $(id).addEventListener('input', render));
+  $('pular').addEventListener('click', () => { $('precT').scrollIntoView({behavior: 'smooth', block: 'start'}); $('pct').focus({preventScroll: true}); });
+  $('subir').addEventListener('click', () => $('analT').scrollIntoView({behavior: 'smooth', block: 'start'}));
   $('vean').addEventListener('change', e => $('ptab').classList.toggle('semean', !e.target.checked));
   $('clr').addEventListener('click', () => { ov = {}; render(); });
   $('exp').addEventListener('click', () => {

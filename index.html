@@ -34,13 +34,14 @@
 <div class="stat"><span>Total da nota (pago)</span><b id="sNF">—</b></div>
 <div class="stat"><span>Desconto total da nota</span><b id="sPct">—</b></div>
 </div>
+<div class="acts"><button id="pular" type="button" title="Pula a análise do conteúdo e desce direto para a precificação">Pular para a precificação ↓</button></div>
 </div>
 
-<h2 class="secao">Análise do conteúdo</h2>
+<h2 class="secao" id="analT">Análise do conteúdo</h2>
 <p class="sub">Capa, preço de capa, quanto foi pago e sinopse de cada livro da nota. "Ir para o preço" leva ao livro na precificação logo abaixo.</p>
 <div id="anal" class="alist"></div>
 
-<h2 class="secao" id="precT">Precificação</h2>
+<div class="secao-l"><h2 class="secao" id="precT">Precificação</h2><button id="subir" type="button" class="sec" title="Volta para o começo da análise do conteúdo">↑ Voltar para a análise</button></div>
 <div class="card">
 <div class="ctrl" style="margin-top:0">
 <div><label for="pct">Desconto aplicado aos itens sem desconto (%)</label><input type="number" id="pct" step="0.01" min="0" max="100" title="Desconto usado nos itens que não trazem desconto próprio no XML. Vem do total da nota, mas pode ser corrigido"></div>
