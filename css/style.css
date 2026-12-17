@@ -144,3 +144,38 @@ input.fi{width:72px;text-align:right;padding:5px 8px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
 #edet,#eyears,.wrap{scroll-margin-top:84px}
+
+/* ===== Análise por XML ===== */
+h2.secao{font-size:20px;letter-spacing:-.01em;margin:30px 0 4px}
+h2.secao + .sub{margin-bottom:14px}
+#ptab.semean th:nth-child(3),#ptab.semean td:nth-child(3){display:none}
+.alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-bottom:8px}
+.ac{display:flex;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);scroll-margin-top:90px}
+.acapa{flex:0 0 96px;width:96px;height:140px;display:grid;place-items:center;color:var(--muted);border-radius:6px;background:var(--surface-2)}
+.acapa button{all:unset;cursor:zoom-in;display:block;border-radius:6px}
+.acapa button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.acapa img{display:block;width:96px;height:140px;object-fit:cover;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.acapa.busca{animation:capa 1s ease-in-out infinite alternate}
+.acorpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ac h3{margin:0;font-size:16px;line-height:1.3}
+.aquem{color:var(--muted);font-size:13px}
+.aquem:empty{display:none}
+.aids{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.aprecos{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.aprecos div{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-s);padding:5px 10px}
+.aprecos span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.aprecos b{font-variant-numeric:tabular-nums}
+.asin{margin:4px 0 0;font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.asin.aberta{display:block}
+.asin.vazia{color:var(--muted);font-style:italic}
+.amais{all:unset;cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;align-self:flex-start}
+.amais[hidden]{display:none}
+.ac .acts{margin-top:8px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:var(--radius-s);padding:9px 15px;font-size:14px;font-weight:600}
+.nlink{all:unset;cursor:pointer;color:var(--accent);font-weight:600;padding:2px 4px;border-radius:4px}
+.nlink:hover{text-decoration:underline}
+.nlink:focus-visible{outline:2px solid var(--accent)}
+#rows tr{scroll-margin-top:120px}
+.alvo{animation:alvo 1.6s ease-out}
+@keyframes alvo{0%,35%{box-shadow:0 0 0 3px var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}}
+@media (max-width:560px){.alist{grid-template-columns:1fr}.ac{flex-direction:column}}

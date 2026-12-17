@@ -121,122 +121,14 @@
     $('ecol').onclick = () => eColeta(o, its);
   }
 
-  // ===== Capas pelo ISBN =====
-  // Só busca quando a linha aparece na tela (depois de abrir a editora), uma vez por ISBN.
-  // Tenta, em ordem: Amazon, Google Livros e Open Library.
-  const capas = new Map();
-  let capaFila = [], capaAtivas = 0;
-  const capaObs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
-    if (!e.isIntersecting) return;
-    capaObs.unobserve(e.target);
-    mostrarCapa(e.target);
-  }), {rootMargin: '200px 0px'}) : null;
-
-  function capaCel(tr, isbn, item) {
-    const c = td(tr, '', 'l capa');
-    c.item = item;
-    const cod = String(isbn || '').replace(/[^\dX]/gi, '');
-    if (!/^(\d{9}[\dX]|\d{13})$/i.test(cod)) return;
-    c.dataset.isbn = cod;
-    if (capaObs) capaObs.observe(c); else mostrarCapa(c);
-  }
-
-  function mostrarCapa(c) {
-    c.classList.add('busca');
-    buscarCapa(c.dataset.isbn).then(url => {
-      c.classList.remove('busca');
-      if (!url) { c.textContent = '—'; c.title = 'Capa não encontrada'; return; }
-      const b = document.createElement('button');
-      b.type = 'button'; b.title = 'Ver a capa maior e o resumo do livro';
-      const img = document.createElement('img'); img.src = url; img.alt = 'Capa'; img.referrerPolicy = 'no-referrer';
-      img.onerror = () => { c.textContent = '—'; };
-      b.addEventListener('click', () => abrirCapa(url, c.item));
-      b.appendChild(img); c.replaceChildren(b);
-    });
-  }
-
-  // Janela no meio da tela com a capa grande e o resumo do livro embaixo.
-  let capaDlg = null;
-  function abrirCapa(url, {r, un, c}) {
-    if (!capaDlg) {
-      capaDlg = document.createElement('dialog'); capaDlg.className = 'capadlg';
-      capaDlg.addEventListener('click', e => { if (e.target === capaDlg) capaDlg.close(); });
-      document.body.appendChild(capaDlg);
-    }
-    const fechar = document.createElement('button'); fechar.type = 'button'; fechar.className = 'fechar';
-    fechar.textContent = '×'; fechar.title = 'Fechar (Esc)'; fechar.setAttribute('aria-label', 'Fechar');
-    fechar.addEventListener('click', () => capaDlg.close());
-    const img = document.createElement('img'); img.alt = 'Capa de ' + r.desc; img.referrerPolicy = 'no-referrer';
-    img.src = url;
-    const grande = url.replace(/zoom=\d/, 'zoom=0').replace('-M.jpg', '-L.jpg');
-    if (grande !== url) { const g = new Image(); g.referrerPolicy = 'no-referrer'; g.onload = () => { if (g.naturalWidth > img.naturalWidth) img.src = grande; }; g.src = grande; }
-    const h = document.createElement('h3'); h.textContent = r.desc;
-    const dl = document.createElement('dl');
-    [['ISBN', r.isbn], ['Localização', r.loc || '—'], ['Última entrada', r.ent || '—'],
-     ['Quantidade', nf(un)], ['Custo unitário', brl(un ? c / un : 0)]].forEach(([k, v]) => {
-      const dt = document.createElement('dt'); dt.textContent = k;
-      const dd = document.createElement('dd'); dd.textContent = v;
-      dl.append(dt, dd);
-    });
-    capaDlg.replaceChildren(fechar, img, h, dl);
-    capaDlg.showModal();
-  }
-
-  function buscarCapa(isbn) {
-    if (!capas.has(isbn)) capas.set(isbn, new Promise(ok => { capaFila.push(() => capaAmazon(isbn).then(u => u || capaGoogle(isbn)).then(u => u || capaOpenLibrary(isbn)).catch(() => null).then(ok)); capaProx(); }));
-    return capas.get(isbn);
-  }
-
-  function capaProx() {
-    while (capaAtivas < 4 && capaFila.length) {
-      capaAtivas++;
-      capaFila.shift()().finally(() => { capaAtivas--; capaProx(); });
-    }
-  }
-
-  async function capaGoogle(isbn) {
-    try {
-      const r = await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn + '&fields=items(volumeInfo/imageLinks)');
-      if (!r.ok) return null;
-      const j = await r.json();
-      for (const it of j.items || []) {
-        const l = it.volumeInfo && it.volumeInfo.imageLinks;
-        const u = l && (l.thumbnail || l.smallThumbnail);
-        if (u) return u.replace(/^http:/, 'https:').replace('&edge=curl', '');
-      }
-    } catch (e) {}
-    return null;
-  }
-
-  // Na Amazon o código do livro é o ISBN-10; quando não tem a capa ela devolve uma imagem de 1x1 pixel.
-  function isbn10(isbn) {
-    if (isbn.length === 10) return isbn.toUpperCase();
-    if (!isbn.startsWith('978')) return null;
-    const b = isbn.slice(3, 12);
-    let s = 0;
-    for (let k = 0; k < 9; k++) s += (10 - k) * +b[k];
-    const d = (11 - s % 11) % 11;
-    return b + (d === 10 ? 'X' : d);
-  }
-
-  function capaAmazon(isbn) {
-    const i = isbn10(isbn);
-    return i ? testarImagem('https://images-na.ssl-images-amazon.com/images/P/' + i + '.01.LZZZZZZZ.jpg') : Promise.resolve(null);
-  }
-
-  function capaOpenLibrary(isbn) {
-    return testarImagem('https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false');
-  }
-
-  // Carrega a imagem e só aceita se ela tiver tamanho de capa de verdade.
-  function testarImagem(u) {
-    return new Promise(ok => {
-      const i = new Image();
-      i.referrerPolicy = 'no-referrer';
-      i.onload = () => ok(i.naturalWidth > 10 ? u : null);
-      i.onerror = () => ok(null);
-      i.src = u;
-    });
+  // Capa pelo ISBN (js/capas.js): só busca quando a linha aparece na tela, depois de abrir a editora.
+  function capaCel(tr, isbn, {r, un, c}) {
+    const cel = td(tr, '', 'l capa');
+    const cod = isbnLimpo(isbn);
+    if (!cod) return;
+    quandoVisivel(cel, () => miniCapa(cel, cod, r.desc, () => [
+      ['ISBN', r.isbn], ['Localização', r.loc || '—'], ['Última entrada', r.ent || '—'],
+      ['Quantidade', nf(un)], ['Custo unitário', brl(un ? c / un : 0)]]));
   }
 
   function eExport(o, its) {

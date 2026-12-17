@@ -1,5 +1,5 @@
 'use strict';
-// ===== Precificação por XML =====
+// ===== Análise por XML: análise do conteúdo (capa, preços, sinopse) + precificação =====
 (() => {
   let items = [], tot = {vProd: 0, vNF: 0, num: ''}, ov = {};
 
@@ -13,7 +13,8 @@
     items = dets.map(d => {
       const p = d.getElementsByTagNameNS('*', 'prod')[0];
       const qtd = num(g(p, 'qCom')), unit = num(g(p, 'vUnCom')), bruto = num(g(p, 'vProd')), desc = num(g(p, 'vDesc'));
-      return {cod: g(p, 'cProd'), ean: g(p, 'cEAN'), nome: g(p, 'xProd'), qtd, unit, itemPct: desc > 0 && bruto > 0 ? desc / bruto : null};
+      const cod = g(p, 'cProd'), ean = g(p, 'cEAN');
+      return {cod, ean, isbn: isbnLimpo(ean) || isbnLimpo(cod), nome: g(p, 'xProd'), qtd, unit, itemPct: desc > 0 && bruto > 0 ? desc / bruto : null};
     });
     const nota = tot.vProd > 0 ? 1 - tot.vNF / tot.vProd : 0;
     ov = {};
@@ -25,6 +26,7 @@
     const com = items.filter(i => i.itemPct !== null).length;
     $('note').textContent = com ? com + ' item(ns) com desconto próprio no XML: usei o desconto do item, não o da nota.' : '';
     $('out').hidden = false;
+    analise();
     render();
   }
 
@@ -42,10 +44,14 @@
   }
 
   function render() {
-    const frag = document.createDocumentFragment();
-    calc().forEach((i, k) => {
-      const tr = document.createElement('tr');
-      td(tr, k + 1); td(tr, i.cod, 'l'); td(tr, i.ean, 'l'); td(tr, i.nome, 'l d');
+    const frag = document.createDocumentFragment(), lista = calc();
+    lista.forEach((i, k) => {
+      const tr = document.createElement('tr'); tr.id = 'prow-' + k;
+      const tn = td(tr, ''), vb = document.createElement('button');
+      vb.type = 'button'; vb.className = 'nlink'; vb.textContent = k + 1; vb.title = 'Voltar a este livro na análise do conteúdo';
+      vb.addEventListener('click', () => irAnalise(k));
+      tn.appendChild(vb);
+      td(tr, i.cod, 'l'); td(tr, i.ean, 'l'); td(tr, i.nome, 'l d');
       td(tr, i.qtd.toLocaleString('pt-BR')); td(tr, brl(i.unit));
       const tdp = td(tr, pc(i.p) + (i.proprio ? ' •' : ''));
       if (i.proprio) tdp.title = 'Desconto informado no XML para este item';
@@ -67,6 +73,93 @@
       frag.appendChild(tr);
     });
     $('rows').replaceChildren(frag);
+    atualizarAnalise(lista);
+  }
+
+  // ===== Análise do conteúdo =====
+  // Um card por livro. Capa e sinopse só são buscadas quando o card aparece na tela.
+  let cards = [];
+  function analise() {
+    const frag = document.createDocumentFragment();
+    cards = items.map((i, k) => {
+      const c = document.createElement('article'); c.className = 'ac'; c.id = 'ac-' + k;
+      const capa = document.createElement('div'); capa.className = 'acapa';
+      const corpo = document.createElement('div'); corpo.className = 'acorpo';
+      const h = document.createElement('h3'); h.textContent = i.nome;
+      const quem = document.createElement('div'); quem.className = 'aquem';
+      const ids = document.createElement('div'); ids.className = 'aids';
+      ids.textContent = (i.isbn ? 'ISBN ' + i.isbn : 'Código ' + i.cod) + ' · ' + i.qtd.toLocaleString('pt-BR') + (i.qtd === 1 ? ' unidade' : ' unidades');
+      const precos = document.createElement('div'); precos.className = 'aprecos';
+      const chip = (rot, dica) => {
+        const d = document.createElement('div'); d.title = dica;
+        const sp = document.createElement('span'); sp.textContent = rot;
+        const b = document.createElement('b'); d.append(sp, b); precos.appendChild(d); return b;
+      };
+      const bCapa = chip('Preço de capa', 'Quanto a editora pede pelo livro (preço de capa no XML)');
+      const bPago = chip('Pagou (custo)', 'Quanto saiu cada unidade depois do desconto');
+      const bDesc = chip('Desconto', 'Desconto recebido sobre o preço de capa');
+      const sin = document.createElement('p'); sin.className = 'asin';
+      const mais = document.createElement('button'); mais.type = 'button'; mais.className = 'amais'; mais.hidden = true; mais.textContent = 'Ler mais';
+      mais.addEventListener('click', () => { const ab = sin.classList.toggle('aberta'); mais.textContent = ab ? 'Ler menos' : 'Ler mais'; });
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const ir = document.createElement('button'); ir.type = 'button'; ir.textContent = 'Ir para o preço ↓';
+      ir.title = 'Leva até este livro na precificação, já com o preço de venda selecionado para editar';
+      ir.addEventListener('click', () => irPreco(k));
+      acts.appendChild(ir);
+      if (i.isbn) {
+        const az = document.createElement('a'); az.className = 'btn sec'; az.textContent = 'Ver na Amazon ↗';
+        az.href = Livros.amazon(i.isbn); az.target = '_blank'; az.rel = 'noopener';
+        az.title = 'Abre a busca deste ISBN na Amazon, para ver a sinopse e mais detalhes';
+        acts.appendChild(az);
+      }
+      corpo.append(h, quem, ids, precos, sin, mais, acts);
+      c.append(capa, corpo);
+      frag.appendChild(c);
+
+      if (i.isbn) {
+        sin.textContent = 'Buscando sinopse…'; sin.classList.add('vazia');
+        quandoVisivel(c, () => {
+          miniCapa(capa, i.isbn, i.nome, () => { const x = calc()[k]; return [['ISBN', i.isbn], ['Quantidade', x.qtd.toLocaleString('pt-BR')], ['Preço de capa', brl(x.unit)], ['Pagou (custo)', brl(x.custo)], ['Desconto', pc(x.p)]]; });
+          Livros.info(i.isbn).then(inf => {
+            quem.textContent = [inf.autores, inf.editora].filter(Boolean).join(' · ');
+            if (inf.sinopse) {
+              sin.textContent = inf.sinopse; sin.classList.remove('vazia');
+              mais.hidden = sin.scrollHeight <= sin.clientHeight + 2;
+            } else sin.textContent = 'Sinopse não encontrada. Dá para ver na Amazon.';
+          });
+        });
+      } else {
+        capa.textContent = '—';
+        sin.textContent = 'Sem ISBN válido para buscar capa e sinopse.'; sin.classList.add('vazia');
+      }
+      return {c, bCapa, bPago, bDesc};
+    });
+    $('anal').replaceChildren(frag);
+  }
+
+  function atualizarAnalise(lista) {
+    lista.forEach((i, k) => {
+      const x = cards[k]; if (!x) return;
+      x.bCapa.textContent = brl(i.unit); x.bPago.textContent = brl(i.custo);
+      x.bDesc.textContent = pc(i.p) + (i.proprio ? ' •' : '');
+    });
+  }
+
+  // Liga a análise e a precificação: um leva até o outro e destaca o destino.
+  function destacar(el) { el.classList.remove('alvo'); void el.offsetWidth; el.classList.add('alvo'); }
+  function irPreco(k) {
+    const tr = $('prow-' + k); if (!tr) return;
+    tr.scrollIntoView({behavior: 'smooth', block: 'center'});
+    destacar(tr);
+    const inp = tr.querySelector('input.pv');
+    if (inp) { inp.focus({preventScroll: true}); inp.select(); }
+  }
+  function irAnalise(k) {
+    const c = $('ac-' + k); if (!c) return;
+    c.scrollIntoView({behavior: 'smooth', block: 'center'});
+    destacar(c);
+    const b = c.querySelector('.acts button');
+    if (b) b.focus({preventScroll: true});
   }
 
   function exportarExcel() {
@@ -96,6 +189,7 @@
   }
 
   ['pct', 'mult', 'r90'].forEach(id => $(id).addEventListener('input', render));
+  $('vean').addEventListener('change', e => $('ptab').classList.toggle('semean', !e.target.checked));
   $('clr').addEventListener('click', () => { ov = {}; render(); });
   $('exp').addEventListener('click', () => {
     try { exportarExcel(); } catch (e) { $('note').textContent = 'Não consegui gerar a planilha (' + ((e && e.message) || 'erro') + ').'; }
