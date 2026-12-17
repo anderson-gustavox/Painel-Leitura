@@ -123,7 +123,7 @@
 
   // ===== Capas pelo ISBN =====
   // Só busca quando a linha aparece na tela (depois de abrir a editora), uma vez por ISBN.
-  // Tenta o Google Livros e, se não achar, a Open Library.
+  // Tenta, em ordem: Amazon, Google Livros e Open Library.
   const capas = new Map();
   let capaFila = [], capaAtivas = 0;
   const capaObs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
@@ -183,7 +183,7 @@
   }
 
   function buscarCapa(isbn) {
-    if (!capas.has(isbn)) capas.set(isbn, new Promise(ok => { capaFila.push(() => capaGoogle(isbn).then(u => u || capaOpenLibrary(isbn)).catch(() => null).then(ok)); capaProx(); }));
+    if (!capas.has(isbn)) capas.set(isbn, new Promise(ok => { capaFila.push(() => capaAmazon(isbn).then(u => u || capaGoogle(isbn)).then(u => u || capaOpenLibrary(isbn)).catch(() => null).then(ok)); capaProx(); }));
     return capas.get(isbn);
   }
 
@@ -208,11 +208,32 @@
     return null;
   }
 
+  // Na Amazon o código do livro é o ISBN-10; quando não tem a capa ela devolve uma imagem de 1x1 pixel.
+  function isbn10(isbn) {
+    if (isbn.length === 10) return isbn.toUpperCase();
+    if (!isbn.startsWith('978')) return null;
+    const b = isbn.slice(3, 12);
+    let s = 0;
+    for (let k = 0; k < 9; k++) s += (10 - k) * +b[k];
+    const d = (11 - s % 11) % 11;
+    return b + (d === 10 ? 'X' : d);
+  }
+
+  function capaAmazon(isbn) {
+    const i = isbn10(isbn);
+    return i ? testarImagem('https://images-na.ssl-images-amazon.com/images/P/' + i + '.01.LZZZZZZZ.jpg') : Promise.resolve(null);
+  }
+
   function capaOpenLibrary(isbn) {
-    const u = 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false';
+    return testarImagem('https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false');
+  }
+
+  // Carrega a imagem e só aceita se ela tiver tamanho de capa de verdade.
+  function testarImagem(u) {
     return new Promise(ok => {
       const i = new Image();
-      i.onload = () => ok(i.naturalWidth > 1 ? u : null);
+      i.referrerPolicy = 'no-referrer';
+      i.onload = () => ok(i.naturalWidth > 10 ? u : null);
       i.onerror = () => ok(null);
       i.src = u;
     });
