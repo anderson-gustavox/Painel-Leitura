@@ -116,6 +116,7 @@
     });
     $('edrows').replaceChildren(frag);
     $('eexp').onclick = () => eExport(o, its);
+    $('epro').onclick = () => ePromo(o, its);
   }
 
   function eExport(o, its) {
@@ -129,6 +130,32 @@
       const per = eY > 0 ? eY : eY === 0 ? 'sem-data' : 'todos';
       baixar(b, 'devolucao-' + nrm(o.ed).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + per + '.xls');
     } catch (e) { $('edmsg').textContent = 'Não consegui gerar a planilha (' + ((e && e.message) || 'erro') + ').'; }
+  }
+
+  // Custo arredondado para cima no ,90, em centavos: 35,32 -> 3590; 35,90 -> 3590; 35,95 -> 3690.
+  function centavos90(custo) {
+    const c = Math.round(custo * 100);
+    const p = Math.floor(c / 100) * 100 + 90;
+    return p >= c ? p : p + 100;
+  }
+
+  // CSV MS-DOS no modelo promoção: ISBN;;preço em centavos, linhas com CRLF.
+  function ePromo(o, its) {
+    let skip = 0;
+    const vistos = new Set();
+    const lines = [];
+    its.forEach(({r}) => {
+      const isbn = String(r.isbn || '').trim();
+      if (!/^\d{8,14}$/.test(isbn) || !(r.custo > 0)) { skip++; return; }
+      if (vistos.has(isbn)) return;
+      vistos.add(isbn);
+      lines.push(isbn + ';;' + centavos90(r.custo));
+    });
+    if (!lines.length) { $('edmsg').textContent = 'Nenhum produto com ISBN numérico e custo para exportar.'; return; }
+    $('edmsg').textContent = skip ? skip + ' item(ns) ficaram de fora por não ter ISBN numérico ou custo.' : '';
+    const per = eY > 0 ? eY : eY === 0 ? 'sem-data' : 'todos';
+    baixar(new Blob([lines.join('\r\n') + '\r\n'], {type: 'text/csv'}),
+      'promocao-custo-' + nrm(o.ed).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + per + '.csv');
   }
 
   ['em1', 'em2', 'etp'].forEach(id => $(id).addEventListener('input', eRender));
