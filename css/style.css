@@ -201,7 +201,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 .nconsig[hidden],#precArea[hidden]{display:none}
 .semprec .so-prec{display:none}
 .nb.mista{border-style:dashed}
-.nb.cancelada{background:transparent;border-color:var(--warn);color:var(--warn);margin-left:6px}
+.nb.cancelada{background:transparent;border-color:var(--warn);color:var(--warn)}
+.lgrid > span.lnat{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 
 /* Escolha entre uma nota e lote */
 .modo{display:inline-flex;gap:4px;background:var(--surface);padding:4px;border-radius:12px;border:1px solid var(--line);margin:0 0 16px}
@@ -222,7 +223,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 .lbusca input{width:100%;max-width:560px}
 #lmsg{font-size:15px}
 .lwrap{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
-.lgrid{display:grid;grid-template-columns:84px 94px minmax(160px,1.6fr) 70px minmax(150px,1fr) 54px 118px 118px 76px 124px;align-items:center}
+.lgrid{display:grid;grid-template-columns:84px 94px minmax(150px,1.5fr) 70px minmax(180px,1.2fr) 54px 118px 118px 76px 124px;align-items:center}
 .lgrid > span{padding:9px 10px;text-align:right;font-variant-numeric:tabular-nums;min-width:0}
 .lgrid > span.l{text-align:left}
 .lcab{background:var(--surface-2);border-bottom:1px solid var(--line)}
@@ -232,7 +233,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 .lrow.aberta{background:var(--accent-soft)}
 .lrow[hidden],.lach[hidden]{display:none}
 .lnum{font-weight:700}
-.lnum small{font-weight:400;color:var(--muted);font-size:11.5px}
+.lnum small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
 .lforn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lcfop div{line-height:1.35}
 .lacao button{padding:7px 12px;font-size:13.5px;white-space:nowrap}
@@ -254,7 +255,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 /* Lista de falta dos mais vendidos */
 .fdrop{margin-top:16px;padding:16px;border-radius:var(--radius-s)}
 .fdrop strong{font-size:14px}
-.nb.falta{background:color-mix(in srgb,#d9a400 18%,transparent);border-color:transparent;color:#8a6500;margin-left:6px}
+.nb.falta{background:color-mix(in srgb,#d9a400 18%,transparent);border-color:transparent;color:#8a6500}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nb.falta{color:#f0c74a}}
 :root[data-theme="dark"] .nb.falta{color:#f0c74a}
 #frows td.onde{white-space:normal;min-width:280px}

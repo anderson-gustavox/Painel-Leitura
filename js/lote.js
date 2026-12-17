@@ -139,7 +139,7 @@
       const n = x.n, row = document.createElement('div');
       row.className = 'lrow lgrid'; row.id = 'ln-' + x.id;
       const sn = cel(row, n.num || '—', 'Nota', 'lnum');
-      if (n.serie) { const sm = document.createElement('small'); sm.textContent = ' série ' + n.serie; sn.appendChild(sm); }
+      if (n.serie) { const sm = document.createElement('small'); sm.textContent = 'série ' + n.serie; sn.appendChild(sm); }
       cel(row, dataBR(n.data), 'Emissão');
       cel(row, n.emit || '—', 'Fornecedor', 'l lforn').title = (n.emit || '') + (n.emitCnpj ? ' · CNPJ ' + n.emitCnpj : '');
       const sc = cel(row, '', 'CFOP', 'lcfop');
@@ -149,7 +149,7 @@
         d.title = (c.info ? c.info.nome + ': ' + c.info.descricao : 'CFOP não encontrado na tabela') + (x.cl.lista.length > 1 ? ' (' + c.n + (c.n === 1 ? ' item)' : ' itens)') : '');
         sc.appendChild(d);
       });
-      const sx = cel(row, '', 'Natureza', 'l');
+      const sx = cel(row, '', 'Natureza', 'l lnat');
       const b = document.createElement('b'); b.className = 'nb ' + x.tipo.cls; b.textContent = x.tipo.nome;
       b.title = 'Natureza escrita na nota: ' + (n.natOp || '—');
       sx.appendChild(b);
