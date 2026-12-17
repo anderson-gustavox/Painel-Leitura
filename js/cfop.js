@@ -27,5 +27,18 @@ const Cfop = (() => {
     return d ? {...d, consignacao: false, obs: '', ...tipo(d)} : null;
   }
 
-  return {buscar};
+  // Agrupa os CFOPs dos itens de uma nota: [{codigo, info, n}], do mais usado para o menos usado.
+  // consignacao: true só quando todos os itens são de consignação.
+  function daNota(cfops) {
+    const grupos = new Map();
+    cfops.forEach(c => {
+      const k = String(c || '').replace(/\D/g, '');
+      if (!grupos.has(k)) grupos.set(k, {codigo: c, info: buscar(k), n: 0});
+      grupos.get(k).n++;
+    });
+    const lista = [...grupos.values()].sort((a, b) => b.n - a.n);
+    return {lista, consignacao: lista.length > 0 && lista.every(x => x.info && x.info.consignacao)};
+  }
+
+  return {buscar, daNota};
 })();

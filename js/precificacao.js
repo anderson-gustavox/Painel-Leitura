@@ -1,21 +1,19 @@
 'use strict';
 // ===== Análise por XML: análise do conteúdo (capa, preços, sinopse) + precificação =====
-(() => {
+// Também é usada pela análise em lote (lote.js), que abre cada nota com Analise.mostrar.
+const Analise = (() => {
   let items = [], tot = {vProd: 0, vNF: 0, num: ''}, ov = {};
 
   function load(text) {
     $('err').textContent = '';
-    const doc = lerXml(text);
-    const dets = doc ? [...doc.getElementsByTagNameNS('*', 'det')] : [];
-    const t = doc && doc.getElementsByTagNameNS('*', 'ICMSTot')[0];
-    if (!dets.length || !t) { $('err').textContent = 'Não consegui ler esse arquivo como NF-e. Confira se é o XML da nota.'; return; }
-    tot = {vProd: num(g(t, 'vProd')), vNF: num(g(t, 'vNF')), num: g(doc, 'nNF')};
-    items = dets.map(d => {
-      const p = d.getElementsByTagNameNS('*', 'prod')[0];
-      const qtd = num(g(p, 'qCom')), unit = num(g(p, 'vUnCom')), bruto = num(g(p, 'vProd')), desc = num(g(p, 'vDesc'));
-      const cod = g(p, 'cProd'), ean = g(p, 'cEAN');
-      return {cod, ean, isbn: isbnLimpo(ean) || isbnLimpo(cod), nome: g(p, 'xProd'), qtd, unit, cfop: g(p, 'CFOP'), itemPct: desc > 0 && bruto > 0 ? desc / bruto : null};
-    });
+    const n = lerNFe(text);
+    if (!n) { $('err').textContent = 'Não consegui ler esse arquivo como NF-e. Confira se é o XML da nota.'; return; }
+    mostrar(n);
+  }
+
+  function mostrar(n) {
+    tot = {vProd: n.vProd, vNF: n.vNF, num: n.num};
+    items = n.itens;
     const nota = tot.vProd > 0 ? 1 - tot.vNF / tot.vProd : 0;
     ov = {};
     $('pct').value = (nota * 100).toFixed(2);
@@ -26,7 +24,7 @@
     const com = items.filter(i => i.itemPct !== null).length;
     $('note').textContent = com ? com + ' item(ns) com desconto próprio no XML: usei o desconto do item, não o da nota.' : '';
     $('out').hidden = false;
-    natureza(g(doc, 'natOp'));
+    natureza(n.natOp);
     analise();
     render();
     atualizarFlut();
@@ -36,13 +34,7 @@
   // Nota de consignação não leva preço: a precificação some, mas pode ser aberta pelo botão.
   let consig = false;
   function natureza(natOp) {
-    const grupos = new Map();
-    items.forEach(i => {
-      const k = i.cfop.replace(/\D/g, '');
-      if (!grupos.has(k)) grupos.set(k, {codigo: i.cfop, info: Cfop.buscar(k), n: 0});
-      grupos.get(k).n++;
-    });
-    const lista = [...grupos.values()].sort((a, b) => b.n - a.n);
+    const cl = Cfop.daNota(items.map(i => i.cfop)), lista = cl.lista;
     const box = $('natop'), frag = document.createDocumentFragment();
     const tit = document.createElement('span'); tit.className = 'nt'; tit.textContent = 'Natureza da operação';
     frag.appendChild(tit);
@@ -60,7 +52,7 @@
     });
     if (natOp) { const n = document.createElement('small'); n.className = 'nn'; n.textContent = 'Natureza escrita na nota: ' + natOp; frag.appendChild(n); }
     box.replaceChildren(frag);
-    consig = lista.length > 0 && lista.every(x => x.info && x.info.consignacao);
+    consig = cl.consignacao;
     mostrarPrec(!consig);
   }
   function mostrarPrec(sim) {
@@ -270,4 +262,11 @@
   });
   $('exp2').addEventListener('click', exportarPromocao);
   areaArquivo('drop', 'file', f => f.text().then(load));
+
+  // Marca os livros achados pela pesquisa do lote e leva até o primeiro.
+  function marcar(ks) {
+    cards.forEach((x, k) => x.c.classList.toggle('achado', ks.includes(k)));
+    if (ks.length) irAnalise(ks[0]);
+  }
+  return {mostrar, marcar};
 })();

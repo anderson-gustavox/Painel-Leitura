@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612173">
+<link rel="stylesheet" href="css/style.css?v=202612174">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -22,9 +22,52 @@
 <h1>Análise por XML</h1>
 <p class="sub">Suba o XML da nota fiscal para ver cada livro (capa, preço de capa, quanto foi pago e sinopse) e calcular o preço de venda.</p>
 
+<div class="modo" role="group" aria-label="Tipo de análise">
+<button id="mUnica" type="button" class="on" aria-pressed="true" title="Analisa o XML de uma nota só">Uma nota</button>
+<button id="mLote" type="button" aria-pressed="false" title="Abre um arquivo .rar com vários XMLs, lista todas as notas e pesquisa livros dentro delas">Análise de XML em lote</button>
+</div>
+
+<div id="unica">
 <div class="card drop" id="drop" title="Carrega o XML da nota de compra para calcular custo e preço de venda"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o XML da nota</strong><span class="hint">Arquivo .xml da nota de compra</span>
 <input type="file" id="file" accept=".xml,text/xml,application/xml" hidden>
 <div class="err" id="err"></div></div>
+</div>
+
+<!-- Análise em lote: vários XMLs de um .rar do Qive -->
+<div id="lote" hidden>
+<div class="card ajuda">
+<h2>Como funciona a análise em lote</h2>
+<ol>
+<li>Baixe vários XMLs do aplicativo do Qive.</li>
+<li>Baixe a versão compactada em RAR.</li>
+<li>Arraste o arquivo .rar aqui embaixo, ou clique para escolher.</li>
+</ol>
+<p>Aparece uma lista com todas as notas do arquivo, com CFOP e natureza da operação. Clique em <b>Abrir nota</b> para ver a análise completa dela (conteúdo, quanto foi pago e precificação). Na pesquisa, digite um ISBN ou título para saber em qual nota o livro está: a nota é aberta direto nele.</p>
+<p class="hint">Também aceita .zip ou vários .xml de uma vez. Os arquivos são lidos no seu computador, nada é enviado.</p>
+</div>
+<div class="card drop" id="ldrop" title="Carrega o arquivo .rar com os XMLs baixados do Qive"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o arquivo .rar com os XMLs</strong><span class="hint">Arquivo .rar baixado do Qive (também aceita .zip ou vários .xml)</span>
+<input type="file" id="lfile" accept=".rar,.zip,.xml,application/vnd.rar,application/x-rar-compressed,application/zip,text/xml,application/xml" multiple hidden>
+<div class="err" id="lerr"></div></div>
+
+<div id="lout" hidden>
+<div class="card">
+<div class="stats">
+<div class="stat"><span>Notas</span><b id="lsN">—</b></div>
+<div class="stat"><span>Total dos produtos (capa)</span><b id="lsProd">—</b></div>
+<div class="stat"><span>Total das notas (pago)</span><b id="lsNF">—</b></div>
+<div class="stat"><span>Livros (unidades)</span><b id="lsQtd">—</b></div>
+</div>
+<div class="lfil" id="lfil" role="group" aria-label="Filtrar por natureza da operação"></div>
+<div class="lbusca"><label for="lq">Pesquisar nas notas</label><input class="tx" id="lq" type="search" autocomplete="off" placeholder="ISBN, título do livro, número da nota ou fornecedor" title="Digite o ISBN completo (ou aperte Enter) para abrir a nota direto no livro"></div>
+<div class="msg" id="lmsg"></div>
+<div class="err" id="lnote"></div>
+</div>
+<div class="lwrap">
+<div class="lgrid lcab"><span>Nota</span><span>Emissão</span><span class="l">Fornecedor</span><span>CFOP</span><span class="l">Natureza</span><span>Itens</span><span>Total produtos</span><span>Total pago</span><span>Desconto</span><span></span></div>
+<div id="llista"></div>
+</div>
+</div>
+</div>
 
 <div id="out" hidden>
 <div class="card">
@@ -142,14 +185,16 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612173"></script>
-<script src="js/cfop-dados.js?v=202612173"></script>
-<script src="js/cfop.js?v=202612173"></script>
-<script src="js/capas.js?v=202612173"></script>
-<script src="js/precificacao.js?v=202612173"></script>
-<script src="js/conferencia.js?v=202612173"></script>
-<script src="js/estoque-parse.js?v=202612173"></script>
-<script src="js/estoque.js?v=202612173"></script>
-<script src="js/app.js?v=202612173"></script>
+<script src="js/comum.js?v=202612174"></script>
+<script src="js/cfop-dados.js?v=202612174"></script>
+<script src="js/cfop.js?v=202612174"></script>
+<script src="js/capas.js?v=202612174"></script>
+<script src="js/nfe.js?v=202612174"></script>
+<script src="js/precificacao.js?v=202612174"></script>
+<script src="js/lote.js?v=202612174"></script>
+<script src="js/conferencia.js?v=202612174"></script>
+<script src="js/estoque-parse.js?v=202612174"></script>
+<script src="js/estoque.js?v=202612174"></script>
+<script src="js/app.js?v=202612174"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
 Ferramentas da livraria que rodam direto no navegador. Nada é enviado para servidor: os arquivos (XML e planilhas) são lidos no próprio computador.
 
 - **Análise por XML**: carrega o XML da NF-e de compra, classifica a natureza da operação pelo CFOP (compra, consignação etc.), calcula o desconto da nota, o custo real e o preço de venda sugerido. Em nota de consignação a precificação fica oculta (dá para abrir pelo botão). Exporta Excel e o CSV do modelo promoção.
+  - **Análise de XML em lote**: abre o .rar baixado do Qive (ou .zip, ou vários .xml), lista todas as notas com CFOP e natureza, filtra por natureza e pesquisa ISBN/título/nota/fornecedor. Cada nota abre com a mesma análise da nota única; a pesquisa por ISBN abre a nota direto no livro.
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 
@@ -22,6 +23,8 @@ index.html              telas (HTML)
 css/style.css           visual
 js/comum.js             funções compartilhadas (formatação, download, área de arquivo)
 js/precificacao.js      tela de análise por XML (análise do conteúdo e precificação)
+js/lote.js              análise de XML em lote (.rar/.zip do Qive)
+js/nfe.js               leitura do XML da NF-e
 js/cfop.js              consulta e classificação do CFOP
 js/cfop-dados.js        tabela de CFOP (gerada do cfop.json)
 cfop.json               tabela oficial de CFOP (fonte)
@@ -31,5 +34,7 @@ js/estoque.js           tela de estoque
 js/estoque-parse.js     leitura da planilha de estoque
 js/estoque-worker.js    roda a leitura da planilha em segundo plano
 js/app.js               navegação entre as telas
+tools/gerar-unrar.py    gera vendor/unrar.js a partir do pacote node-unrar-js
+vendor/unrar.js         node-unrar-js 2.0.2 (MIT) com o WASM embutido, para abrir .rar no navegador
 vendor/xlsx.full.min.js biblioteca SheetJS 0.18.5 (Excel), guardada no projeto para não depender de CDN
 ```

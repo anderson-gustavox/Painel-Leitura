@@ -190,9 +190,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 .natop:empty{display:none}
 .natop .nt{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .natop .nl{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
-.natop .nb{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap}
-.natop .nb.compra{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
-.natop .nb.consignacao,.natop .nb.acerto,.natop .nb.devconsig{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.nb{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap}
+.nb.compra{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.nb.consignacao,.nb.acerto,.nb.devconsig{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
 .natop .nc{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .natop .nd{color:var(--muted);font-size:14px}
 .natop .nq{color:var(--muted);font-size:12.5px;white-space:nowrap}
@@ -200,3 +200,53 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 .nconsig{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--warn-soft);color:var(--warn);border-radius:var(--radius-s);padding:10px 12px;font-size:14px;font-weight:500}
 .nconsig[hidden],#precArea[hidden]{display:none}
 .semprec .so-prec{display:none}
+.nb.mista{border-style:dashed}
+.nb.cancelada{background:transparent;border-color:var(--warn);color:var(--warn);margin-left:6px}
+
+/* Escolha entre uma nota e lote */
+.modo{display:inline-flex;gap:4px;background:var(--surface);padding:4px;border-radius:12px;border:1px solid var(--line);margin:0 0 16px}
+.modo button{background:transparent;color:var(--muted);border:0;padding:7px 16px}
+.modo button:hover{background:var(--surface-2);color:var(--text)}
+.modo button.on{background:var(--accent);color:var(--accent-t)}
+
+/* Análise de XML em lote */
+.ajuda h2{font-size:16px;margin:0 0 8px}
+.ajuda ol{margin:0 0 10px;padding-left:22px}
+.ajuda li{margin:2px 0}
+.ajuda p{margin:0 0 6px;font-size:14px}
+.ajuda .hint{color:var(--muted);font-size:13px;margin:0}
+.drop.lendo{cursor:progress;opacity:.75}
+#ldrop .err{color:var(--muted)}
+.lfil{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.lbusca{margin-top:14px}
+.lbusca input{width:100%;max-width:560px}
+#lmsg{font-size:15px}
+.lwrap{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.lgrid{display:grid;grid-template-columns:84px 94px minmax(160px,1.6fr) 70px minmax(150px,1fr) 54px 118px 118px 76px 124px;align-items:center}
+.lgrid > span{padding:9px 10px;text-align:right;font-variant-numeric:tabular-nums;min-width:0}
+.lgrid > span.l{text-align:left}
+.lcab{background:var(--surface-2);border-bottom:1px solid var(--line)}
+.lcab span{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.lrow{border-bottom:1px solid var(--line);scroll-margin-top:84px}
+.lrow:hover{background:var(--surface-2)}
+.lrow.aberta{background:var(--accent-soft)}
+.lrow[hidden],.lach[hidden]{display:none}
+.lnum{font-weight:700}
+.lnum small{font-weight:400;color:var(--muted);font-size:11.5px}
+.lforn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcfop div{line-height:1.35}
+.lacao button{padding:7px 12px;font-size:13.5px;white-space:nowrap}
+.lach{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 12px 10px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:13.5px}
+.lach > span:first-child{color:var(--muted);font-weight:600}
+.lach .nlink{white-space:normal}
+.lexp{padding:18px 16px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:inset 0 3px 0 var(--accent)}
+.lexp .lfechar{margin-top:12px}
+.ac.achado{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+@media (max-width:960px){
+  .lcab{display:none}
+  .lgrid{grid-template-columns:1fr 1fr;padding:6px 0}
+  .lgrid > span,.lgrid > span.l{text-align:left;padding:4px 12px}
+  .lgrid > span[data-r]:not([data-r=""])::before{content:attr(data-r);display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .lforn{white-space:normal}
+  .lexp{padding:12px 8px}
+}

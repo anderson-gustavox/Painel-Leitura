@@ -44,20 +44,21 @@ function baixar(blob, nome) {
 }
 
 // Liga uma área "clique ou arraste" a um <input type=file>; chama aoEscolher(File).
-function areaArquivo(dropId, inputId, aoEscolher) {
+// Com varios = true, chama aoEscolher([File, ...]) com todos os arquivos escolhidos.
+function areaArquivo(dropId, inputId, aoEscolher, varios) {
   const drop = $(dropId), inp = $(inputId);
+  const entregar = lista => { if (lista.length) aoEscolher(varios ? [...lista] : lista[0]); };
   drop.addEventListener('click', e => { if (e.target !== inp) inp.click(); });
   inp.addEventListener('change', () => {
-    const f = inp.files[0];
+    const fs = [...inp.files];
     inp.value = ''; // permite escolher o mesmo arquivo de novo
-    if (f) aoEscolher(f);
+    entregar(fs);
   });
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', e => {
     e.preventDefault(); drop.classList.remove('over');
-    const f = e.dataTransfer.files[0];
-    if (f) aoEscolher(f);
+    entregar(e.dataTransfer.files);
   });
 }
 
