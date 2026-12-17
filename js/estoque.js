@@ -110,6 +110,7 @@
     const frag = document.createDocumentFragment();
     its.forEach(({r, un, c}) => {
       const tr = document.createElement('tr');
+      capaCel(tr, r.isbn);
       td(tr, r.isbn, 'l'); td(tr, r.desc, 'l d'); td(tr, r.loc || '—', 'l'); td(tr, r.ent || '—');
       td(tr, un); td(tr, brl(un ? c / un : 0)); td(tr, brl(c));
       frag.appendChild(tr);
@@ -117,6 +118,75 @@
     $('edrows').replaceChildren(frag);
     $('eexp').onclick = () => eExport(o, its);
     $('epro').onclick = () => ePromo(o, its);
+  }
+
+  // ===== Capas pelo ISBN =====
+  // Só busca quando a linha aparece na tela (depois de abrir a editora), uma vez por ISBN.
+  // Tenta o Google Livros e, se não achar, a Open Library.
+  const capas = new Map();
+  let capaFila = [], capaAtivas = 0;
+  const capaObs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    capaObs.unobserve(e.target);
+    mostrarCapa(e.target);
+  }), {rootMargin: '200px 0px'}) : null;
+
+  function capaCel(tr, isbn) {
+    const c = td(tr, '', 'l capa');
+    const cod = String(isbn || '').replace(/[^\dX]/gi, '');
+    if (!/^(\d{9}[\dX]|\d{13})$/i.test(cod)) return;
+    c.dataset.isbn = cod;
+    if (capaObs) capaObs.observe(c); else mostrarCapa(c);
+  }
+
+  function mostrarCapa(c) {
+    c.classList.add('busca');
+    buscarCapa(c.dataset.isbn).then(url => {
+      c.classList.remove('busca');
+      if (!url) { c.textContent = '—'; c.title = 'Capa não encontrada'; return; }
+      const a = document.createElement('a');
+      a.href = url.replace(/zoom=\d/, 'zoom=0').replace('-M.jpg', '-L.jpg'); a.target = '_blank'; a.rel = 'noopener';
+      a.title = 'Abrir a capa maior';
+      const img = document.createElement('img'); img.src = url; img.alt = 'Capa'; img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { c.textContent = '—'; };
+      a.appendChild(img); c.replaceChildren(a);
+    });
+  }
+
+  function buscarCapa(isbn) {
+    if (!capas.has(isbn)) capas.set(isbn, new Promise(ok => { capaFila.push(() => capaGoogle(isbn).then(u => u || capaOpenLibrary(isbn)).catch(() => null).then(ok)); capaProx(); }));
+    return capas.get(isbn);
+  }
+
+  function capaProx() {
+    while (capaAtivas < 4 && capaFila.length) {
+      capaAtivas++;
+      capaFila.shift()().finally(() => { capaAtivas--; capaProx(); });
+    }
+  }
+
+  async function capaGoogle(isbn) {
+    try {
+      const r = await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn + '&fields=items(volumeInfo/imageLinks)');
+      if (!r.ok) return null;
+      const j = await r.json();
+      for (const it of j.items || []) {
+        const l = it.volumeInfo && it.volumeInfo.imageLinks;
+        const u = l && (l.thumbnail || l.smallThumbnail);
+        if (u) return u.replace(/^http:/, 'https:').replace('&edge=curl', '');
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function capaOpenLibrary(isbn) {
+    const u = 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false';
+    return new Promise(ok => {
+      const i = new Image();
+      i.onload = () => ok(i.naturalWidth > 1 ? u : null);
+      i.onerror = () => ok(null);
+      i.src = u;
+    });
   }
 
   function eExport(o, its) {

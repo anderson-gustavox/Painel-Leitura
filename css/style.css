@@ -87,6 +87,10 @@ tbody tr:hover{background:var(--surface-2)}
 td.l,th.l{text-align:left}
 td.d{white-space:normal;min-width:240px}
 td.v{font-weight:700;color:var(--accent)}
+td.capa{width:46px;padding-top:6px;padding-bottom:6px;color:var(--muted)}
+td.capa img{display:block;width:40px;height:58px;object-fit:cover;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+td.capa.busca::after{content:'';display:block;width:40px;height:58px;border-radius:3px;background:var(--surface-2);animation:capa 1s ease-in-out infinite alternate}
+@keyframes capa{to{opacity:.4}}
 .tag{color:var(--warn);font-size:11px;font-weight:600}
 .err{color:var(--warn);margin-top:8px;font-size:14px}
 .err:empty,.msg:empty{display:none}
