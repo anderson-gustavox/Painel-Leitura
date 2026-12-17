@@ -110,7 +110,7 @@
     const frag = document.createDocumentFragment();
     its.forEach(({r, un, c}) => {
       const tr = document.createElement('tr');
-      capaCel(tr, r.isbn);
+      capaCel(tr, r.isbn, {r, un, c});
       td(tr, r.isbn, 'l'); td(tr, r.desc, 'l d'); td(tr, r.loc || '—', 'l'); td(tr, r.ent || '—');
       td(tr, un); td(tr, brl(un ? c / un : 0)); td(tr, brl(c));
       frag.appendChild(tr);
@@ -131,8 +131,9 @@
     mostrarCapa(e.target);
   }), {rootMargin: '200px 0px'}) : null;
 
-  function capaCel(tr, isbn) {
+  function capaCel(tr, isbn, item) {
     const c = td(tr, '', 'l capa');
+    c.item = item;
     const cod = String(isbn || '').replace(/[^\dX]/gi, '');
     if (!/^(\d{9}[\dX]|\d{13})$/i.test(cod)) return;
     c.dataset.isbn = cod;
@@ -144,13 +145,40 @@
     buscarCapa(c.dataset.isbn).then(url => {
       c.classList.remove('busca');
       if (!url) { c.textContent = '—'; c.title = 'Capa não encontrada'; return; }
-      const a = document.createElement('a');
-      a.href = url.replace(/zoom=\d/, 'zoom=0').replace('-M.jpg', '-L.jpg'); a.target = '_blank'; a.rel = 'noopener';
-      a.title = 'Abrir a capa maior';
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = 'Ver a capa maior e o resumo do livro';
       const img = document.createElement('img'); img.src = url; img.alt = 'Capa'; img.referrerPolicy = 'no-referrer';
       img.onerror = () => { c.textContent = '—'; };
-      a.appendChild(img); c.replaceChildren(a);
+      b.addEventListener('click', () => abrirCapa(url, c.item));
+      b.appendChild(img); c.replaceChildren(b);
     });
+  }
+
+  // Janela no meio da tela com a capa grande e o resumo do livro embaixo.
+  let capaDlg = null;
+  function abrirCapa(url, {r, un, c}) {
+    if (!capaDlg) {
+      capaDlg = document.createElement('dialog'); capaDlg.className = 'capadlg';
+      capaDlg.addEventListener('click', e => { if (e.target === capaDlg) capaDlg.close(); });
+      document.body.appendChild(capaDlg);
+    }
+    const fechar = document.createElement('button'); fechar.type = 'button'; fechar.className = 'fechar';
+    fechar.textContent = '×'; fechar.title = 'Fechar (Esc)'; fechar.setAttribute('aria-label', 'Fechar');
+    fechar.addEventListener('click', () => capaDlg.close());
+    const img = document.createElement('img'); img.alt = 'Capa de ' + r.desc; img.referrerPolicy = 'no-referrer';
+    img.src = url;
+    const grande = url.replace(/zoom=\d/, 'zoom=0').replace('-M.jpg', '-L.jpg');
+    if (grande !== url) { const g = new Image(); g.referrerPolicy = 'no-referrer'; g.onload = () => { if (g.naturalWidth > img.naturalWidth) img.src = grande; }; g.src = grande; }
+    const h = document.createElement('h3'); h.textContent = r.desc;
+    const dl = document.createElement('dl');
+    [['ISBN', r.isbn], ['Localização', r.loc || '—'], ['Última entrada', r.ent || '—'],
+     ['Quantidade', nf(un)], ['Custo unitário', brl(un ? c / un : 0)]].forEach(([k, v]) => {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      dl.append(dt, dd);
+    });
+    capaDlg.replaceChildren(fechar, img, h, dl);
+    capaDlg.showModal();
   }
 
   function buscarCapa(isbn) {
