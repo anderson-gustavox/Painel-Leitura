@@ -2,7 +2,7 @@
 
 Ferramentas da livraria que rodam direto no navegador. Nada é enviado para servidor: os arquivos (XML e planilhas) são lidos no próprio computador.
 
-- **Precificação por XML**: carrega o XML da NF-e de compra, calcula o desconto da nota, o custo real e o preço de venda sugerido. Exporta Excel e o CSV do modelo promoção.
+- **Análise por XML**: carrega o XML da NF-e de compra, classifica a natureza da operação pelo CFOP (compra, consignação etc.), calcula o desconto da nota, o custo real e o preço de venda sugerido. Em nota de consignação a precificação fica oculta (dá para abrir pelo botão). Exporta Excel e o CSV do modelo promoção.
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 
@@ -21,7 +21,11 @@ No repositório, abra **Settings → Pages**. Em *Build and deployment*, escolha
 index.html              telas (HTML)
 css/style.css           visual
 js/comum.js             funções compartilhadas (formatação, download, área de arquivo)
-js/precificacao.js      tela de precificação
+js/precificacao.js      tela de análise por XML (análise do conteúdo e precificação)
+js/cfop.js              consulta e classificação do CFOP
+js/cfop-dados.js        tabela de CFOP (gerada do cfop.json)
+cfop.json               tabela oficial de CFOP (fonte)
+tools/gerar-cfop.py     gera js/cfop-dados.js; rode após alterar o cfop.json
 js/conferencia.js       tela de conferência
 js/estoque.js           tela de estoque
 js/estoque-parse.js     leitura da planilha de estoque

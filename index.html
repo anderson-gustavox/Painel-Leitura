@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612172">
+<link rel="stylesheet" href="css/style.css?v=202612173">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -34,12 +34,15 @@
 <div class="stat"><span>Total da nota (pago)</span><b id="sNF">—</b></div>
 <div class="stat"><span>Desconto total da nota</span><b id="sPct">—</b></div>
 </div>
+<div class="natop" id="natop" title="Classificação pelo CFOP dos itens da nota, conforme a tabela oficial de CFOP"></div>
+<div class="nconsig" id="nconsig" hidden><span>Nota de consignação: consignação não leva preço, então a precificação está oculta.</span><button id="vprec" type="button" class="sec" title="Mostra ou oculta a planilha de precificação desta nota de consignação">Exibir precificação mesmo assim</button></div>
 </div>
 
 <h2 class="secao" id="analT">Análise do conteúdo</h2>
-<p class="sub">Capa, preço de capa, quanto foi pago e sinopse de cada livro da nota. "Ir para o preço" leva ao livro na precificação logo abaixo.</p>
+<p class="sub">Capa, preço de capa, quanto foi pago e sinopse de cada livro da nota. <span class="so-prec">"Ir para o preço" leva ao livro na precificação logo abaixo.</span></p>
 <div id="anal" class="alist"></div>
 
+<div id="precArea">
 <button id="flut" type="button" class="flut">Ir para a precificação ↓</button>
 <div class="secao-l"><h2 class="secao" id="precT">Precificação</h2><button id="subir" type="button" class="sec" title="Volta para o começo da análise do conteúdo">↑ Voltar para a análise</button></div>
 <div class="card">
@@ -60,6 +63,7 @@
 <thead><tr><th title="Clique no número para voltar ao livro na análise do conteúdo">#</th><th class="l">Código</th><th class="l">EAN</th><th class="l">Descrição</th><th>Qtd</th><th>Preço de capa</th><th>Desconto</th><th>Custo real</th><th>Venda (editável)</th><th>Desc. ao cliente</th><th>Margem</th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
+</div>
 </div>
 </section>
 
@@ -138,12 +142,14 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612172"></script>
-<script src="js/capas.js?v=202612172"></script>
-<script src="js/precificacao.js?v=202612172"></script>
-<script src="js/conferencia.js?v=202612172"></script>
-<script src="js/estoque-parse.js?v=202612172"></script>
-<script src="js/estoque.js?v=202612172"></script>
-<script src="js/app.js?v=202612172"></script>
+<script src="js/comum.js?v=202612173"></script>
+<script src="js/cfop-dados.js?v=202612173"></script>
+<script src="js/cfop.js?v=202612173"></script>
+<script src="js/capas.js?v=202612173"></script>
+<script src="js/precificacao.js?v=202612173"></script>
+<script src="js/conferencia.js?v=202612173"></script>
+<script src="js/estoque-parse.js?v=202612173"></script>
+<script src="js/estoque.js?v=202612173"></script>
+<script src="js/app.js?v=202612173"></script>
 </body>
 </html>

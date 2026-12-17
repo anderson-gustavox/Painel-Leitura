@@ -184,3 +184,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
 .flut{position:fixed;right:22px;bottom:22px;z-index:30;border-radius:999px;padding:12px 20px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 #out[hidden] .flut{display:none}
 @media (max-width:560px){.flut{right:12px;bottom:12px;padding:10px 16px}}
+
+/* Natureza da operação (CFOP) */
+.natop{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.natop:empty{display:none}
+.natop .nt{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.natop .nl{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.natop .nb{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap}
+.natop .nb.compra{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.natop .nb.consignacao,.natop .nb.acerto,.natop .nb.devconsig{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.natop .nc{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.natop .nd{color:var(--muted);font-size:14px}
+.natop .nq{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.natop .nn{color:var(--muted);font-size:12.5px}
+.nconsig{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--warn-soft);color:var(--warn);border-radius:var(--radius-s);padding:10px 12px;font-size:14px;font-weight:500}
+.nconsig[hidden],#precArea[hidden]{display:none}
+.semprec .so-prec{display:none}

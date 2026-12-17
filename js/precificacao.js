@@ -14,7 +14,7 @@
       const p = d.getElementsByTagNameNS('*', 'prod')[0];
       const qtd = num(g(p, 'qCom')), unit = num(g(p, 'vUnCom')), bruto = num(g(p, 'vProd')), desc = num(g(p, 'vDesc'));
       const cod = g(p, 'cProd'), ean = g(p, 'cEAN');
-      return {cod, ean, isbn: isbnLimpo(ean) || isbnLimpo(cod), nome: g(p, 'xProd'), qtd, unit, itemPct: desc > 0 && bruto > 0 ? desc / bruto : null};
+      return {cod, ean, isbn: isbnLimpo(ean) || isbnLimpo(cod), nome: g(p, 'xProd'), qtd, unit, cfop: g(p, 'CFOP'), itemPct: desc > 0 && bruto > 0 ? desc / bruto : null};
     });
     const nota = tot.vProd > 0 ? 1 - tot.vNF / tot.vProd : 0;
     ov = {};
@@ -26,9 +26,51 @@
     const com = items.filter(i => i.itemPct !== null).length;
     $('note').textContent = com ? com + ' item(ns) com desconto próprio no XML: usei o desconto do item, não o da nota.' : '';
     $('out').hidden = false;
+    natureza(g(doc, 'natOp'));
     analise();
     render();
     atualizarFlut();
+  }
+
+  // ===== Natureza da operação, pelo CFOP de cada item =====
+  // Nota de consignação não leva preço: a precificação some, mas pode ser aberta pelo botão.
+  let consig = false;
+  function natureza(natOp) {
+    const grupos = new Map();
+    items.forEach(i => {
+      const k = i.cfop.replace(/\D/g, '');
+      if (!grupos.has(k)) grupos.set(k, {codigo: i.cfop, info: Cfop.buscar(k), n: 0});
+      grupos.get(k).n++;
+    });
+    const lista = [...grupos.values()].sort((a, b) => b.n - a.n);
+    const box = $('natop'), frag = document.createDocumentFragment();
+    const tit = document.createElement('span'); tit.className = 'nt'; tit.textContent = 'Natureza da operação';
+    frag.appendChild(tit);
+    lista.forEach(x => {
+      const l = document.createElement('div'); l.className = 'nl';
+      const b = document.createElement('b'); b.className = 'nb ' + (x.info ? x.info.tipo : 'outra');
+      b.textContent = x.info ? x.info.nome : 'CFOP não encontrado';
+      const c = document.createElement('span'); c.className = 'nc';
+      c.textContent = 'CFOP ' + (x.info ? x.info.cfop : x.codigo || '—');
+      const d = document.createElement('span'); d.className = 'nd';
+      d.textContent = x.info ? x.info.descricao + (x.info.obs ? ' (' + x.info.obs + ')' : '') : 'Esse CFOP não está na tabela.';
+      l.append(b, c, d);
+      if (lista.length > 1) { const q = document.createElement('span'); q.className = 'nq'; q.textContent = x.n + (x.n === 1 ? ' item' : ' itens'); l.appendChild(q); }
+      frag.appendChild(l);
+    });
+    if (natOp) { const n = document.createElement('small'); n.className = 'nn'; n.textContent = 'Natureza escrita na nota: ' + natOp; frag.appendChild(n); }
+    box.replaceChildren(frag);
+    consig = lista.length > 0 && lista.every(x => x.info && x.info.consignacao);
+    mostrarPrec(!consig);
+  }
+  function mostrarPrec(sim) {
+    $('precArea').hidden = !sim;
+    $('out').classList.toggle('semprec', !sim);
+    $('nconsig').hidden = !consig;
+    $('vprec').textContent = sim ? 'Ocultar precificação' : 'Exibir precificação mesmo assim';
+    $('nconsig').querySelector('span').textContent = sim
+      ? 'Nota de consignação: consignação não leva preço, mas a precificação está aberta.'
+      : 'Nota de consignação: consignação não leva preço, então a precificação está oculta.';
   }
 
   function calc() {
@@ -101,7 +143,7 @@
       const bDesc = chip('Desconto', 'Desconto recebido sobre o preço de capa');
       const sin = document.createElement('p'); sin.className = 'asin'; sin.hidden = true;
       const acts = document.createElement('div'); acts.className = 'acts';
-      const ir = document.createElement('button'); ir.type = 'button'; ir.textContent = 'Ir para o preço ↓';
+      const ir = document.createElement('button'); ir.type = 'button'; ir.className = 'so-prec'; ir.textContent = 'Ir para o preço ↓';
       ir.title = 'Leva até este livro na precificação, já com o preço de venda selecionado para editar';
       ir.addEventListener('click', () => irPreco(k));
       acts.appendChild(ir);
@@ -215,6 +257,12 @@
   addEventListener('scroll', () => { if (flutPend) return; flutPend = true; requestAnimationFrame(() => { flutPend = false; atualizarFlut(); }); }, {passive: true});
   $('flut').addEventListener('click', () => { if (naPrecificacao()) irTopoAnalise(); else irPrecificacao(); });
   $('subir').addEventListener('click', irTopoAnalise);
+  $('vprec').addEventListener('click', () => {
+    const abrir = $('precArea').hidden;
+    mostrarPrec(abrir);
+    if (abrir) irPrecificacao();
+    atualizarFlut();
+  });
   $('vean').addEventListener('change', e => $('ptab').classList.toggle('semean', !e.target.checked));
   $('clr').addEventListener('click', () => { ov = {}; render(); });
   $('exp').addEventListener('click', () => {
