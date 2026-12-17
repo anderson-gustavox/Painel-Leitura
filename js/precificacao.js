@@ -167,7 +167,8 @@ const Analise = (() => {
         az.title = 'Abre a busca deste ISBN na Amazon, para ver a sinopse e mais detalhes';
         acts.appendChild(az);
       }
-      corpo.append(h, quem, ids, precos, sin, acts);
+      const tag = document.createElement('div'); tag.className = 'afalta'; tag.hidden = true;
+      corpo.append(tag, h, quem, ids, precos, sin, acts);
       c.append(capa, corpo);
       frag.appendChild(c);
 
@@ -179,7 +180,7 @@ const Analise = (() => {
         capa.textContent = '—';
         sin.hidden = false; sin.className = 'asin vazia'; sin.textContent = 'Sem ISBN válido para buscar capa e sinopse.';
       }
-      return {c, bCapa, bPago, bDesc};
+      return {c, bCapa, bPago, bDesc, tag};
     });
     $('anal').replaceChildren(frag);
   }
@@ -268,5 +269,13 @@ const Analise = (() => {
     cards.forEach((x, k) => x.c.classList.toggle('achado', ks.includes(k)));
     if (ks.length) irAnalise(ks[0]);
   }
-  return {mostrar, marcar};
+  // Etiqueta nos livros que estão na lista de faltas (lote.js): Map(índice do item -> texto).
+  function etiquetar(mapa) {
+    cards.forEach((x, k) => {
+      const t = mapa.get(k);
+      x.tag.hidden = !t; x.tag.textContent = t || '';
+      x.c.classList.toggle('nafalta', !!t);
+    });
+  }
+  return {mostrar, marcar, etiquetar};
 })();

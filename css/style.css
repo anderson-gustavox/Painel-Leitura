@@ -250,3 +250,20 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;border-radius:
   .lforn{white-space:normal}
   .lexp{padding:12px 8px}
 }
+
+/* Lista de falta dos mais vendidos */
+.fdrop{margin-top:16px;padding:16px;border-radius:var(--radius-s)}
+.fdrop strong{font-size:14px}
+.nb.falta{background:color-mix(in srgb,#d9a400 18%,transparent);border-color:transparent;color:#8a6500;margin-left:6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nb.falta{color:#f0c74a}}
+:root[data-theme="dark"] .nb.falta{color:#f0c74a}
+#frows td.onde{white-space:normal;min-width:280px}
+#frows td.onde .nlink{display:block;text-align:left;margin:1px 0}
+#frows td.d{white-space:normal;min-width:220px}
+#frows tr.f-nao td.onde,#frows td.vazio{color:var(--muted)}
+#frows tr.f-titulo td.onde .nlink{color:var(--warn)}
+.afalta{align-self:flex-start;font-size:12px;font-weight:700;color:#8a6500;background:color-mix(in srgb,#d9a400 18%,transparent);border-radius:999px;padding:2px 10px}
+.afalta[hidden]{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .afalta{color:#f0c74a}}
+:root[data-theme="dark"] .afalta{color:#f0c74a}
+.ac.nafalta{border-color:color-mix(in srgb,#d9a400 60%,var(--line))}

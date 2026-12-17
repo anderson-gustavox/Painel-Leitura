@@ -3,7 +3,7 @@
 Ferramentas da livraria que rodam direto no navegador. Nada é enviado para servidor: os arquivos (XML e planilhas) são lidos no próprio computador.
 
 - **Análise por XML**: carrega o XML da NF-e de compra, classifica a natureza da operação pelo CFOP (compra, consignação etc.), calcula o desconto da nota, o custo real e o preço de venda sugerido. Em nota de consignação a precificação fica oculta (dá para abrir pelo botão). Exporta Excel e o CSV do modelo promoção.
-  - **Análise de XML em lote**: abre o .rar baixado do Qive (ou .zip, ou vários .xml), lista todas as notas com CFOP e natureza, filtra por natureza e pesquisa ISBN/título/nota/fornecedor. Cada nota abre com a mesma análise da nota única; a pesquisa por ISBN abre a nota direto no livro.
+  - **Análise de XML em lote**: abre o .rar baixado do Qive (ou .zip, ou vários .xml), lista todas as notas com CFOP e natureza, filtra por natureza e pesquisa ISBN/título/nota/fornecedor. Cada nota abre com a mesma análise da nota única; a pesquisa por ISBN abre a nota direto no livro. Também cruza o Excel da lista de falta dos mais vendidos (código de barras, descrição, ranking) com os livros das notas: mostra em qual nota cada livro está e, à parte, os que têm o mesmo título com outro ISBN; exporta o resultado em Excel.
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 

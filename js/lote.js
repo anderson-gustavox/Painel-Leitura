@@ -95,7 +95,9 @@
       lidas.forEach((x, i) => { x.id = i; });
       fechar();
       notas = lidas; filtro = ''; $('lq').value = ''; achados = null;
+      if (faltas) cruzar();
       montar();
+      renderFaltas();
       $('lout').hidden = false;
     } catch (e) {
       aviso((e && e.message) || 'Não consegui ler esse arquivo.');
@@ -113,6 +115,9 @@
       n, cl, tipo, arquivo, cancelada: /cancelad/i.test(arquivo),
       qtd: n.itens.reduce((s, i) => s + i.qtd, 0),
       nomes: n.itens.map(i => nrm(i.nome)),
+      bases: n.itens.map(i => tituloBase(i.nome)),
+      digs: n.itens.map(i => [...new Set([i.isbn, i.ean, i.cod].map(digitos).filter(Boolean))]),
+      faltas: new Map(),
       codigos: n.itens.map(i => [i.isbn, i.ean, i.cod].filter(Boolean).join(' ')),
       fornecedor: nrm(n.emit + ' ' + n.emitCnpj + ' ' + n.natOp)
     };
@@ -147,6 +152,12 @@
       const b = document.createElement('b'); b.className = 'nb ' + x.tipo.cls; b.textContent = x.tipo.nome;
       b.title = 'Natureza escrita na nota: ' + (n.natOp || '—');
       sx.appendChild(b);
+      if (x.faltas.size) {
+        const t = document.createElement('b'); t.className = 'nb falta';
+        t.textContent = '★ ' + x.faltas.size + ' da lista de faltas';
+        t.title = [...x.faltas].map(([k, f]) => x.n.itens[k].nome + (f.rank != null ? ' (#' + f.rank + ')' : '')).join('\n');
+        sx.appendChild(t);
+      }
       if (x.cancelada) { const t = document.createElement('b'); t.className = 'nb cancelada'; t.textContent = 'Cancelada'; t.title = 'O arquivo veio da pasta de notas canceladas'; sx.appendChild(t); }
       cel(row, nf(n.itens.length), 'Itens').title = nf(x.qtd) + ' unidade(s)';
       cel(row, brl(n.vProd), 'Total produtos');
@@ -171,10 +182,13 @@
     const cont = new Map();
     notas.forEach(x => cont.set(x.tipo.nome, (cont.get(x.tipo.nome) || 0) + 1));
     const frag = document.createDocumentFragment();
-    [['', 'Todas', notas.length], ...[...cont].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, k, v])].forEach(([k, rot, v]) => {
+    const comFaltas = notas.filter(x => x.faltas.size).length;
+    if (filtro === FALTAS && !comFaltas) filtro = '';
+    [['', 'Todas', notas.length], ...(comFaltas ? [[FALTAS, '★ Com livros da lista de faltas', comFaltas]] : []),
+      ...[...cont].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, k, v])].forEach(([k, rot, v]) => {
       const c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (k === filtro ? ' on' : '');
       c.textContent = rot + ' (' + v + ')';
-      c.title = k ? 'Mostra só as notas de ' + rot.toLowerCase() : 'Mostra todas as notas';
+      c.title = k === FALTAS ? 'Mostra só as notas que têm algum livro da lista de faltas' : k ? 'Mostra só as notas de ' + rot.toLowerCase() : 'Mostra todas as notas';
       c.addEventListener('click', () => { filtro = k; chips(); aplicar(); });
       frag.appendChild(c);
     });
@@ -202,7 +216,7 @@
     achados = procurar($('lq').value);
     let vis = 0, prod = 0, pago = 0, qtd = 0, itens = 0;
     notas.forEach(x => {
-      const ok = (!filtro || x.tipo.nome === filtro) && (!achados || achados.has(x));
+      const ok = (!filtro || (filtro === FALTAS ? x.faltas.size > 0 : x.tipo.nome === filtro)) && (!achados || achados.has(x));
       x.el.hidden = !ok;
       const ks = ok && achados ? achados.get(x) : [];
       x.ach.hidden = !ks.length;
@@ -213,7 +227,7 @@
     $('lsN').textContent = vis === notas.length ? nf(vis) : nf(vis) + ' de ' + nf(notas.length);
     $('lsProd').textContent = brl(prod); $('lsNF').textContent = brl(pago); $('lsQtd').textContent = nf(qtd);
     const q = $('lq').value.trim();
-    $('lmsg').textContent = !achados ? '' : !vis ? 'Nada encontrado para "' + q + '"' + (filtro ? ' em ' + filtro.toLowerCase() : '') + '.'
+    $('lmsg').textContent = !achados ? '' : !vis ? 'Nada encontrado para "' + q + '"' + (filtro === FALTAS ? ' nas notas com livros da lista de faltas' : filtro ? ' em ' + filtro.toLowerCase() : '') + '.'
       : '"' + q + '" ' + (itens ? 'aparece em ' + nf(itens) + (itens === 1 ? ' item' : ' itens') + ', ' : '') + 'em ' + nf(vis) + (vis === 1 ? ' nota' : ' notas') + '.';
     if (aberta && aberta.el.hidden) fechar();
   }
@@ -255,6 +269,8 @@
       x.exp = exp; aberta = x; outDoLote = true;
       x.el.classList.add('aberta'); x.btn.textContent = 'Fechar nota'; x.btn.classList.add('sec');
       Analise.mostrar(x.n);
+      Analise.etiquetar(new Map([...x.faltas].map(([k, f]) => [k, '★ Lista de faltas' + (f.rank != null ? ' · #' + f.rank + ' no ranking' : '')
+        + (f.tipo === 'titulo' ? ' · mesmo título, outro ISBN' : '')])));
     }
     Analise.marcar(ks || []);
     if (!ks || !ks.length) x.el.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -270,6 +286,141 @@
     x.el.classList.remove('aberta'); x.btn.textContent = 'Abrir nota'; x.btn.classList.remove('sec');
     if (voltar) x.el.scrollIntoView({behavior: 'smooth', block: 'center'});
   }
+
+  // ----- Lista de falta dos mais vendidos -----
+  // Cruza cada livro da lista com os itens das notas: primeiro pelo código de barras (ISBN/EAN);
+  // se não achar, pelo título principal igual, marcado à parte como "mesmo título, outro ISBN" (pode ser outra edição).
+  const FALTAS = '\u0000faltas'; // chave do filtro "com livros da lista de faltas"
+  let faltas = null, ffiltro = 'isbn';
+  function digitos(v) { return typeof v === 'number' ? String(Math.round(v)) : String(v == null ? '' : v).replace(/\D/g, ''); }
+  // Título principal: sem acento, pontuação, o que vem entre parênteses ou depois de " - "
+  // (ex.: "O Idiota - Edição Luxo" e "O idiota" viram os dois "o idiota").
+  function tituloBase(d) { return nrm(String(d).replace(/\(.*?\)/g, ' ').split(/\s[-–]\s/)[0]).replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+  async function carregarFaltas(f) {
+    $('ferr').textContent = '';
+    try {
+      const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), {type: 'array'});
+      const lista = lerFaltas(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: ''}));
+      if (!lista.length) { $('ferr').textContent = 'Não achei livros nessa planilha. Ela precisa ter a coluna do código de barras (ISBN) e a da descrição.'; return; }
+      faltas = {nome: f.name, lista}; ffiltro = 'isbn';
+      fechar(); cruzar(); montar(); renderFaltas();
+      $('fres').scrollIntoView({behavior: 'smooth', block: 'start'});
+    } catch (e) {
+      $('ferr').textContent = 'Não consegui ler essa planilha (' + ((e && e.message) || 'erro') + ').';
+    }
+  }
+
+  // Acha as colunas pelo cabeçalho (Barras/ISBN, Descrição, Ranking). Sem cabeçalho, usa a coluna com mais códigos.
+  function lerFaltas(rows) {
+    let ini = 0, cCod = -1, cDesc = -1, cRank = -1;
+    for (let r = 0; r < Math.min(rows.length, 10) && cCod < 0; r++) {
+      let cod = -1, desc = -1, rank = -1;
+      rows[r].forEach((v, c) => {
+        const h = nrm(v);
+        if (!h || typeof v === 'number') return;
+        if (cod < 0 && /barra|isbn|ean|codigo|^cod/.test(h)) cod = c;
+        else if (desc < 0 && /descri|titulo|livro|produto|nome/.test(h)) desc = c;
+        else if (rank < 0 && /rank|posic|^#$/.test(h)) rank = c;
+      });
+      if (cod >= 0) { cCod = cod; cDesc = desc; cRank = rank; ini = r + 1; }
+    }
+    if (cCod < 0) {
+      const conta = [];
+      rows.slice(0, 50).forEach(l => l.forEach((v, c) => { if (/^\d{8,14}$/.test(digitos(v))) conta[c] = (conta[c] || 0) + 1; }));
+      for (let c = 0; c < conta.length; c++) if ((conta[c] || 0) > (conta[cCod] || 0)) cCod = c;
+      if (cCod < 0) return [];
+      cDesc = cCod === 0 ? 1 : 0;
+    }
+    const lista = [];
+    rows.slice(ini).forEach((l, i) => {
+      const cod = digitos(l[cCod]), desc = cDesc >= 0 ? String(l[cDesc]).trim() : '';
+      if (!/^\d{8,14}$/.test(cod) && !desc) return;
+      const rank = cRank >= 0 && l[cRank] !== '' && !isNaN(num(l[cRank])) ? num(l[cRank]) : null;
+      lista.push({cod, desc, rank, ordem: i, base: tituloBase(desc), achados: [], tipo: 'nao'});
+    });
+    const pos = f => f.rank == null ? Infinity : f.rank;
+    return lista.sort((a, b) => pos(a) - pos(b) || a.ordem - b.ordem);
+  }
+
+  function cruzar() {
+    const idx = new Map(), porTitulo = new Map();
+    const pos = (m, c, v) => { if (!m.has(c)) m.set(c, []); m.get(c).push(v); };
+    notas.forEach(x => {
+      x.faltas = new Map();
+      x.digs.forEach((ds, k) => ds.forEach(d => pos(idx, d, {x, k})));
+      x.bases.forEach((b, k) => { if (b.length >= 4) pos(porTitulo, b, {x, k}); });
+    });
+    faltas.lista.forEach(f => {
+      let ach = f.cod ? idx.get(f.cod) || [] : [], tipo = 'isbn';
+      if (!ach.length) { ach = porTitulo.get(f.base) || []; tipo = 'titulo'; }
+      f.achados = ach; f.tipo = ach.length ? tipo : 'nao';
+      ach.forEach(({x, k}) => { if (!x.faltas.has(k)) x.faltas.set(k, f); });
+    });
+  }
+
+  const SIT = {isbn: 'Estão nas notas', titulo: 'Mesmo título, outro ISBN', nao: 'Não estão nas notas', todos: 'Todos'};
+  function renderFaltas() {
+    $('fres').hidden = !faltas;
+    if (!faltas) return;
+    const L = faltas.lista, n = t => L.filter(f => f.tipo === t).length;
+    $('fres-sub').textContent = faltas.nome + ': ' + n('isbn') + ' de ' + L.length + ' livros da lista estão nestas notas'
+      + (n('titulo') ? ', e ' + n('titulo') + ' têm o mesmo título com outro ISBN (pode ser outra edição)' : '') + '.';
+    const fc = document.createDocumentFragment();
+    ['isbn', 'titulo', 'nao', 'todos'].forEach(t => {
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (t === ffiltro ? ' on' : '');
+      c.textContent = SIT[t] + ' (' + (t === 'todos' ? L.length : n(t)) + ')';
+      c.addEventListener('click', () => { ffiltro = t; renderFaltas(); });
+      fc.appendChild(c);
+    });
+    $('ffil').replaceChildren(fc);
+    const frag = document.createDocumentFragment();
+    L.filter(f => ffiltro === 'todos' || f.tipo === ffiltro).forEach(f => {
+      const tr = document.createElement('tr'); tr.className = 'f-' + f.tipo;
+      td(tr, f.rank != null ? nf(f.rank) : '—'); td(tr, f.cod || '—', 'l'); td(tr, f.desc, 'l d');
+      const onde = td(tr, '', 'l onde');
+      if (!f.achados.length) onde.textContent = 'Não está nestas notas';
+      f.achados.forEach(({x, k}) => {
+        const i = x.n.itens[k], b = document.createElement('button');
+        b.type = 'button'; b.className = 'nlink';
+        b.textContent = 'Nota ' + (x.n.num || '—') + ' · ' + (x.n.emit || 'fornecedor?') + ' · ' + nf(i.qtd) + ' un. · ' + x.tipo.nome
+          + (f.tipo === 'titulo' ? ' · "' + i.nome + '", ISBN ' + (i.isbn || i.ean || i.cod) : '');
+        b.title = 'Abre esta nota direto neste livro';
+        b.addEventListener('click', () => abrirDaFalta(x, k));
+        onde.appendChild(b);
+      });
+      frag.appendChild(tr);
+    });
+    if (!frag.childNodes.length) { const tr = document.createElement('tr'); td(tr, 'Nenhum livro aqui.', 'l vazio').colSpan = 4; frag.appendChild(tr); }
+    $('frows').replaceChildren(frag);
+  }
+
+  // Se a nota estiver escondida por filtro ou pesquisa, limpa os dois antes de abrir.
+  function abrirDaFalta(x, k) {
+    if (x.el.hidden) { filtro = ''; $('lq').value = ''; chips(); aplicar(); }
+    abrir(x, [k]);
+  }
+
+  function exportarFaltas() {
+    const rows = faltas.lista.map(f => ({
+      'Ranking': f.rank != null ? f.rank : '', 'Código de barras': f.cod, 'Descrição': f.desc,
+      'Situação': {isbn: 'Está nas notas', titulo: 'Mesmo título, outro ISBN', nao: 'Não está'}[f.tipo],
+      'Quantidade nas notas': f.achados.reduce((s, {x, k}) => s + x.n.itens[k].qtd, 0),
+      'Notas': f.achados.map(({x, k}) => x.n.num + ' (' + x.n.emit + ', ' + nf(x.n.itens[k].qtd) + ' un., ' + x.tipo.nome
+        + (f.tipo === 'titulo' ? ', ISBN ' + (x.n.itens[k].isbn || x.n.itens[k].ean || x.n.itens[k].cod) : '') + ')').join('; ')
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Faltas x notas');
+    baixar(new Blob([XLSX.write(wb, {type: 'array', bookType: 'xlsx'})], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), 'lista-de-faltas-x-notas.xlsx');
+  }
+
+  areaArquivo('fdrop', 'ffile', carregarFaltas);
+  $('fexp').addEventListener('click', () => { try { exportarFaltas(); } catch (e) { $('ferr').textContent = 'Não consegui gerar a planilha.'; } });
+  $('frem').addEventListener('click', () => {
+    faltas = null; fechar();
+    notas.forEach(x => { x.faltas = new Map(); });
+    montar(); renderFaltas();
+  });
 
   // ----- Eventos -----
   $('mUnica').addEventListener('click', () => modo(false));
