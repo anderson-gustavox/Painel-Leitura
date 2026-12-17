@@ -136,16 +136,28 @@ const Livros = (() => {
     return w ? d((await json('https://openlibrary.org' + w + '.json') || {}).description) : '';
   }
 
+  // Sinopse só vale em português: conta palavras comuns de cada língua (Open Library costuma trazer em inglês).
+  const PT = new Set('de que o a os as do da dos das em um uma para com não é se por mais como seu sua seus suas ao no na nos nas ele ela eles são também sobre pelo pela foi já está muito quando sem até isso este esta essa ou mas vida livro obra'.split(' '));
+  const EN = new Set('the and of to in is that it for with as his her this on be are was by from an you your their they which have has book life'.split(' '));
+  const ES = new Set('el los las y del en un una por con su sus es para libro pero muy cuando sin hasta lo le'.split(' '));
+  function emPortugues(t) {
+    const ps = t.toLowerCase().match(/[a-zà-úç]+/g) || [];
+    let pt = 0, en = 0, es = 0;
+    ps.forEach(w => { if (PT.has(w)) pt++; if (EN.has(w)) en++; if (ES.has(w)) es++; });
+    if (/[ãõç]/.test(t)) pt += 2;
+    return pt >= 3 && pt > en && pt > es;
+  }
+
   // {sinopse, autores, editora}: as três fontes são consultadas ao mesmo tempo; vale a primeira que tiver, nessa ordem.
-  const info = memo('info', filaInfo, v => !!(v && v.sinopse), async isbn => {
+  const info = memo('info3', filaInfo, v => !!(v && v.sinopse), async isbn => {
     const [gl, br, ol] = await Promise.all([google(isbn), json('https://brasilapi.com.br/api/isbn/v1/' + isbn), openLibrary(isbn)]);
     const out = {sinopse: '', autores: '', editora: ''};
-    const junta = (k, v) => { if (!out[k] && v) out[k] = String(v).trim(); };
+    const limpa = v => String(v || '').replace(/<[^>]+>/g, ' ').replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1').replace(/\s+/g, ' ').trim(); // tira HTML e marcação **negrito**
+    const junta = (k, v) => { v = limpa(v); if (!out[k] && v && (k !== 'sinopse' || emPortugues(v))) out[k] = v; };
     const autores = a => Array.isArray(a) ? a.filter(Boolean).join(', ') : '';
     gl.forEach(v => { junta('sinopse', v.description); junta('autores', autores(v.authors)); junta('editora', v.publisher); });
     if (br) { junta('sinopse', br.synopsis); junta('autores', autores(br.authors)); junta('editora', br.publisher); }
     junta('sinopse', ol);
-    out.sinopse = out.sinopse.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     return out;
   });
 

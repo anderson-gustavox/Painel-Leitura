@@ -28,6 +28,7 @@
     $('out').hidden = false;
     analise();
     render();
+    atualizarFlut();
   }
 
   function calc() {
@@ -98,39 +99,47 @@
       const bCapa = chip('Preço de capa', 'Quanto a editora pede pelo livro (preço de capa no XML)');
       const bPago = chip('Pagou (custo)', 'Quanto saiu cada unidade depois do desconto');
       const bDesc = chip('Desconto', 'Desconto recebido sobre o preço de capa');
-      const sin = document.createElement('p'); sin.className = 'asin';
-      const mais = document.createElement('button'); mais.type = 'button'; mais.className = 'amais'; mais.hidden = true; mais.textContent = 'Ler mais';
-      mais.addEventListener('click', () => { const ab = sin.classList.toggle('aberta'); mais.textContent = ab ? 'Ler menos' : 'Ler mais'; });
+      const sin = document.createElement('p'); sin.className = 'asin'; sin.hidden = true;
       const acts = document.createElement('div'); acts.className = 'acts';
       const ir = document.createElement('button'); ir.type = 'button'; ir.textContent = 'Ir para o preço ↓';
       ir.title = 'Leva até este livro na precificação, já com o preço de venda selecionado para editar';
       ir.addEventListener('click', () => irPreco(k));
       acts.appendChild(ir);
       if (i.isbn) {
+        // A sinopse só é buscada quando a pessoa pede, para nota grande não ficar pesada.
+        const vs = document.createElement('button'); vs.type = 'button'; vs.className = 'sec'; vs.textContent = 'Ver sinopse';
+        vs.title = 'Busca a sinopse deste livro em português na internet';
+        vs.addEventListener('click', () => {
+          if (!sin.hidden) { sin.hidden = true; vs.textContent = 'Ver sinopse'; return; }
+          sin.hidden = false; vs.textContent = 'Ocultar sinopse';
+          if (sin.dataset.ok) return;
+          sin.textContent = 'Buscando sinopse…'; sin.className = 'asin vazia'; vs.disabled = true;
+          Livros.info(i.isbn).then(inf => {
+            vs.disabled = false; sin.dataset.ok = '1';
+            quem.textContent = [inf.autores, inf.editora].filter(Boolean).join(' · ');
+            if (inf.sinopse) { sin.textContent = inf.sinopse; sin.className = 'asin'; }
+            else sin.textContent = 'Sinopse em português não encontrada. Dá para ver na Amazon.';
+          });
+        });
+        acts.appendChild(vs);
+      }
+      if (i.isbn) {
         const az = document.createElement('a'); az.className = 'btn sec'; az.textContent = 'Ver na Amazon ↗';
         az.href = Livros.amazon(i.isbn); az.target = '_blank'; az.rel = 'noopener';
         az.title = 'Abre a busca deste ISBN na Amazon, para ver a sinopse e mais detalhes';
         acts.appendChild(az);
       }
-      corpo.append(h, quem, ids, precos, sin, mais, acts);
+      corpo.append(h, quem, ids, precos, sin, acts);
       c.append(capa, corpo);
       frag.appendChild(c);
 
       if (i.isbn) {
-        sin.textContent = 'Buscando sinopse…'; sin.classList.add('vazia');
         quandoVisivel(c, () => {
           miniCapa(capa, i.isbn, i.nome, () => { const x = calc()[k]; return [['ISBN', i.isbn], ['Quantidade', x.qtd.toLocaleString('pt-BR')], ['Preço de capa', brl(x.unit)], ['Pagou (custo)', brl(x.custo)], ['Desconto', pc(x.p)]]; });
-          Livros.info(i.isbn).then(inf => {
-            quem.textContent = [inf.autores, inf.editora].filter(Boolean).join(' · ');
-            if (inf.sinopse) {
-              sin.textContent = inf.sinopse; sin.classList.remove('vazia');
-              mais.hidden = sin.scrollHeight <= sin.clientHeight + 2;
-            } else sin.textContent = 'Sinopse não encontrada. Dá para ver na Amazon.';
-          });
         });
       } else {
         capa.textContent = '—';
-        sin.textContent = 'Sem ISBN válido para buscar capa e sinopse.'; sin.classList.add('vazia');
+        sin.hidden = false; sin.className = 'asin vazia'; sin.textContent = 'Sem ISBN válido para buscar capa e sinopse.';
       }
       return {c, bCapa, bPago, bDesc};
     });
@@ -189,8 +198,19 @@
   }
 
   ['pct', 'mult', 'r90'].forEach(id => $(id).addEventListener('input', render));
-  $('pular').addEventListener('click', () => { $('precT').scrollIntoView({behavior: 'smooth', block: 'start'}); $('pct').focus({preventScroll: true}); });
-  $('subir').addEventListener('click', () => $('analT').scrollIntoView({behavior: 'smooth', block: 'start'}));
+  // Botão flutuante: leva à precificação; quando já se está nela, volta para a análise.
+  const irPrecificacao = () => { $('precT').scrollIntoView({behavior: 'smooth', block: 'start'}); $('pct').focus({preventScroll: true}); };
+  const irTopoAnalise = () => $('analT').scrollIntoView({behavior: 'smooth', block: 'start'});
+  const naPrecificacao = () => $('precT').getBoundingClientRect().top < innerHeight / 2;
+  function atualizarFlut() {
+    const f = $('flut'), em = naPrecificacao();
+    f.textContent = em ? '↑ Voltar para a análise' : 'Ir para a precificação ↓';
+    f.title = em ? 'Volta para o começo da análise do conteúdo' : 'Pula a análise do conteúdo e desce direto para a precificação';
+  }
+  let flutPend = false;
+  addEventListener('scroll', () => { if (flutPend) return; flutPend = true; requestAnimationFrame(() => { flutPend = false; atualizarFlut(); }); }, {passive: true});
+  $('flut').addEventListener('click', () => { if (naPrecificacao()) irTopoAnalise(); else irPrecificacao(); });
+  $('subir').addEventListener('click', irTopoAnalise);
   $('vean').addEventListener('change', e => $('ptab').classList.toggle('semean', !e.target.checked));
   $('clr').addEventListener('click', () => { ov = {}; render(); });
   $('exp').addEventListener('click', () => {
