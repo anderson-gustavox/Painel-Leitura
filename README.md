@@ -5,6 +5,7 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
 - **Análise por XML**: carrega o XML da NF-e de compra, classifica a natureza da operação pelo CFOP (compra, consignação etc.), calcula o desconto da nota, o custo real e o preço de venda sugerido. Em nota de consignação a precificação fica oculta (dá para abrir pelo botão). Exporta Excel e o CSV do modelo promoção.
   - **Análise de XML em lote**: abre o .rar baixado do Qive (ou .zip, ou vários .xml), lista todas as notas com CFOP e natureza, filtra por natureza e pesquisa ISBN/título/nota/fornecedor. Cada nota abre com a mesma análise da nota única; a pesquisa por ISBN abre a nota direto no livro. Também cruza o Excel da lista de falta dos mais vendidos (código de barras, descrição, ranking) com os livros das notas: procura o mesmo ISBN só nas notas de compra e de consignação (acerto de consignação fica de fora) e mostra em qual nota cada livro vai chegar; exporta o resultado em Excel.
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
+- **Conferência de pedidos**: carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee (.xlsx) e confere os pacotes lendo a etiqueta (foto do QR Code, câmera ao vivo ou leitor de código de barras). Mostra a barra de progresso total e uma por plataforma (clicar nela filtra as listas), e separa as listas de faltam, conferidos, cancelados e livros a separar por plataforma. O progresso fica salvo no navegador.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 
 ## Como usar
@@ -30,11 +31,13 @@ js/cfop-dados.js        tabela de CFOP (gerada do cfop.json)
 cfop.json               tabela oficial de CFOP (fonte)
 tools/gerar-cfop.py     gera js/cfop-dados.js; rode após alterar o cfop.json
 js/conferencia.js       tela de conferência
+js/pedidos.js           tela de conferência de pedidos (Mercado Livre e Shopee)
 js/estoque.js           tela de estoque
 js/estoque-parse.js     leitura da planilha de estoque
 js/estoque-worker.js    roda a leitura da planilha em segundo plano
 js/app.js               navegação entre as telas
 tools/gerar-unrar.py    gera vendor/unrar.js a partir do pacote node-unrar-js
 vendor/unrar.js         node-unrar-js 2.0.2 (MIT) com o WASM embutido, para abrir .rar no navegador
+vendor/jsQR.js          jsQR 1.4.0 (Apache-2.0), lê QR Code da foto quando o navegador não tem leitor próprio
 vendor/xlsx.full.min.js biblioteca SheetJS 0.18.5 (Excel), guardada no projeto para não depender de CDN
 ```

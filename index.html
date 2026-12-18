@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612178">
+<link rel="stylesheet" href="css/style.css?v=202612181">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -12,6 +12,7 @@
 <nav>
 <a id="nPrec" href="#precificacao" title="Analisa os livros do XML da nota de compra (capa, preços e sinopse) e calcula o preço de venda">Análise por XML</a>
 <a id="nConf" href="#conferencia" title="Confere fisicamente os livros bipados com o XML de uma nota emitida">Conferência de nota</a>
+<a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre e da Shopee lendo a etiqueta de envio">Conferência de pedidos</a>
 <a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora">Controle de estoque</a>
 </nav>
 </div></header>
@@ -160,6 +161,61 @@
 </div>
 </section>
 
+<!-- ===== Conferência de pedidos (Mercado Livre e Shopee) ===== -->
+<section id="v-ped" hidden>
+<h1>Conferência de pedidos</h1>
+<p class="sub" id="pdSub">Carregue o relatório do Mercado Livre e/ou da Shopee (.xlsx) e leia as etiquetas.</p>
+<div class="card drop" id="pdDrop" title="Carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste a planilha de vendas</strong><span class="hint">Mercado Livre ou Shopee (.xlsx). Dá para escolher as duas de uma vez.</span>
+<input type="file" id="pdXls" accept=".xlsx,.xls,.csv" multiple hidden></div>
+
+<div id="pdMain" hidden>
+<div class="card">
+<div class="pd-tot">
+<div class="pd-tot-cab"><span>Progresso total</span><b id="pdPct">0%</b></div>
+<div class="prog pd-prog" title="Pacotes conferidos sobre o total de pacotes válidos (sem cancelados), somando todas as plataformas"><i id="pdBar"></i></div>
+<div class="stats pd-stats">
+<div class="stat"><span>Pacotes</span><b id="pdTot">0</b></div>
+<div class="stat"><span>Conferidos</span><b id="pdOk">0</b></div>
+<div class="stat"><span>Faltam</span><b id="pdFalta">0</b></div>
+<div class="stat"><span>Cancelados</span><b id="pdCan">0</b></div>
+</div>
+</div>
+<div class="pd-plats" id="pdPlats" role="group" aria-label="Progresso por plataforma"></div>
+</div>
+
+<div class="card">
+<div class="pd-scan">
+<label class="pd-cam" for="pdFoto" title="Tira uma foto da etiqueta e lê o QR Code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Ler etiqueta com a câmera</label>
+<input type="file" id="pdFoto" accept="image/*" capture="environment" hidden>
+<button id="pdLiveBtn" class="sec" type="button" hidden title="Abre a câmera e lê o QR Code sozinho, sem tirar foto">Usar câmera ao vivo</button>
+<form class="pd-cod" id="pdForm"><input class="tx" id="pdCod" inputmode="text" autocomplete="off" placeholder="Ou bipe/digite nº do pedido, envio ou rastreio" title="Leitor de código de barras: bipe a etiqueta (o leitor já envia Enter)"><button type="submit">Buscar</button></form>
+</div>
+<div class="pd-arq"><span id="pdArq"></span><button id="pdTroca" type="button" class="nlink" title="Carrega outra planilha. A de mesma plataforma é substituída">Adicionar ou trocar planilha</button></div>
+</div>
+
+<div id="pdRes" aria-live="polite"></div>
+
+<div class="card">
+<div class="chips pd-tabs" role="tablist" id="pdTabs">
+<button role="tab" class="chip" data-t="falta" type="button">Faltam</button>
+<button role="tab" class="chip" data-t="livros" type="button">Livros a separar</button>
+<button role="tab" class="chip" data-t="ok" type="button">Conferidos</button>
+<button role="tab" class="chip" data-t="can" type="button">Cancelados</button>
+</div>
+<div class="ctrl">
+<div class="pd-busca"><label for="pdBusca">Buscar</label><input class="tx" id="pdBusca" type="search" placeholder="Livro, comprador, nº da venda"></div>
+<div><label for="pdPlat">Plataforma</label><select id="pdPlat"><option value="">Todas as plataformas</option></select></div>
+<div><label for="pdEnvio">Forma de entrega</label><select id="pdEnvio"><option value="">Todas as entregas</option></select></div>
+</div>
+<div id="pdLista" class="pd-lista"></div>
+<div class="acts" style="justify-content:flex-end"><button id="pdZerar" class="sec" type="button" title="Volta todos os pacotes para Faltam (a planilha continua carregada)">Zerar conferência</button></div>
+</div>
+</div>
+
+<div id="pdLive" class="pd-live" hidden><video id="pdVid" playsinline muted></video><div class="pd-mira"></div><button id="pdLiveX" type="button">Fechar câmera</button></div>
+<dialog id="pdConfirm" class="capadlg"><h3>Zerar conferência?</h3><p class="sub">Todos os pacotes voltam para "Faltam". A planilha continua carregada.</p><div class="acts" style="justify-content:center"><button id="pdSim" type="button">Zerar</button><button id="pdNao" class="sec" type="button">Cancelar</button></div></dialog>
+</section>
+
 <!-- ===== Estoque ===== -->
 <section id="v-est" hidden>
 <h1>Controle de estoque / estoque antigo</h1>
@@ -201,16 +257,17 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612178"></script>
-<script src="js/cfop-dados.js?v=202612178"></script>
-<script src="js/cfop.js?v=202612178"></script>
-<script src="js/capas.js?v=202612178"></script>
-<script src="js/nfe.js?v=202612178"></script>
-<script src="js/precificacao.js?v=202612178"></script>
-<script src="js/lote.js?v=202612178"></script>
-<script src="js/conferencia.js?v=202612178"></script>
-<script src="js/estoque-parse.js?v=202612178"></script>
-<script src="js/estoque.js?v=202612178"></script>
-<script src="js/app.js?v=202612178"></script>
+<script src="js/comum.js?v=202612181"></script>
+<script src="js/cfop-dados.js?v=202612181"></script>
+<script src="js/cfop.js?v=202612181"></script>
+<script src="js/capas.js?v=202612181"></script>
+<script src="js/nfe.js?v=202612181"></script>
+<script src="js/precificacao.js?v=202612181"></script>
+<script src="js/lote.js?v=202612181"></script>
+<script src="js/conferencia.js?v=202612181"></script>
+<script src="js/pedidos.js?v=202612181"></script>
+<script src="js/estoque-parse.js?v=202612181"></script>
+<script src="js/estoque.js?v=202612181"></script>
+<script src="js/app.js?v=202612181"></script>
 </body>
 </html>
