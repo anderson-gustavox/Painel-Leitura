@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612181">
+<link rel="stylesheet" href="css/style.css?v=202612231">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -14,6 +14,7 @@
 <a id="nConf" href="#conferencia" title="Confere fisicamente os livros bipados com o XML de uma nota emitida">Conferência de nota</a>
 <a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre e da Shopee lendo a etiqueta de envio">Conferência de pedidos</a>
 <a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora">Controle de estoque</a>
+<a id="nMet" href="#metas" title="Compara as vendas com o ano anterior (dia da semana com dia da semana) e acompanha as metas da loja e dos setores">Metas</a>
 </nav>
 </div></header>
 <main>
@@ -254,20 +255,200 @@
 </div>
 </div>
 </section>
+
+<!-- ===== Metas: acompanhamento de vendas ===== -->
+<section id="v-metas" hidden>
+<div class="mt-titulo"><div><h1>Metas</h1>
+<p class="sub">Compara a venda com o mesmo período do ano anterior, dia da semana com dia da semana, e acompanha as metas.</p></div>
+<div class="modo mt-abas" role="tablist" aria-label="Partes do módulo Metas">
+<button type="button" role="tab" data-aba="cal" class="on" title="Calendário com a venda de cada dia contra o dia equivalente do ano anterior">Calendário</button>
+<button type="button" role="tab" data-aba="imp" title="Importa as planilhas de faturamento do sistema base (várias de uma vez)">Importar</button>
+<button type="button" role="tab" data-aba="met" title="Cadastra a meta do mês da loja e dos setores">Cadastro de metas</button>
+<button type="button" role="tab" data-aba="cfg" title="Limites da projeção, dias fechados, grupos das categorias e backup">Configurações</button>
+</div></div>
+<div class="mt-banner" id="mtSemMeta" hidden></div>
+<div class="err" id="mtErro"></div>
+
+<!-- Calendário -->
+<div id="mt-cal">
+<div class="card mt-per">
+<div class="mt-per-l">
+<div class="mt-mesnav" id="mtMesNav">
+<button type="button" class="sec mt-seta" id="mtAnt" title="Mês anterior" aria-label="Mês anterior">‹</button>
+<input type="month" id="mtMes" title="Mês exibido">
+<button type="button" class="sec mt-seta" id="mtProx" title="Próximo mês" aria-label="Próximo mês">›</button>
+</div>
+<div class="mt-livre" id="mtLivreCampos" hidden>
+<div><label for="mtIni">De</label><input type="date" id="mtIni"></div>
+<div><label for="mtFim">Até</label><input type="date" id="mtFim"></div>
+<div><label for="mtCompIni" title="Data que corresponde ao primeiro dia do período. É calculada sozinha (52 semanas antes), mas pode ser trocada">Comparar a partir de</label><input type="date" id="mtCompIni"></div>
+</div>
+<button type="button" class="sec" id="mtLivre" title="Escolhe um período livre, com data inicial e final. Em período livre só aparece a comparação com o ano anterior, porque a meta é mensal">Período livre</button>
+</div>
+<div class="mt-per-r">
+<span class="mt-rot">Comparar</span>
+<div class="modo mt-modo" role="group" aria-label="Modo de comparação">
+<button type="button" data-modo="semana" class="on" title="Padrão: terça com terça. O dia equivalente é a data menos 364 dias (52 semanas exatas)">Dia da semana</button>
+<button type="button" data-modo="data" title="Opção secundária: dia 22 com dia 22 do ano anterior, mesmo que caia em outro dia da semana">Mesma data</button>
+</div>
+</div>
+</div>
+
+<div class="mt-filtros" id="mtFiltros" role="group" aria-label="O que mostrar">
+<button type="button" data-f="loja" class="on" title="Venda da loja inteira">Venda loja (geral)</button>
+<button type="button" data-f="Livraria" title="Categorias de livros (começam com L.) e Quadrinhos / Revistas">Livraria</button>
+<button type="button" data-f="Papelaria" title="Papelaria, material escolar, presentes, decoração, brinquedos e o restante">Papelaria</button>
+<button type="button" data-f="Informática e Games" title="Informática, eletrônicos, games e mídias">Informática e Games</button>
+<button type="button" data-f="vend" title="Painel da equipe (chega na Fase 2)">Vendedores</button>
+</div>
+<div class="mt-faixa" id="mtFaixa"><span>Mostrando:</span> <b id="mtFaixaNome">Venda loja (geral)</b>
+<select id="mtCat" hidden title="Escolhe uma categoria específica dentro do grupo"></select></div>
+
+<div id="mtVend" class="card" hidden><h2 class="mt-h2">Vendedores</h2><p class="sub" style="margin:0">O painel da equipe (metas por vendedor, ranking, página de cada pessoa) entra na Fase 2. As vendas por vendedor já estão sendo guardadas a cada importação.</p></div>
+
+<div id="mtCorpo">
+<div class="mt-resumo" id="mtResumo"></div>
+<div class="mt-prog" id="mtProgBox" hidden><div class="prog" title="Quanto da meta do mês já foi vendido"><i id="mtProg"></i></div><span id="mtProgTxt"></span></div>
+<div id="mtAvisos" class="mt-avisos"></div>
+<div class="mt-cal">
+<div class="mt-semana" aria-hidden="true"><span>dom</span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span></div>
+<div class="mt-grade" id="mtGrade"></div>
+</div>
+<div class="mt-legenda"><span class="lg ganhou">Ganhou do ano anterior</span><span class="lg perdeu">Perdeu</span><span class="lg empate">Empate</span><span class="lg parcial">Parcial</span><span class="lg fechada">Loja fechada</span><span class="lg semdados">Sem dados</span><span class="lg meta">✓ meta do dia batida</span></div>
+</div>
+</div>
+
+<!-- Importação -->
+<div id="mt-imp" hidden>
+<div class="modo" role="group" aria-label="Tipo de importação">
+<button type="button" class="on" id="mtImpVendas" title="Planilhas de faturamento do sistema base">Vendas</button>
+<button type="button" id="mtImpEscala" title="Escala do mezanino (chega na Fase 3)">Escala do mezanino</button>
+</div>
+<div id="mtImpEscalaBox" class="card" hidden><p class="sub" style="margin:0">A importação da escala do mezanino entra na Fase 3.</p></div>
+<div id="mtImpVendasBox">
+<div class="card ajuda">
+<h2>Como importar</h2>
+<ol>
+<li>No sistema base, exporte o relatório de faturamento do período (um dia, uma semana, um mês…).</li>
+<li>Arraste aqui uma ou várias planilhas de uma vez (22, 31 ou mais), ou um .zip com elas.</li>
+<li>Confira a prévia: período, recorte e situação de cada arquivo. Depois clique em <b>Importar todos</b>.</li>
+</ol>
+<p>Planilha de <b>um dia</b> guarda a loja, cada vendedor e cada categoria daquele dia. Planilha de <b>vários dias</b> guarda a loja dia a dia, e vendedores e categorias só como total do período.</p>
+<p class="hint">Se a planilha foi exportada com filtro (só um grupo, uma categoria ou uma pessoa), escolha o recorte certo: planilha filtrada nunca entra como venda da loja. Nada é enviado para fora do computador.</p>
+</div>
+<div class="card drop" id="mtDrop" title="Carrega as planilhas de faturamento (.xlsx) ou um .zip com elas"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste as planilhas de faturamento</strong><span class="hint">Arquivos .xlsx do sistema base, ou um .zip com eles</span>
+<input type="file" id="mtFile" accept=".xlsx,.xls,.zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple hidden>
+<div class="msg" id="mtImpMsg"></div></div>
+
+<div id="mtPrevia" hidden>
+<div class="card">
+<div class="secao-l" style="margin-top:0"><h2 class="secao" style="margin:0">Prévia</h2>
+<div class="acts" style="margin:0"><button type="button" class="sec" id="mtLimpar" title="Descarta a prévia sem importar nada">Descartar</button><button type="button" id="mtImportar" title="Importa todos os arquivos prontos. Arquivo com erro não impede os outros">Importar todos</button></div></div>
+<p class="sub" id="mtPreviaSub"></p>
+<label class="chk" title="A resposta escolhida num conflito vale para todos os conflitos de todos os arquivos"><input type="checkbox" id="mtAplicarTodos"> Aplicar a resposta dos conflitos a todos</label>
+<div class="wrap"><table class="mt-tab">
+<thead><tr><th class="l">Arquivo</th><th class="l">Período</th><th class="l" title="Loja toda, só um grupo ou categoria, ou só uma pessoa">Recorte</th><th>Total</th><th class="l">Situação</th></tr></thead>
+<tbody id="mtLote"></tbody>
+</table></div>
+</div>
+</div>
+<div class="card" id="mtResultado" hidden></div>
+
+<div class="card">
+<h2 class="mt-h2">Importações feitas</h2>
+<p class="sub">Desfazer tira do histórico o que aquela importação gravou (e devolve o que ela substituiu).</p>
+<div class="wrap" style="max-height:50vh"><table class="mt-tab">
+<thead><tr><th class="l">Quando</th><th class="l">Arquivo</th><th class="l">Período</th><th class="l">Recorte</th><th>Total</th><th></th></tr></thead>
+<tbody id="mtHist"></tbody>
+</table></div>
+</div>
+</div>
+</div>
+
+<!-- Cadastro de metas -->
+<div id="mt-met" hidden>
+<div class="card">
+<div class="ctrl" style="margin-top:0">
+<div><label for="mtMetaMes">Mês</label><input type="month" id="mtMetaMes"></div>
+<div><label for="mtCresc" title="Percentual opcional de crescimento sobre o ano anterior, usado no botão Sugerir">Crescimento sobre o ano anterior (%)</label><input type="number" id="mtCresc" step="0.1" value="0"></div>
+<button type="button" class="sec" id="mtSugerir" title="Preenche a loja e os setores com o total do mesmo mês no ano anterior, mais o crescimento escolhido">Sugerir pelo ano anterior</button>
+<button type="button" class="sec" id="mtCopiar" title="Copia as metas do mês anterior para este mês (só grava quando clicar em Salvar)">Copiar metas do mês anterior</button>
+</div>
+<div class="mt-metas" id="mtMetasForm"></div>
+<div class="err" id="mtMetasAviso"></div>
+<div class="acts"><button type="button" id="mtSalvarMetas" title="Grava as metas deste mês. Se alguma mudou, o valor antigo fica guardado">Salvar metas</button></div>
+<div class="msg" id="mtMetasMsg"></div>
+</div>
+<div class="card"><h2 class="mt-h2">Vendedores</h2><p class="sub" style="margin:0">As metas de cada vendedor entram na Fase 2, junto com as funções da equipe.</p></div>
+<div class="card" id="mtAltBox" hidden><h2 class="mt-h2">Alterações das metas deste mês</h2><ul class="mt-alt" id="mtAlt"></ul></div>
+</div>
+
+<!-- Configurações -->
+<div id="mt-cfg" hidden>
+<div class="card">
+<h2 class="mt-h2">Projeção e calendário</h2>
+<div class="ctrl" style="margin-top:0">
+<div><label for="mtCfgRisco" title="Abaixo deste percentual da meta, a projeção fica &quot;Abaixo&quot;; entre ele e 100% fica &quot;Em risco&quot;">Limite de "Em risco" (%)</label><input type="number" id="mtCfgRisco" min="1" max="99" step="1"></div>
+<div><label for="mtCfgDias" title="Com menos dias com dados que isso, a tela mostra &quot;Cedo para projetar&quot;">Mínimo de dias para projetar</label><input type="number" id="mtCfgDias" min="1" max="31" step="1"></div>
+<div><label for="mtCfgFech" title="Dias em que a loja não abre todo ano (DD/MM, separados por vírgula). Dá para marcar outros dias fechados clicando no dia do calendário">Loja fechada todo ano</label><input class="tx" id="mtCfgFech" placeholder="25/12, 01/01"></div>
+<label class="chk" title="Desliga as animações do módulo Metas"><input type="checkbox" id="mtCfgAnim"> Animações</label>
+<button type="button" id="mtCfgSalvar">Salvar</button>
+</div>
+<div class="msg" id="mtCfgMsg"></div>
+</div>
+<div class="card">
+<h2 class="mt-h2">Grupos das categorias</h2>
+<p class="sub">Livraria: categorias que começam com "L." e Quadrinhos / Revistas. Informática e Games: informática, games e mídias. Papelaria: todo o resto. Categoria nova que caiu em Papelaria por eliminação fica marcada para conferir.</p>
+<div class="wrap" style="max-height:60vh"><table class="mt-tab">
+<thead><tr><th class="l">Código</th><th class="l">Categoria</th><th class="l">Grupo</th><th class="l"></th></tr></thead>
+<tbody id="mtCats"></tbody>
+</table></div>
+</div>
+<div class="card">
+<h2 class="mt-h2">Backup</h2>
+<p class="sub">Os dados ficam só neste navegador. Limpar o navegador pode apagar tudo: baixe um backup de vez em quando.</p>
+<div class="acts" style="margin-top:0">
+<button type="button" id="mtBackup" title="Baixa um arquivo .json com todo o histórico, metas e configurações">Baixar backup</button>
+<button type="button" class="sec" id="mtRestaurar" title="Substitui os dados deste navegador pelos de um backup">Restaurar backup</button>
+<input type="file" id="mtRestFile" accept=".json,application/json" hidden>
+</div>
+<div class="msg" id="mtBackupMsg"></div>
+</div>
+</div>
+
+<dialog id="mtDia" class="capadlg mt-dlg">
+<button type="button" class="fechar" id="mtDiaX" aria-label="Fechar">×</button>
+<div class="mt-dlg-nav"><button type="button" class="sec mt-seta" id="mtDiaAnt" aria-label="Dia anterior" title="Dia anterior">‹</button><h3 id="mtDiaTit"></h3><button type="button" class="sec mt-seta" id="mtDiaProx" aria-label="Próximo dia" title="Próximo dia">›</button></div>
+<div id="mtDiaCorpo"></div>
+<div class="mt-dlg-acts">
+<button type="button" class="sec" id="mtDiaParcial"></button>
+<button type="button" class="sec" id="mtDiaFechada"></button>
+</div>
+<label for="mtDiaAnot" style="text-align:left;margin-top:14px">Anotação do dia (chuva, evento, falta na equipe, promoção)</label>
+<textarea id="mtDiaAnot" rows="2" class="mt-anot"></textarea>
+<div class="acts" style="justify-content:flex-end"><button type="button" id="mtDiaSalvar">Salvar anotação</button></div>
+</dialog>
+<div class="mt-festa" id="mtFesta" aria-hidden="true"></div>
+</section>
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612181"></script>
-<script src="js/cfop-dados.js?v=202612181"></script>
-<script src="js/cfop.js?v=202612181"></script>
-<script src="js/capas.js?v=202612181"></script>
-<script src="js/nfe.js?v=202612181"></script>
-<script src="js/precificacao.js?v=202612181"></script>
-<script src="js/lote.js?v=202612181"></script>
-<script src="js/conferencia.js?v=202612181"></script>
-<script src="js/pedidos.js?v=202612181"></script>
-<script src="js/estoque-parse.js?v=202612181"></script>
-<script src="js/estoque.js?v=202612181"></script>
-<script src="js/app.js?v=202612181"></script>
+<script src="js/comum.js?v=202612231"></script>
+<script src="js/cfop-dados.js?v=202612231"></script>
+<script src="js/cfop.js?v=202612231"></script>
+<script src="js/capas.js?v=202612231"></script>
+<script src="js/nfe.js?v=202612231"></script>
+<script src="js/precificacao.js?v=202612231"></script>
+<script src="js/lote.js?v=202612231"></script>
+<script src="js/conferencia.js?v=202612231"></script>
+<script src="js/pedidos.js?v=202612231"></script>
+<script src="js/estoque-parse.js?v=202612231"></script>
+<script src="js/estoque.js?v=202612231"></script>
+<script src="js/metas-core.js?v=202612231"></script>
+<script src="js/metas-planilha.js?v=202612231"></script>
+<script src="js/metas-modelo.js?v=202612231"></script>
+<script src="js/metas-db.js?v=202612231"></script>
+<script src="js/metas.js?v=202612231"></script>
+<script src="js/app.js?v=202612231"></script>
 </body>
 </html>

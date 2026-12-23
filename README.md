@@ -7,6 +7,7 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
 - **Conferência de pedidos**: carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee (.xlsx) e confere os pacotes lendo a etiqueta (foto do QR Code, câmera ao vivo ou leitor de código de barras). Mostra a barra de progresso total e uma por plataforma (clicar nela filtra as listas), e separa as listas de faltam, conferidos, cancelados e livros a separar por plataforma. O progresso fica salvo no navegador.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
+- **Metas** (Fase 1): importa em lote as planilhas de faturamento do sistema base (.xlsx ou .zip) para um histórico único por data e mostra o calendário do mês, ou de um período livre, contra o ano anterior, dia da semana com dia da semana (data menos 364 dias). Tem filtros de loja, Livraria, Papelaria e Informática e Games, cadastro de metas da loja e dos setores, acumulado, projeção e situação da meta, dia parcial, loja fechada (25/12 e 01/01 todo ano), anotações e backup em JSON. Os dados ficam no IndexedDB do navegador.
 
 ## Como usar
 
@@ -35,6 +36,13 @@ js/pedidos.js           tela de conferência de pedidos (Mercado Livre e Shopee)
 js/estoque.js           tela de estoque
 js/estoque-parse.js     leitura da planilha de estoque
 js/estoque-worker.js    roda a leitura da planilha em segundo plano
+js/metas-core.js        Metas: datas (sempre em UTC), valores em centavos, comparação, projeção e situação
+js/metas-planilha.js    Metas: leitura da planilha de faturamento (acha as colunas pelo nome)
+js/metas-modelo.js      Metas: histórico na memória, contas do calendário e planejamento da importação
+js/metas-db.js          Metas: banco no navegador (IndexedDB), desfazer importação e backup
+js/metas.js             Metas: telas
+tests/metas.test.js     testes de cálculo e importação: node tests/metas.test.js
+tests/metas_navegador.py testes no navegador (Playwright): python tests/metas_navegador.py
 js/app.js               navegação entre as telas
 tools/gerar-unrar.py    gera vendor/unrar.js a partir do pacote node-unrar-js
 vendor/unrar.js         node-unrar-js 2.0.2 (MIT) com o WASM embutido, para abrir .rar no navegador

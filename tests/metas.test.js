@@ -1,0 +1,372 @@
+'use strict';
+// Testes do módulo Metas (cálculos e importação). Rode com: node tests/metas.test.js
+// Usa planilhas fictícias no mesmo formato do relatório de faturamento (sem nomes ou valores reais).
+const path = require('path');
+const X = require(path.join(__dirname, '..', 'vendor', 'xlsx.full.min.js'));
+const C = require(path.join(__dirname, '..', 'js', 'metas-core.js'));
+const P = require(path.join(__dirname, '..', 'js', 'metas-planilha.js'));
+const Mo = require(path.join(__dirname, '..', 'js', 'metas-modelo.js'));
+
+let ok = 0, falhas = 0, grupo = '';
+const secao = n => { grupo = n; console.log('\n# ' + n); };
+function teste(nome, fn) {
+  try { fn(); ok++; console.log('  ok   ' + nome); }
+  catch (e) { falhas++; console.log('  FALHA ' + nome + '\n        ' + (e && e.message || e)); }
+}
+function igual(a, b, msg) {
+  const ja = JSON.stringify(a), jb = JSON.stringify(b);
+  if (ja !== jb) throw new Error((msg ? msg + ': ' : '') + 'esperado ' + jb + ', veio ' + ja);
+}
+function verdade(v, msg) { if (!v) throw new Error(msg || 'esperado verdadeiro'); }
+function lanca(fn, re) {
+  try { fn(); } catch (e) { if (re && !re.test(e.message)) throw new Error('mensagem inesperada: ' + e.message); return e; }
+  throw new Error('esperado erro');
+}
+
+// ---------- Planilhas fictícias ----------
+const br = c => { const s = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '-' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; };
+// dias: [[iso, centavos]]; vendedores: [[nome, centavos]]; categorias: [[nome, centavos]]
+function planilha(o) {
+  const wb = X.utils.book_new();
+  const aba = (nome, linhas) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(linhas), nome);
+  const total = (o.dias || []).reduce((s, d) => s + d[1], 0);
+  if (o.totalizadores !== false) aba('Totalizadores', [['Empresa', 'Resultado', 'Faturamento Bruto R$', 'Desconto R$', 'Faturamento Líquido R$', 'Cupons', 'Itens', 'Ticket Médio', 'Devoluções'], ['Loja Teste', br(o.totalErrado || total), br(total), '0,00', br(total), '100', '250', '10,00', '0,00']]);
+  aba('Vendas por cliente', [['Cliente', 'Venda R$', 'Devoluções', 'Líquido R$']]);
+  const cab = o.cabData || ['Diário', 'Vendas', 'Devoluções', 'Resultado'];
+  const linhasData = (o.dias || []).map(([d, v]) => { const r = [C.isoBR(d), br(v), '0,00', br(v)]; return o.ordemData ? o.ordemData.map(i => r[i]) : r; });
+  aba('Vendas por data', [o.ordemData ? o.ordemData.map(i => cab[i]) : cab].concat(linhasData, o.linhaTotal ? [['Total', br(total), '0,00', br(total)]] : []));
+  aba('Vendas por vendedor', [['Vendedor', 'Venda Bruta R$', 'Descontos', 'Venda Líquida R$', 'Devoluções R$', 'Líquido R$']].concat((o.vendedores || []).map(([n, v]) => [n, br(Math.max(v, 0)), '0,00', String(Math.max(v, 0) / 100), br(Math.max(-v, 0)), br(v)])));
+  aba('Vendas por categoria', [['Categoria', 'Venda R$', 'Devoluções', 'Líquido R$']].concat((o.categorias || []).map(([n, v]) => [n, br(v), '0,00', br(v)])));
+  aba('NFs', [['NF', 'Série', 'CNPJ', 'Empresa', 'Emissão', 'Valor Total Bruto', 'Valor Total Líquido', 'Devolução?']]);
+  aba('Produtos vendidos', [['Código', 'Descrição', 'Qtd. Vendida', 'Venda Total']].concat((o.produtos || []).map(p => [p[0], p[1], p[2], p[3]])));
+  return new Uint8Array(X.write(wb, {type: 'array', bookType: 'xlsx'}));
+}
+const ler = (o, nome) => P.lerArquivo(planilha(o), nome || 'relatorio.xlsx', X);
+const CATS = [['010000 - L.LITERATURA/INTERESSE GERAL', 0], ['090000 - LIVROS QUADRINHOS / REVISTAS', 0], ['060000 - PAPELARIA', 0], ['050000 - MATERIAL ESCOLAR', 0], ['130000 - GAMES / MIDIAS', 0], ['150000 - INFORMATICA/ELETRONICOS', 0]];
+// Planilha de um dia com categorias que somam o total
+function planilhaDia(d, v, extra) {
+  const liv = Math.round(v * 0.5), pap = Math.round(v * 0.3), inf = v - liv - pap;
+  return Object.assign({dias: [[d, v]], vendedores: [['PESSOA A', Math.round(v * 0.6)], ['PESSOA B', v - Math.round(v * 0.6)]],
+    categorias: [['010000 - L.LITERATURA/INTERESSE GERAL', liv], ['060000 - PAPELARIA', pap], ['130000 - GAMES / MIDIAS', inf]],
+    produtos: [['9780000000001', 'LIVRO TESTE', '2,00', br(liv)]]}, extra || {});
+}
+
+// ---------- Histórico em memória (simula o banco) ----------
+function historico(hoje) {
+  const dados = {};
+  const H = {
+    dados, hoje: hoje || '2027-02-01',
+    M: () => Mo.criarModelo(dados, {hoje: H.hoje}),
+    gravar(escritas) { escritas.forEach(e => { const a = dados[e.t] = dados[e.t] || []; const i = a.findIndex(r => r.k === e.rec.k); if (i >= 0) a[i] = e.rec; else a.push(e.rec); }); },
+    put(t, rec) { H.gravar([{t, rec}]); },
+    // importa vários arquivos como a tela faz (prévia com sobreposição e depois arquivo por arquivo)
+    importar(itens, opts) {
+      opts = opts || {};
+      const res = [];
+      for (const it of itens) {
+        const M = H.M(), item = {dados: it.dados, periodo: it.dados.periodo || it.periodo};
+        const rec = it.recorte || Mo.sugerirRecorte(it.dados, M);
+        const pl = Mo.planejar(item, rec, M, null, {impId: 'imp' + Math.random(), decisoes: it.decisoes, decisaoTodos: opts.todos, dataImportacao: opts.dataImportacao || '2030-01-01'});
+        if (pl.status === 'pronto') H.gravar(pl.escritas.filter(e => e.t !== 'produtos_vendidos' && e.t !== 'produtos'));
+        res.push(pl);
+      }
+      return res;
+    }
+  };
+  return H;
+}
+const dezembro = (ano, base) => C.diasDoMes(ano, 12).map((d, i) => [d, (base || 100000) + i * 1000]);
+
+// =====================================================================
+secao('Datas');
+teste('terça 22/12/2026 compara com terça 23/12/2025', () => {
+  igual(C.equivalente('2026-12-22', 'semana'), '2025-12-23');
+  igual([C.diaSemana('2026-12-22'), C.diaSemana('2025-12-23')], [2, 2]);
+});
+teste('segunda 21/12/2026 compara com segunda 22/12/2025', () => igual(C.equivalente('2026-12-21', 'semana'), '2025-12-22'));
+teste('sexta 01/01/2027 compara com sexta 02/01/2026', () => {
+  igual(C.equivalente('2027-01-01', 'semana'), '2026-01-02');
+  igual([C.diaSemana('2027-01-01'), C.diaSemana('2026-01-02')], [5, 5]);
+});
+teste('dados de 01 a 22/12/2026: acumulado usa 02 a 23/12/2025', () => {
+  const H = historico('2026-12-23');
+  H.importar([{dados: ler({dias: dezembro(2025)})}, {dados: ler({dias: dezembro(2026).slice(0, 22)})}]);
+  const a = H.M().analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  igual(a.acum.datasAtuais[0], '2026-12-01'); igual(a.acum.datasAtuais[a.acum.dias - 1], '2026-12-22');
+  igual(a.acum.datasAnteriores[0], '2025-12-02'); igual(a.acum.datasAnteriores[a.acum.dias - 1], '2025-12-23');
+  igual(a.acum.dias, 22);
+});
+teste('31/12/2026 e 31/01/2027: "sem equivalente no mês"', () => {
+  const H = historico('2027-02-10');
+  H.importar([{dados: ler({dias: dezembro(2025).concat([['2026-01-01', 0]]).filter(d => d[0] !== '2026-01-01')})}, {dados: ler({dias: dezembro(2026)})}]);
+  const M = H.M();
+  const dez = M.analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  igual(dez.dias[30].cmp.tipo, 'semequiv');
+  verdade(!dez.acum.datasAtuais.includes('2026-12-31'), '31/12 fora do acumulado');
+  H.importar([{dados: ler({dias: C.diasDoMes(2027, 1).map(d => [d, 50000])})}]);
+  const jan = H.M().analisar({ini: '2027-01-01', fim: '2027-01-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2027, mes: 1}});
+  igual(jan.dias[30].e, '2026-02-01'); igual(jan.dias[30].cmp.tipo, 'semequiv');
+  verdade(jan.meta.realizado === 31 * 50000 - (H.M().estado('2027-01-01') === 'fechada' ? 0 : 0), 'a venda do dia continua na meta');
+});
+teste('29/02/2028 e período que cruza o ano funcionam', () => {
+  igual(C.equivalente('2028-02-29', 'semana'), '2027-03-02');
+  igual(C.equivalente('2028-02-29', 'data'), '2027-02-28');
+  igual(C.diasDoMes(2028, 2).length, 29);
+  const H = historico('2028-03-10');
+  H.importar([{dados: ler({dias: C.diasEntre('2027-02-20', '2027-03-10').map(d => [d, 1000])})}, {dados: ler({dias: C.diasDoMes(2028, 2).map(d => [d, 1100])})}]);
+  const a = H.M().analisar({ini: '2028-02-01', fim: '2028-02-29', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2028, mes: 2}});
+  igual(a.dias[28].d, '2028-02-29');
+  const livre = historico('2027-02-01').M().analisar({ini: '2026-12-20', fim: '2027-01-10', f: {tipo: 'loja'}, modo: 'semana', mes: null});
+  igual(livre.dias.length, 22);
+});
+teste('computador em outro fuso horário: nenhuma venda muda de dia', () => {
+  const {execFileSync} = require('child_process');
+  const script = "const X=require('./vendor/xlsx.full.min.js'),P=require('./js/metas-planilha.js'),C=require('./js/metas-core.js');" +
+    "const ws=X.utils.aoa_to_sheet([['Diário','Resultado'],['22/12/2026','1.000,00'],[46379,'2,00']]);const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Vendas por data');" +
+    "const r=P.lerWorkbook(wb,X);console.log(JSON.stringify([r.dias.map(d=>d.data),C.equivalente('2026-12-22','semana'),C.addDias('2026-03-08',1),C.diaSemana('2026-11-01')]))";
+  const saidas = ['America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati', 'America/Sao_Paulo'].map(tz =>
+    execFileSync(process.execPath, ['-e', script], {cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, {TZ: tz})}).toString().trim());
+  saidas.forEach(s => igual(s, saidas[0]));
+  igual(JSON.parse(saidas[0])[0], ['2026-12-22', '2026-12-23']);
+});
+
+// =====================================================================
+secao('Importação');
+teste('22 planilhas fora de ordem, com nomes "relatorio (1)", entram nos dias certos', () => {
+  const H = historico('2026-12-31');
+  const dias = C.diasEntre('2026-12-01', '2026-12-22');
+  const ordem = dias.map((d, i) => ({d, v: 10000 + i * 137})).sort(() => Math.random() - 0.5);
+  const itens = ordem.map((o, i) => ({dados: ler(planilhaDia(o.d, o.v), 'relatorio (' + (i + 1) + ').xlsx')}));
+  const pl = H.importar(itens);
+  verdade(pl.every(p => p.status === 'pronto'), 'todos prontos');
+  const M = H.M();
+  dias.forEach((d, i) => igual(M.valor(d, {tipo: 'loja'}), 10000 + i * 137, d));
+});
+teste('mesmo dia importado duas vezes: total não muda', () => {
+  const H = historico();
+  H.importar([{dados: ler(planilhaDia('2026-12-05', 50000))}]);
+  const [p] = H.importar([{dados: ler(planilhaDia('2026-12-05', 50000), 'relatorio (2).xlsx')}]);
+  igual(p.status, 'jaimportado');
+  igual(H.dados.vendas_loja.length, 1);
+  igual(H.M().valor('2026-12-05', {tipo: 'loja'}), 50000);
+});
+teste('mesmo dia com valor diferente: pergunta qual manter', () => {
+  const H = historico();
+  H.importar([{dados: ler(planilhaDia('2026-12-05', 50000))}]);
+  const [p] = H.importar([{dados: ler(planilhaDia('2026-12-05', 52000))}]);
+  igual(p.status, 'conflito');
+  const c = p.conflitos.find(x => x.m === 'loja');
+  igual([c.antigo, c.novo], [50000, 52000]);
+  igual(H.M().valor('2026-12-05', {tipo: 'loja'}), 50000, 'nada gravado antes de decidir');
+  const [p2] = H.importar([{dados: ler(planilhaDia('2026-12-05', 52000))}], {todos: 'novo'});
+  igual(p2.status, 'pronto');
+  igual(H.M().valor('2026-12-05', {tipo: 'loja'}), 52000);
+  const [p3] = H.importar([{dados: ler(planilhaDia('2026-12-05', 40000))}], {todos: 'antigo'});
+  igual(p3.status, 'jaimportado');
+  igual(H.M().valor('2026-12-05', {tipo: 'loja'}), 52000);
+});
+teste('planilha só de Papelaria não altera a venda total da loja', () => {
+  const H = historico();
+  H.importar([{dados: ler({dias: [['2026-12-01', 100000], ['2026-12-02', 120000]]})}]);
+  const pap = ler({dias: [['2026-12-01', 30000], ['2026-12-02', 35000]], vendedores: [['PESSOA A', 40000], ['PESSOA B', 25000]], categorias: [['060000 - PAPELARIA', 50000], ['050000 - MATERIAL ESCOLAR', 15000], ['010000 - L.LITERATURA/INTERESSE GERAL', 0], ['130000 - GAMES / MIDIAS', 0]]});
+  igual(Mo.sugerirRecorte(pap, H.M()), {tipo: 'grupo', id: 'Papelaria', sugerido: true});
+  // Se alguém deixar como "loja toda", a tela avisa que parece filtrada e não grava sem decisão
+  const [comoLoja] = H.importar([{dados: pap, recorte: {tipo: 'loja'}}]);
+  igual(comoLoja.status, 'conflito');
+  verdade(comoLoja.avisos.some(a => /filtrada/.test(a)), 'avisa que parece filtrada');
+  H.importar([{dados: pap, recorte: {tipo: 'grupo', id: 'Papelaria'}}]);
+  const M = H.M();
+  igual(M.valor('2026-12-01', {tipo: 'loja'}), 100000);
+  igual(M.valor('2026-12-01', {tipo: 'grupo', id: 'Papelaria'}), 30000);
+  verdade(H.dados.vendas_pessoa_categoria.length === 2, 'vendedor × Papelaria guardado');
+});
+teste('arquivo vazio, corrompido ou de outro modelo: erro claro', () => {
+  lanca(() => P.lerArquivo(new Uint8Array(0), 'a.xlsx', X), /vazio/);
+  lanca(() => P.lerArquivo(new Uint8Array([80, 75, 3, 4, 1, 2, 3, 9, 9, 9]), 'b.xlsx', X), /corrompido|planilha/i);
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['ISBN', 'Estoque'], ['978', '3']]), 'Estoque');
+  lanca(() => P.lerArquivo(new Uint8Array(X.write(wb, {type: 'array', bookType: 'xlsx'})), 'c.xlsx', X), /Vendas por data/);
+});
+teste('coluna mudou de lugar: lê certo; mudou de nome: avisa e não importa valor errado', () => {
+  const r = ler({dias: [['2026-12-01', 12345]], ordemData: [3, 2, 0, 1]});
+  igual(r.dias[0], {data: '2026-12-01', resultado: 12345, vendas: 12345, devol: 0});
+  lanca(() => ler({dias: [['2026-12-01', 12345]], cabData: ['Diário', 'Vendas', 'Devoluções', 'Saldo']}), /Resultado/);
+});
+teste('"1.234,56", valor negativo e devolução são lidos corretamente', () => {
+  igual(C.centavos('1.234,56'), 123456); igual(C.centavos('-5.745,16'), -574516); igual(C.centavos('1.632.680,55'), 163268055);
+  igual(C.centavos('15695'), 1569500); igual(C.centavos('0,00'), 0); verdade(Number.isNaN(C.centavos('12,3,4')));
+  const r = ler({dias: [['2026-12-01', 100000]], vendedores: [['PESSOA A', 105000], ['VENDA LJ47', -5000]],
+    produtos: [['9780000000001', 'LIVRO', '3,00', '300,00'], ['9780000000001', 'LIVRO', '-1,00', '100,00'], ['9780000000002', 'OUTRO', '1,00', '1.234,56']]});
+  igual(r.vendedores.find(v => v.nome === 'VENDA LJ47').valor, -5000);
+  igual(r.produtos.find(p => p.codigo === '9780000000001'), {codigo: '9780000000001', descricao: 'LIVRO', qtd: 2, valor: 20000});
+  igual(r.produtos.find(p => p.codigo === '9780000000002').valor, 123456);
+});
+teste('linha "Total" não vira dia, vendedor, categoria nem produto', () => {
+  const o = planilhaDia('2026-12-01', 10000, {linhaTotal: true});
+  o.vendedores.push(['Total', 10000]); o.categorias.push(['Total geral', 10000]); o.produtos.push(['TOTAL', '', '2,00', '50,00']);
+  const r = ler(o);
+  igual(r.dias.length, 1); igual(r.vendedores.length, 2); igual(r.categorias.length, 3); igual(r.produtos.length, 1);
+});
+teste('totais que não batem com os Totalizadores: erro, nada importado', () => {
+  lanca(() => ler({dias: [['2026-12-01', 10000]], totalErrado: 99999}), /não batem/);
+});
+teste('vendas online e venda da loja sem vendedor viram contas neutras', () => {
+  const H = historico();
+  const r = ler(Object.assign(planilhaDia('2026-12-01', 10000), {vendedores: [['PESSOA A', 6000], ['VENDEDOR PONTOCOM', 3000], ['VENDEDOR PONTOCOM', 500], ['VENDA LJ109', 500]]}));
+  igual(r.vendedores.find(v => v.nome === 'VENDEDOR PONTOCOM').valor, 3500, 'duas linhas somadas');
+  H.importar([{dados: r}]);
+  const fs = H.dados.funcoes_pessoa.map(f => f.funcao).sort();
+  igual(fs, ['Online', 'Venda da loja']);
+  verdade(!H.dados.funcoes_pessoa.some(f => f.pessoa_id === 'p:pessoa a'), 'pessoa comum fica sem função');
+});
+teste('categorias: L. e Quadrinhos em Livraria, Migração em Papelaria, nova sem regra pede conferência', () => {
+  igual(C.grupoSugerido('L.JUVENIL'), {grupo: 'Livraria', confirmada: true});
+  igual(C.grupoSugerido('LIVROS QUADRINHOS / REVISTAS').grupo, 'Livraria');
+  igual(C.grupoSugerido('MIGRACAO'), {grupo: 'Papelaria', confirmada: true});
+  igual(C.grupoSugerido('GAMES / MIDIAS').grupo, 'Informática e Games');
+  igual(C.grupoSugerido('INFORMATICA/ELETRONICOS').grupo, 'Informática e Games');
+  igual(C.grupoSugerido('CAFETERIA/TABACARIA'), {grupo: 'Papelaria', confirmada: false});
+});
+teste('dia que não aparece na planilha do mês; 25/12 e 01/01 fechados todo ano', () => {
+  const H = historico('2026-01-05');
+  H.importar([{dados: ler({dias: dezembro(2025).filter(d => d[0] !== '2025-12-25' && d[0] !== '2025-12-10')})}]);
+  const M = H.M();
+  igual(M.estado('2025-12-25'), 'fechada'); igual(M.estado('2026-01-01'), 'fechada'); igual(M.estado('2027-12-25'), 'fechada');
+  igual(M.estado('2025-12-10'), 'normal'); igual(M.valor('2025-12-10', {tipo: 'loja'}), null);
+});
+teste('dia importado antes de a loja fechar fica parcial; reimportado depois, completo', () => {
+  const H = historico('2026-12-23');
+  H.importar([{dados: ler(planilhaDia('2026-12-23', 30000))}], {dataImportacao: '2026-12-23'});
+  igual(H.M().estado('2026-12-23'), 'parcial');
+  H.hoje = '2026-12-24';
+  igual(H.M().estado('2026-12-23'), 'parcial', 'continua parcial no dia seguinte');
+  const [p] = H.importar([{dados: ler(planilhaDia('2026-12-23', 30000))}], {dataImportacao: '2026-12-24'});
+  igual(p.status, 'pronto');
+  igual(H.M().estado('2026-12-23'), 'normal');
+});
+
+// =====================================================================
+secao('Cálculos e filtros');
+teste('atual R$ 1.060 e anterior R$ 1.000: "Ganhou por 6,0%", em verde', () => {
+  const c = C.compararDia({valor: 106000, estado: 'normal'}, {valor: 100000, estado: 'normal'});
+  igual(c.tipo, 'ganhou'); igual(C.fraseDia(c), 'Ganhou por 6,0% (+R$\u00a060,00)');
+  const p = C.compararDia({valor: 96800, estado: 'normal'}, {valor: 100000, estado: 'normal'});
+  igual(C.fraseDia(p), 'Perdeu por 3,2% (-R$\u00a032,00)');
+});
+teste('ano anterior igual a zero: "sem base", sem divisão por zero', () => {
+  igual(C.compararDia({valor: 5000, estado: 'normal'}, {valor: 0, estado: 'normal'}).tipo, 'sembase');
+  igual(C.variacao(5000, 0), null);
+});
+teste('dia parcial, fechado ou sem dados não vira vitória nem derrota', () => {
+  const b = {valor: 1000, estado: 'normal'};
+  ['parcial', 'fechada'].forEach(e => verdade(!C.COMPARAVEL.has(C.compararDia({valor: 5000, estado: e}, b).tipo), e));
+  verdade(!C.COMPARAVEL.has(C.compararDia({valor: null, estado: 'normal'}, b).tipo), 'sem dados');
+  verdade(!C.COMPARAVEL.has(C.compararDia({valor: 5000, estado: 'normal'}, {valor: 1000, estado: 'fechada'}).tipo), 'anterior fechado');
+});
+// Histórico com dias completos de 2025 e 2026 (dezembro, 1 a 10)
+function historicoGrupos() {
+  const H = historico('2026-12-11');
+  C.diasEntre('2025-11-25', '2025-12-31').forEach((d, i) => H.importar([{dados: ler(planilhaDia(d, 80000 + i * 100))}]));
+  C.diasEntre('2026-12-01', '2026-12-10').forEach((d, i) => H.importar([{dados: ler(planilhaDia(d, 90000 + i * 100))}]));
+  H.put('metas', {k: Mo.kMeta(2026, 12, 'loja', 'loja'), valor: 3000000});
+  H.put('metas', {k: Mo.kMeta(2026, 12, 'setor', 'Papelaria'), valor: 1000000});
+  return H;
+}
+teste('trocar para Papelaria: cards, meta e acumulado mudam juntos', () => {
+  const M = historicoGrupos().M(), base = {ini: '2026-12-01', fim: '2026-12-31', modo: 'semana', mes: {ano: 2026, mes: 12}};
+  const loja = M.analisar(Object.assign({f: {tipo: 'loja'}}, base)), pap = M.analisar(Object.assign({f: {tipo: 'grupo', id: 'Papelaria'}}, base));
+  igual(pap.dias[0].v, Math.round(90000 * 0.3));
+  verdade(pap.dias[0].v !== loja.dias[0].v, 'card muda');
+  igual([loja.meta.valor, pap.meta.valor], [3000000, 1000000]);
+  verdade(pap.acum.atual.valor < loja.acum.atual.valor && pap.acum.atual.completo, 'acumulado muda');
+  verdade(pap.dias[0].metaDia !== loja.dias[0].metaDia, 'meta do dia muda');
+});
+teste('Livraria + Papelaria + Informática e Games = soma das categorias; diferença com a loja gera aviso', () => {
+  const H = historico();
+  H.importar([{dados: ler(planilhaDia('2026-12-01', 10000))}]);
+  const M = H.M(), soma = C.GRUPOS.reduce((s, g) => s + M.valor('2026-12-01', {tipo: 'grupo', id: g}), 0);
+  igual(soma, 10000);
+  const H2 = historico();
+  const o = planilhaDia('2026-12-01', 10000); o.categorias[0][1] -= 300;
+  H2.importar([{dados: ler(o)}]);
+  const a = H2.M().analisar({ini: '2026-12-01', fim: '2026-12-01', f: {tipo: 'loja'}, modo: 'semana', mes: null});
+  igual(a.dias[0].divergeCategorias, {categorias: 9700, loja: 10000});
+});
+teste('grupo sem dados diários usa o total de uma planilha que cubra exatamente os dias', () => {
+  const H = historico('2026-12-23');
+  const mes = (ini, fim, v) => ({dias: C.diasEntre(ini, fim).map(d => [d, v]), categorias: [['060000 - PAPELARIA', v * C.diasEntre(ini, fim).length]]});
+  H.importar([{dados: ler(mes('2026-12-01', '2026-12-21', 1000))}]);
+  const M = H.M(), a = M.analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'grupo', id: 'Papelaria'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  igual(a.dias[0].v, null, 'nunca inventa a venda diária');
+  igual(a.acum.atual, {valor: 21000, completo: true, origem: 'periodo', dias: 21});
+  igual(C.textoIntervalos(a.faltaAnterior), '02/12/2025 a 22/12/2025');
+});
+teste('vendedor por categoria sem dados: não disponível, nunca estimativa', () => {
+  const H = historico();
+  H.importar([{dados: ler({dias: [['2026-12-01', 10000], ['2026-12-02', 10000]], vendedores: [['PESSOA A', 20000]], categorias: [['060000 - PAPELARIA', 20000]]}), recorte: {tipo: 'loja'}}]);
+  igual((H.dados.vendas_pessoa_categoria || []).length, 0);
+  igual((H.dados.vendas_pessoa || []).length, 0, 'planilha de vários dias não vira venda diária por pessoa');
+  igual(H.dados.totais_periodo.filter(t => t.tipo === 'pessoa').length, 1);
+});
+
+// =====================================================================
+secao('Metas e projeção');
+teste('loja: meta 100.000, realizado 60.000, ano anterior 90.000 no mês e 50.000 nos equivalentes → 108.000 (108%), "No caminho"', () => {
+  const p = C.projecaoLoja({realizado: 6000000, realizadoComparavel: 6000000, anteriorEquivalente: 5000000, anteriorMes: 9000000, diasComDados: 15, mediaDia: 400000, diasRestantes: 10, minimoDias: 5});
+  igual(p, {valor: 10800000, simples: false});
+  igual(C.situacao(10000000, 6000000, p, {limiteEmRisco: 0.9}), 'caminho');
+});
+teste('vendedor: meta 30.000, 18.000 em 15 dias de loja, faltam 8 → 27.600 (92%), "Em risco", 1.500 por dia', () => {
+  const p = C.projecaoVendedor({realizado: 1800000, vendaLoja: 1800000, diasLoja: 15, vendaMezanino: 0, diasMezanino: 0, restLoja: 8, restMezanino: 0});
+  igual(p.valor, 2760000);
+  igual(C.situacao(3000000, 1800000, p, {limiteEmRisco: 0.9}), 'risco');
+  igual(C.necessarioDia(3000000, 1800000, 8), 150000);
+});
+teste('setor ganha do ano anterior mas está abaixo da meta: as duas informações aparecem separadas', () => {
+  const H = historicoGrupos();
+  H.put('metas', {k: Mo.kMeta(2026, 12, 'setor', 'Papelaria'), valor: 99000000});
+  const a = H.M().analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'grupo', id: 'Papelaria'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  verdade(a.acum.pct > 0, 'ganha do ano anterior');
+  igual(a.meta.situacao, 'abaixo');
+});
+teste('mês sem meta: "sem meta", sem divisão por zero', () => {
+  const H = historicoGrupos();
+  const a = H.M().analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'grupo', id: 'Livraria'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  igual([a.meta.valor, a.meta.situacao, a.meta.pctMeta, a.meta.necessario], [null, 'semmeta', null, null]);
+  verdade(a.dias.every(x => x.metaDia === undefined));
+});
+teste('meta já alcançada: "Batida", necessário por dia zero', () => {
+  igual(C.situacao(100, 150, {valor: 200}, {limiteEmRisco: 0.9}), 'batida');
+  igual(C.necessarioDia(100, 150, 5), 0);
+  igual(C.situacao(100, 150, {cedo: true}, {limiteEmRisco: 0.9}), 'batida');
+});
+teste('último dia do mês, sem dias restantes: sem divisão por zero', () => {
+  igual(C.necessarioDia(1000, 500, 0), null);
+  const H = historicoGrupos(); H.hoje = '2027-01-05';
+  const a = H.M().analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  igual(a.meta.restantes, 0); igual(a.meta.necessario, null);
+});
+teste('metas dos dias somadas = meta do mês, até o centavo (e loja fechada recebe zero)', () => {
+  const M = historicoGrupos().M();
+  [3000000, 9999999, 12345677, 1, 100].forEach(meta => {
+    const md = M.metasDiarias(2026, 12, {tipo: 'loja'}, meta);
+    igual([...md.values()].reduce((s, x) => s + x, 0), meta, 'meta ' + meta);
+    igual(md.get('2026-12-25'), 0, '25/12 fechado');
+  });
+  const vazio = historico('2026-12-01').M().metasDiarias(2026, 12, {tipo: 'loja'}, 3100000);
+  igual([...vazio.values()].reduce((s, x) => s + x, 0), 3100000, 'sem ano anterior: divide por igual');
+});
+teste('menos de 5 dias com dados: "Cedo para projetar"', () => {
+  const p = C.projecaoLoja({realizado: 100, realizadoComparavel: 100, anteriorEquivalente: 100, anteriorMes: 1000, diasComDados: 4, mediaDia: 25, diasRestantes: 20, minimoDias: 5});
+  igual(p, {cedo: true});
+  igual(C.situacao(1000, 100, p, {limiteEmRisco: 0.9}), 'cedo');
+});
+teste('projeção da loja no histórico usa os dias equivalentes', () => {
+  const M = historicoGrupos().M();
+  const a = M.analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  const esp = Math.round(a.acum.atual.valor * a.meta.anteriorMes / a.acum.anterior.valor);
+  igual(a.meta.proj.valor, esp);
+  igual(a.acum.dias, 10);
+});
+
+console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');
+process.exit(falhas ? 1 : 0);

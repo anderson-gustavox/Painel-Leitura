@@ -1,0 +1,274 @@
+# Testes do módulo Metas no navegador (banco, telas e animações).
+# Rode com: python tests/metas_navegador.py   (precisa do Playwright para Python com o Chromium)
+# Serve a pasta do projeto num servidor local temporário e usa planilhas fictícias geradas na hora.
+import base64, functools, http.server, json, os, sys, threading
+from playwright.sync_api import sync_playwright
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ok = falhas = 0
+
+
+def teste(nome, fn):
+    global ok, falhas
+    try:
+        fn(); ok += 1; print('  ok   ' + nome)
+    except Exception as e:  # noqa
+        falhas += 1; print('  FALHA ' + nome + '\n        ' + str(e).splitlines()[0][:300])
+
+
+def igual(a, b, msg=''):
+    if a != b: raise AssertionError((msg + ': ' if msg else '') + 'esperado %r, veio %r' % (b, a))
+
+
+def verdade(v, msg='esperado verdadeiro'):
+    if not v: raise AssertionError(msg)
+
+
+class Silencioso(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Silencioso, directory=RAIZ))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = 'http://127.0.0.1:%d/index.html#metas' % srv.server_address[1]
+
+# Gera planilhas fictícias dentro da página (mesmo formato do relatório de faturamento)
+GERAR = r"""
+(specs) => specs.map(o => {
+  const br = c => { const s = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '-' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; };
+  const wb = XLSX.utils.book_new(), aba = (n, l) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(l), n);
+  const tot = o.dias.reduce((s, d) => s + d[1], 0);
+  aba('Totalizadores', [['Empresa', 'Resultado'], ['Loja Teste', br(tot)]]);
+  aba('Vendas por data', [['Diário', 'Vendas', 'Devoluções', 'Resultado']].concat(o.dias.map(([d, v]) => [d.slice(8) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4), br(v), '0,00', br(v)])));
+  aba('Vendas por vendedor', [['Vendedor', 'Venda Bruta R$', 'Descontos', 'Venda Líquida R$', 'Devoluções R$', 'Líquido R$']].concat((o.vend || []).map(([n, v]) => [n, br(v), '0,00', String(v / 100), '0,00', br(v)])));
+  aba('Vendas por categoria', [['Categoria', 'Venda R$', 'Devoluções', 'Líquido R$']].concat((o.cats || []).map(([n, v]) => [n, br(v), '0,00', br(v)])));
+  aba('Produtos vendidos', [['Código', 'Descrição', 'Qtd. Vendida', 'Venda Total'], ['9780000000001', 'LIVRO TESTE', '1,00', '10,00']]);
+  return {name: o.nome, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', b64: XLSX.write(wb, {type: 'base64', bookType: 'xlsx'})};
+})
+"""
+
+
+def dias(ini, fim, base, passo=0):
+    out, d = [], ini
+    from datetime import date, timedelta
+    a = date.fromisoformat(ini); b = date.fromisoformat(fim); i = 0
+    while a <= b:
+        out.append([a.isoformat(), base + i * passo]); a += timedelta(days=1); i += 1
+    return out
+
+
+def cats_de(total):
+    liv = total // 2; pap = total * 3 // 10
+    return [['010000 - L.LITERATURA/INTERESSE GERAL', liv], ['060000 - PAPELARIA', pap], ['130000 - GAMES / MIDIAS', total - liv - pap]]
+
+
+def enviar(page, specs):
+    arqs = page.evaluate(GERAR, specs)
+    page.set_input_files('#mtFile', [{'name': a['name'], 'mimeType': a['mimeType'], 'buffer': base64.b64decode(a['b64'])} for a in arqs])
+    page.wait_for_function("() => !document.getElementById('mtPrevia').hidden && !document.getElementById('mtImpMsg').textContent")
+
+
+def stat(page, id_):
+    return page.inner_text('#%s .mt-num' % id_).strip()
+
+
+with sync_playwright() as pw:
+    nav = pw.chromium.launch()
+    ctx = nav.new_context(viewport={'width': 1280, 'height': 900}, accept_downloads=True, timezone_id='America/Recife')
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
+    page.clock.set_fixed_time('2026-12-23T15:00:00-03:00')
+    page.goto(URL)
+    page.wait_for_selector('#mtGrade .mt-dia:not(.vazio)')
+    page.evaluate("() => MetasDB.apagarTudo()")
+    page.reload(); page.wait_for_selector('#mtGrade .mt-dia:not(.vazio)')
+
+    print('\n# Tela e importação')
+    teste('abre a página Metas sem erro e as outras páginas continuam lá', lambda: (
+        igual(erros, []), verdade(page.is_visible('#v-metas')), igual(page.locator('nav a').count(), 5)))
+
+    def importar_lote():
+        page.click('.mt-abas button[data-aba=imp]')
+        ant = [{'nome': 'relatorio (2).xlsx', 'dias': [d for d in dias('2025-12-01', '2025-12-31', 80000, 500) if d[0] != '2025-12-25'],
+                'vend': [['PESSOA A', 1], ['PESSOA B', 1]], 'cats': []}]
+        tot_ant = sum(v for _, v in ant[0]['dias']); ant[0]['vend'] = [['PESSOA A', tot_ant // 2], ['PESSOA B', tot_ant - tot_ant // 2]]
+        ant[0]['cats'] = cats_de(tot_ant)
+        atual = []
+        for i, (d, v) in enumerate(dias('2026-12-01', '2026-12-22', 90000, 700)):
+            atual.append({'nome': 'relatorio (%d).xlsx' % (30 - i), 'dias': [[d, v]], 'vend': [['PESSOA A', v // 2], ['VENDEDOR PONTOCOM', v - v // 2]], 'cats': cats_de(v)})
+        enviar(page, ant + atual[::-1])
+        igual(page.locator('#mtLote tr').count(), 23)
+        igual(page.locator('#mtLote .mt-st-pronto').count(), 23)
+        page.click('#mtImportar')
+        page.wait_for_function("() => !document.getElementById('mtResultado').hidden")
+        verdade('23 arquivo(s) entraram' in page.inner_text('#mtResultado'), page.inner_text('#mtResultado'))
+    teste('importação em lote: 23 planilhas fora de ordem entram', importar_lote)
+
+    def repetido():
+        enviar(page, [{'nome': 'relatorio (99).xlsx', 'dias': [['2026-12-05', 90000 + 4 * 700]], 'vend': [['PESSOA A', 1], ['VENDEDOR PONTOCOM', 1]], 'cats': cats_de(90000 + 4 * 700)},
+                      {'nome': 'relatorio (100).xlsx', 'dias': [['2026-12-05', 1234500]], 'vend': [['PESSOA A', 1], ['PESSOA B', 1]], 'cats': cats_de(1234500)}])
+        txt = page.inner_text('#mtLote')
+        verdade('Já importado' in txt or 'Valor diferente' in txt, txt)
+        verdade('Valor diferente do já registrado' in txt, 'pede para escolher')
+        page.click('#mtLimpar')
+    teste('mesmo dia de novo: já importado; valor diferente: pergunta qual manter', repetido)
+
+    def falha_atomica():
+        r = page.evaluate("""async () => {
+          try { await MetasDB.aplicarImportacao({imp: {k: 'imp-falha', id: 'imp-falha'}, escritas: [{t: 'vendas_loja', rec: {k: '2099-01-01', data: '2099-01-01', valor: 1}}, {t: 'vendas_loja', rec: {data: 'sem chave'}}]}); return 'gravou'; }
+          catch (e) { return [await MetasDB.um('vendas_loja', '2099-01-01'), await MetasDB.um('importacoes', 'imp-falha')]; } }""")
+        igual(r, [None, None], 'nada gravado pela metade')
+    teste('falha no meio da gravação: nenhum arquivo fica gravado pela metade', falha_atomica)
+
+    print('\n# Calendário e filtros')
+
+    def calendario():
+        page.click('.mt-abas button[data-aba=cal]')
+        page.wait_for_selector('#mtGrade .mt-dia.ganhou')
+        c = page.locator('#mtGrade .mt-dia:not(.vazio)')
+        igual(c.count(), 31)
+        d22 = c.nth(21).inner_text()
+        verdade('ter 23/12/2025' in d22, d22)
+        verdade('parcial' in c.nth(22).inner_text().lower(), 'hoje sem dados fica parcial')
+        verdade('fechada' in c.nth(24).get_attribute('class'), '25/12 fechado')
+        verdade('Ganhou' in c.nth(21).get_attribute('aria-label') or 'Perdeu' in c.nth(21).get_attribute('aria-label'))
+    teste('calendário verde e vermelho com o dia equivalente', calendario)
+
+    def filtros():
+        page.evaluate("() => { const s = Metas._estado(); }")
+        page.click('#mtFiltros button[data-f=loja]'); page.wait_for_timeout(500)
+        loja = stat(page, 'mtsReal')
+        page.click('#mtFiltros button[data-f=Papelaria]'); page.wait_for_timeout(500)
+        pap = stat(page, 'mtsReal')
+        verdade(loja != pap, 'realizado muda (%s / %s)' % (loja, pap))
+        igual(page.inner_text('#mtFaixaNome'), 'Papelaria')
+        verdade(page.locator('#mtGrade .mt-dia:not(.vazio)').nth(0).inner_text() != '', '')
+        # troca rápida: no fim, só o número do último filtro
+        for f in ['loja', 'Livraria', 'Papelaria', 'Informática e Games', 'loja', 'Papelaria'] * 3:
+            page.click('#mtFiltros button[data-f="%s"]' % f)
+        page.wait_for_timeout(600)
+        igual(stat(page, 'mtsReal'), pap, 'número final é o do último filtro')
+        page.click('#mtFiltros button[data-f=loja]'); page.wait_for_timeout(500)
+    teste('trocar o filtro muda tudo junto; troca rápida não deixa número antigo', filtros)
+
+    def detalhe():
+        page.click('#mtFiltros button[data-f=Livraria]')
+        page.locator('#mtGrade .mt-dia:not(.vazio)').nth(9).click()
+        verdade('Livraria' in page.inner_text('#mtDiaCorpo'), 'abre no mesmo filtro')
+        page.click('#mtDiaX')
+        page.click('#mtFiltros button[data-f=loja]')
+    teste('abrir o dia com filtro ativo: detalhe abre no mesmo filtro', detalhe)
+
+    def marcar_fechada():
+        page.locator('#mtGrade .mt-dia:not(.vazio)').nth(22).click()
+        page.click('#mtDiaFechada'); page.wait_for_timeout(200)
+        verdade('fechada' in page.locator('#mtGrade .mt-dia:not(.vazio)').nth(22).get_attribute('class'))
+        page.click('#mtDiaFechada'); page.wait_for_timeout(200)
+        page.click('#mtDiaX')
+    teste('marcar e desmarcar loja fechada', marcar_fechada)
+
+    print('\n# Metas')
+
+    def metas():
+        page.click('.mt-abas button[data-aba=met]')
+        verdade('sem dados' not in page.inner_text('#mtMetasForm .mt-mf.loja'), 'mostra o ano anterior')
+        page.fill('#mtMeta-loja', '2.000.000,00'); page.fill('#mtMeta-livraria', '1.000.000,00'); page.fill('#mtMeta-papelaria', '500.000,00'); page.fill('#mtMeta-informaticaegames', '400.000,00')
+        verdade('diferente da meta da loja' in page.inner_text('#mtMetasAviso'), 'avisa a soma')
+        page.click('#mtSalvarMetas'); page.wait_for_timeout(300)
+        verdade('salvas' in page.inner_text('#mtMetasMsg'), 'salva mesmo com soma diferente')
+        page.fill('#mtMeta-loja', '2.100.000,00'); page.click('#mtSalvarMetas'); page.wait_for_timeout(300)
+        verdade('R$ 2.000.000,00 → R$ 2.100.000,00' in page.inner_text('#mtAlt').replace('\xa0', ' '), page.inner_text('#mtAlt'))
+        page.click('.mt-abas button[data-aba=cal]'); page.wait_for_timeout(500)
+        igual(stat(page, 'mtsMeta').replace('\xa0', ' '), 'R$ 2.100.000,00')
+        verdade(page.locator('.mt-meta').count() > 20, 'meta do dia nos cards')
+        verdade(page.is_hidden('#mtSemMeta'), 'aviso de mês sem meta some')
+    teste('cadastro de metas: soma diferente avisa e salva; alteração guarda o valor antigo', metas)
+
+    def sem_meta():
+        page.click('#mtFiltros button[data-f=Livraria]')
+        page.click('#mtAnt'); page.wait_for_timeout(400)
+        igual(stat(page, 'mtsMeta'), 'Sem meta')
+        page.click('#mtProx'); page.click('#mtFiltros button[data-f=loja]'); page.wait_for_timeout(400)
+    teste('mês sem meta mostra "Sem meta"', sem_meta)
+
+    print('\n# Dados')
+    numeros = {}
+
+    def backup():
+        numeros['antes'] = [stat(page, x) for x in ('mtsMeta', 'mtsReal', 'mtsAcum', 'mtsProj')]
+        page.click('.mt-abas button[data-aba=cfg]')
+        with page.expect_download() as dl:
+            page.click('#mtBackup')
+        caminho = dl.value.path()
+        numeros['backup'] = caminho
+        b = json.load(open(caminho, encoding='utf-8'))
+        igual(b['formato'], 'painel-metas')
+        # apaga um dia e restaura por cima (tem que avisar antes)
+        page.evaluate("() => MetasDB.gravar([{t: 'vendas_loja', del: '2026-12-10'}])")
+        avisou = []
+        page.once('dialog', lambda d: (avisou.append(d.message), d.accept()))
+        page.set_input_files('#mtRestFile', caminho)
+        page.wait_for_function("() => /restaurado/.test(document.getElementById('mtBackupMsg').textContent)")
+        verdade(avisou and 'SUBSTITUI' in avisou[0], 'avisa antes de substituir')
+        page.click('.mt-abas button[data-aba=cal]'); page.wait_for_timeout(600)
+        igual([stat(page, x) for x in ('mtsMeta', 'mtsReal', 'mtsAcum', 'mtsProj')], numeros['antes'])
+    teste('backup restaurado recupera exatamente os mesmos números (e avisa antes)', backup)
+
+    def recarregar():
+        page.reload(); page.wait_for_selector('#mtGrade .mt-dia.ganhou'); page.wait_for_timeout(500)
+        igual([stat(page, x) for x in ('mtsMeta', 'mtsReal', 'mtsAcum', 'mtsProj')], numeros['antes'])
+    teste('atualização da página mantém o histórico', recarregar)
+
+    def desfazer():
+        page.click('.mt-abas button[data-aba=imp]')
+        n = page.locator('#mtHist tr').count()
+        page.once('dialog', lambda d: d.accept())
+        page.locator('#mtHist tr').first.locator('button').click()
+        page.wait_for_function("(n) => document.querySelectorAll('#mtHist tr').length === n - 1", arg=n)
+        r = page.evaluate("async () => (await MetasDB.todos('vendas_loja')).length")
+        igual(r, 30 + 22 - 1)
+    teste('desfazer uma importação', desfazer)
+
+    def reduzido():
+        ctx2 = nav.new_context(reduced_motion='reduce', viewport={'width': 1280, 'height': 900}, timezone_id='America/Recife')
+        p2 = ctx2.new_page(); p2.clock.set_fixed_time('2026-12-23T15:00:00-03:00')
+        p2.goto(URL); p2.wait_for_selector('#mtGrade .mt-dia:not(.vazio)')
+        verdade(not p2.evaluate("() => document.getElementById('mtGrade').classList.contains('anim')"), 'sem animação de entrada')
+        p2.click('#mtFiltros button[data-f=Papelaria]')
+        a = stat(p2, 'mtsReal'); p2.wait_for_timeout(500); igual(stat(p2, 'mtsReal'), a, 'número aparece direto')
+        ctx2.close()
+    teste('movimento reduzido: tudo funciona sem animação', reduzido)
+
+    def celular():
+        for w, h in [(390, 844), (1366, 768)]:
+            page.set_viewport_size({'width': w, 'height': h})
+            page.click('.mt-abas button[data-aba=cal]'); page.wait_for_timeout(400)
+            larg = page.evaluate("() => [document.documentElement.scrollWidth, innerWidth]")
+            verdade(larg[0] <= larg[1], 'sem rolagem lateral em %dpx: %r' % (w, larg))
+            cortado = page.evaluate("() => [...document.querySelectorAll('#mtGrade .mt-dia:not(.vazio) .mt-v')].filter(e => e.scrollWidth > e.clientWidth + 1).length")
+            igual(cortado, 0, 'valores cortados em %dpx' % w)
+        page.set_viewport_size({'width': 1280, 'height': 900})
+    teste('celular e notebook: cards legíveis, sem conteúdo cortado', celular)
+
+    def um_ano():
+        page.evaluate("""async () => {
+          const ops = [];
+          for (let n = 0; n < 366; n++) { const d = MetasCore.addDias('2025-01-01', n);
+            ops.push({t: 'vendas_loja', put: {k: d, data: d, valor: 100000 + n}});
+            ['010000','060000','130000','050000','120000','150000','030000','020000'].forEach((c, i) => ops.push({t: 'vendas_categoria', put: {k: d + '|' + c, data: d, categoria_id: c, valor: 1000 * (i + 1)}})); }
+          await MetasDB.gravar(ops); }""")
+        page.reload(); page.wait_for_selector('#mtGrade .mt-dia:not(.vazio)')
+        t = page.evaluate("""async () => { const bs = [...document.querySelectorAll('#mtFiltros button')].filter(b => b.dataset.f !== 'vend'); const t0 = performance.now();
+          for (let i = 0; i < 12; i++) bs[i % bs.length].click(); return (performance.now() - t0) / 12; }""")
+        verdade(t < 150, 'troca de filtro levou %.0f ms' % t)
+    teste('um ano de dados: troca de filtro continua rápida', um_ano)
+
+    teste('nenhum erro no console', lambda: igual(erros, []))
+    page.evaluate("() => MetasDB.apagarTudo()")
+    nav.close()
+
+srv.shutdown()
+print('\n%d testes passaram, %d falharam.' % (ok, falhas))
+sys.exit(1 if falhas else 0)

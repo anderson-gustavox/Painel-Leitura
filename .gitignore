@@ -1,3 +1,6 @@
 Thumbs.db
 desktop.ini
 .vscode/
+
+# planilhas reais do sistema base (nomes de funcionários)
+faturamento_*.xlsx
