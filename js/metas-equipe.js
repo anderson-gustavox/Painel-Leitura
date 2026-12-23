@@ -2,7 +2,7 @@
 // ===== Metas: contas da equipe (vendedores, funções, projeção por pessoa) =====
 // Acrescenta funções ao modelo criado por MetasModelo.criarModelo. Sem tela e sem banco.
 // Regras: nunca divide um total de período pelos dias; nunca conta um dia duas vezes;
-// dia sem venda não é folga (folga, férias e falta vêm da escala ou são marcadas à mão).
+// escala simples: dia sem marca com venda = loja; sem marca e sem venda = folga; sem planilha = não informado.
 (function (raiz) {
   const C = typeof module !== 'undefined' && module.exports ? require('./metas-core.js') : raiz.MetasCore;
   const {nrm, diasDoMes, diasEntre, ultimoDia, isoDe, pad, diaSemana} = C;
@@ -146,6 +146,27 @@
     };
     M.kRestantes = kRest;
 
+    // Meta padrão do vendedor no mês: vale para quem é Vendedor no mês e não tem meta própria (inclusive quem virar vendedor depois).
+    const kPadrao = (ano, mes) => 'metaPadraoVendedor|' + ano + '-' + pad(mes);
+    M.kMetaPadraoVend = kPadrao;
+    M.metaPadraoVend = (ano, mes) => { const v = M.config[kPadrao(ano, mes)]; return v != null && v !== '' && !Number.isNaN(+v) ? +v : null; };
+    M.metaPessoa = (ano, mes, pid, funcao) => {
+      const propria = M.meta(ano, mes, 'pessoa', pid);
+      if (propria != null) return propria;
+      const fimMes = isoDe(ano, mes, ultimoDia(ano, mes));
+      const f = funcao || M.funcaoEm(pid, fimMes < M.hoje ? fimMes : M.hoje);
+      return f === 'Vendedor' && !(M.pessoas.get(pid) || {}).especial ? M.metaPadraoVend(ano, mes) : null;
+    };
+    M.metaEhPadrao = (ano, mes, pid) => M.meta(ano, mes, 'pessoa', pid) == null && M.metaPessoa(ano, mes, pid) != null;
+    // Escala simples: o que não está marcado vale como Loja se a pessoa vendeu no dia e como Folga se não vendeu
+    // (dia sem planilha da pessoa continua "não informado"). Marcas gravadas (Mezanino, Férias, Falta, Loja, Folga) mandam.
+    M.situacaoDia = (pid, d) => {
+      const e = escalaDe(pid, d);
+      if (e && e.situacao) return {sit: e.situacao, implicito: false};
+      const v = d <= M.hoje ? M.vendaPessoaDia(pid, d) : null;
+      return v == null ? {sit: '', implicito: false} : {sit: v > 0 ? 'Loja' : 'Folga', implicito: true};
+    };
+
     // Mês muito irregular (como dezembro): semanas do mesmo mês no ano anterior muito diferentes.
     M.mesIrregular = (ano, mes) => {
       if (mes === 12) return true;
@@ -170,7 +191,8 @@
       const cob = M.cobrirPessoa(pid, passados);
       const sit = d => { const e = escalaDe(pid, d); return e ? e.situacao : ''; };
       const turno = d => { const e = escalaDe(pid, d); return e ? e.turno || 'Dia todo' : ''; };
-      const diario = passados.map(d => ({d, v: M.vendaPessoaDia(pid, d), sit: sit(d), turno: turno(d), parcial: M.estado(d) === 'parcial'}));
+      const diario = passados.map(d => { const s = M.situacaoDia(pid, d); return {d, v: M.vendaPessoaDia(pid, d), sit: s.sit, implicito: s.implicito, turno: s.implicito ? 'Dia todo' : turno(d), parcial: M.estado(d) === 'parcial'}; });
+      const sitEf = d => { const x = diario.find(z => z.d === d); return x ? x.sit : sit(d); };
       const trab = diario.filter(x => !AUSENCIA.has(x.sit));
       const mezInteiro = x => x.sit === 'Mezanino' && x.turno === 'Dia todo';
       const mezParcial = x => x.sit === 'Mezanino' && x.turno !== 'Dia todo';
@@ -191,13 +213,17 @@
         mediaLoja: vendaLoja != null && lojaD.length ? vendaLoja / lojaD.length : null,
         mediaMezanino: vendaMez != null && mezD.length ? vendaMez / mezD.length : null,
         mediaMezParcial: diarioCompleto && mezP.length ? mezP.reduce((s, x) => s + x.v, 0) / mezP.length : null,
-        meta: M.meta(ano, mes, 'pessoa', pid)
+        meta: null
       };
+      r.meta = M.metaPessoa(ano, mes, pid, r.funcao);
+      r.metaPadrao = r.meta != null && M.meta(ano, mes, 'pessoa', pid) == null;
       r.poucosParaComparar = (mezD.length > 0 || lojaD.length > 0) && (mezD.length < 3 || lojaD.length < 3) && mezD.length > 0;
 
       // Dias restantes: da escala (se cobrir todos os dias que faltam) ou informados à mão.
       const futuros = dias.filter(d => d >= M.hoje && ativo(d) && M.estado(d) !== 'fechada' && !(M.loja.has(d) && M.estado(d) === 'normal'));
-      const escFut = futuros.map(d => sit(d));
+      // Com alguma marca no mês, dia futuro sem marca conta como Loja (escala simples: só se marca o que foge do normal).
+      const temMarca = dias.some(d => sit(d));
+      const escFut = futuros.map(d => sit(d) || (temMarca ? 'Loja' : ''));
       if (futuros.length && escFut.every(Boolean)) { r.restLoja = escFut.filter(s => s === 'Loja').length; r.restMezanino = escFut.filter(s => s === 'Mezanino').length; r.origemRestantes = 'escala'; }
       else if (!futuros.length) { r.restLoja = 0; r.restMezanino = 0; r.origemRestantes = 'fim'; }
       else { const m = M.diasRestantesManual(ano, mes, pid); if (m != null) { r.restLoja = m; r.restMezanino = 0; r.origemRestantes = 'manual'; } }
@@ -222,7 +248,8 @@
       r.avisoIrregular = M.mesIrregular(ano, mes);
 
       // Meta do dia: a meta do mês dividida entre os dias de trabalho da escala. Sem escala, só a meta do mês.
-      const diasEsc = dias.filter(d => ativo(d) && (sit(d) === 'Loja' || sit(d) === 'Mezanino'));
+      // Escala simples: dia aberto sem marca de ausência é dia de trabalho (no passado, sem venda e sem marca = folga).
+      const diasEsc = temMarca ? dias.filter(d => ativo(d) && M.estado(d) !== 'fechada' && !AUSENCIA.has(sitEf(d))) : [];
       if (r.meta != null && diasEsc.length) { const v = C.distribuir(r.meta, diasEsc.map(() => 1)); r.metaDia = new Map(diasEsc.map((d, i) => [d, v[i]])); }
 
       // Tendência e sinais (só com venda diária)
@@ -329,7 +356,8 @@
       const x = r.diario.find(z => z.d === d);
       const c = {d, semana: C.SEMANA[diaSemana(d)], v: x ? x.v : null, semDados: !x || x.v == null, parcial: !!(x && x.parcial)};
       const sit = x ? x.sit : '', turno = x ? x.turno : '';
-      c.escala = sit ? (sit === 'Mezanino' && turno && turno !== 'Dia todo' ? 'Mezanino (' + turno.toLowerCase() + ')' : sit) : 'escala não informada';
+      c.escala = sit ? (sit === 'Mezanino' && turno && turno !== 'Dia todo' ? 'Mezanino (' + turno.toLowerCase() + ')' : sit) + (x && x.implicito ? ' (sem marca)' : '') : 'escala não informada';
+      c.implicito = !!(x && x.implicito);
       c.mezanino = sit === 'Mezanino';
       c.ausencia = AUSENCIA.has(sit);
       if (sit === 'Mezanino' && turno === 'Dia todo') c.ref = {valor: r.mediaMezanino, texto: 'da média dele em dias de mezanino'};

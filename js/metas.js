@@ -379,7 +379,26 @@
     for (let i = 0; i < vazio; i++) frag.append(el('div', {class: 'mt-dia vazio', 'aria-hidden': 'true'}));
     a.dias.forEach((x, i) => frag.append(cardDia(x, i, a)));
     g.replaceChildren(frag);
+    renderExplica(a);
     renderAvisos(a);
+  }
+
+  // Linha que explica com qual data do ano anterior cada dia é comparado
+  function renderExplica(a) {
+    let box = $('mtExplica');
+    if (!box) { box = el('div', {id: 'mtExplica', class: 'mt-explica'}); $('mtGrade').closest('.mt-cal').before(box); }
+    const hoje = C.hojeLocal(), ref = a.dias.find(x => x.d === hoje) || a.dias.find(x => x.est !== 'fechada' && !x.esp) || a.dias[0];
+    if (!ref) { box.replaceChildren(); return; }
+    const desloc = C.difDias(C.equivalente(ref.d, 'data'), ref.e), dS = d => C.SEM[C.diaSemana(d)] + ' ' + C.isoBR(d);
+    const modo = typeof a.p.modo === 'number' ? 'livre' : a.p.modo;
+    const txt = modo === 'semana'
+      ? ['Dia da semana com dia da semana: ', el('b', {text: dS(ref.d)}), ' ↔ ', el('b', {text: dS(ref.e)}),
+         desloc ? ' (no ano passado a data era ' + Math.abs(desloc) + ' dia' + (Math.abs(desloc) > 1 ? 's' : '') + (desloc > 0 ? ' depois' : ' antes') + ').' : '.',
+         ' Feriados e vésperas (★) também mostram a comparação com a mesma data do ano passado.']
+      : modo === 'data'
+        ? ['Mesma data: ', el('b', {text: dS(ref.d)}), ' ↔ ', el('b', {text: dS(ref.e)}), ' (o dia da semana muda: compare sábado com sábado no modo Dia da semana).']
+        : ['Período livre: ', el('b', {text: dS(ref.d)}), ' ↔ ', el('b', {text: dS(ref.e)}), '.'];
+    box.replaceChildren(el('span', {class: 'mt-explica-ico', 'aria-hidden': 'true', text: '⇄'}), el('span', null, ...txt));
   }
 
   function cardDia(x, i, a) {
@@ -395,7 +414,7 @@
     if (x.esp) marca('★', x.esp.map(r => r.nome).join(', ') + ': data especial. A comparação pode estar distorcida', 'e');
     else if (x.espE && !x.foraDoMes && x.est !== 'futuro') marca('★ ant.', 'O dia equivalente do ano anterior foi ' + x.espE.map(r => r.nome).join(', ') + ': a comparação pode estar distorcida', 'e');
     if (x.fora) marca(x.fora.acima ? '⚡▲' : '⚡▼', 'Fora do padrão: ' + C.pctSinal(x.fora.variacao) + ' contra a mediana de ' + C.reais(x.fora.ref) + ' nas ' + x.fora.n + ' semanas anteriores (mesmo dia da semana)', 'o');
-    if (x.ausente) marca('?', 'Este dia não aparece na planilha importada. A loja estava fechada?', 'w');
+    if (x.ausente) marca('?', 'Uma planilha importada diz cobrir este dia, mas não traz venda nele (a exportação foi feita antes de o dia fechar, ou a loja estava fechada). Importe a planilha deste dia de novo, ou marque Loja fechada', 'w');
     const corpo = [
       el('div', {class: 'mt-dia-cab'}, el('b', {text: x.d.slice(8)}), el('span', {class: 'mt-ds', text: C.SEM[C.diaSemana(x.d)]}), marcas),
       x.v == null && a.f.tipo !== 'loja' && M.loja.has(x.d) && x.est !== 'fechada'
@@ -412,6 +431,11 @@
       else if (t === 'parcial') res = c.quem === 'anterior' ? 'Ano anterior parcial' : 'Parcial';
       if (res) corpo.push(el('div', {class: 'mt-res', title: C.fraseDia(c) || res}, res, ICO[t] ? el('small', {text: ' ' + C.reaisSinal(c.dif)}) : null));
     }
+    (x.espComp || []).filter(e => !e.semAnterior && e.data !== x.e && x.est !== 'futuro' && x.est !== 'fechada').slice(0, 1).forEach(e => {
+      const tp = e.cmp && e.cmp.tipo;
+      corpo.push(el('div', {class: 'mt-fer' + (tp === 'ganhou' ? ' ok' : tp === 'perdeu' ? ' nao' : ''), title: e.nome + ': comparado com a mesma data do ano anterior (' + C.isoBR(e.data) + ')'},
+        '★ ' + C.isoBR(e.data).slice(0, 5) + '/' + e.data.slice(2, 4) + ' ' + (e.vA != null ? C.reais(e.vA) : 'sem dados') + (ICO[tp] ? ' ' + ICO[tp] + ' ' + C.pctSinal(e.cmp.pct) : '')));
+    });
     if (x.metaDia != null && x.est !== 'fechada') {
       corpo.push(el('div', {class: 'mt-meta' + (x.metaOk === true ? ' ok' : x.metaOk === false ? ' nao' : ''), title: 'Meta do dia: ' + C.reais(x.metaDia) + ' (a meta do mês dividida pelo peso do dia equivalente no ano anterior)'},
         (x.metaOk === true ? '✓ ' : x.metaOk === false ? '✗ ' : '◦ ') + 'meta ' + C.reais(x.metaDia)));

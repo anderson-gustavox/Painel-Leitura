@@ -124,9 +124,17 @@
     // ----- Datas especiais (só informação: o acumulado continua dia da semana com dia da semana) -----
     M.especiaisPorData = new Map();
     M.datasEspeciais.forEach(r => { (M.especiaisPorData.get(r.data) || M.especiaisPorData.set(r.data, []).get(r.data)).push(r); });
+    // Feriados nacionais e vésperas entram sozinhos (sem gravar), a menos que a data já tenha um cadastro com o mesmo nome
+    M.feriadosAuto = [];
+    if (!(M.config && M.config.feriadosAuto === false)) for (let a = 2018; a <= 2035; a++) C.feriados(a).forEach(r => {
+      const ja = M.especiaisPorData.get(r.data) || [];
+      if (ja.some(x => nrm(x.nome) === nrm(r.nome))) return;
+      M.feriadosAuto.push(r);
+      (M.especiaisPorData.get(r.data) || M.especiaisPorData.set(r.data, []).get(r.data)).push(r);
+    });
     M.especial = d => M.especiaisPorData.get(d) || null;
     // A mesma data especial (pelo nome) no ano anterior, se estiver cadastrada
-    M.especialAnterior = r => M.datasEspeciais.find(x => nrm(x.nome) === nrm(r.nome) && +x.data.slice(0, 4) === +r.data.slice(0, 4) - 1) || null;
+    M.especialAnterior = r => [...M.datasEspeciais, ...M.feriadosAuto].find(x => nrm(x.nome) === nrm(r.nome) && +x.data.slice(0, 4) === +r.data.slice(0, 4) - 1) || null;
     M.comparacaoEspecial = (d, f) => {
       const es = M.especial(d);
       if (!es) return null;

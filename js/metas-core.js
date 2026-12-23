@@ -47,6 +47,22 @@
     return addDias(s, -364);
   }
 
+  // Feriados nacionais, vésperas e datas do comércio de um ano. Os móveis saem da Páscoa.
+  function pascoa(a) {
+    const b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3);
+    const i = (19 * b + c - e - h + 15) % 30, k = Math.floor(d / 4), l = d % 4, m = (32 + 2 * f + 2 * Math.floor(k) - i - l) % 7;
+    const n = Math.floor((b + 11 * i + 22 * m) / 451), mes = Math.floor((i + m - 7 * n + 114) / 31), dia = ((i + m - 7 * n + 114) % 31) + 1;
+    return isoDe(a, mes, dia);
+  }
+  const FIXOS = [['01-01', 'Ano Novo'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência'], ['10-12', 'Nossa Senhora Aparecida / Dia das Crianças'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Consciência Negra'], ['12-24', 'Véspera de Natal'], ['12-25', 'Natal'], ['12-31', 'Véspera de Ano Novo']];
+  function feriados(a) {
+    const r = FIXOS.map(([md, nome]) => ({data: a + '-' + md, nome, auto: true}));
+    const p = pascoa(a);
+    r.push({data: addDias(p, -48), nome: 'Carnaval (segunda)', auto: true}, {data: addDias(p, -47), nome: 'Carnaval (terça)', auto: true},
+      {data: addDias(p, -2), nome: 'Sexta-feira Santa', auto: true}, {data: addDias(p, 60), nome: 'Corpus Christi', auto: true});
+    return r;
+  }
+
   // Junta datas soltas em intervalos contínuos: [['2025-12-02','2025-12-05'], ...]
   function intervalos(datas) {
     const ds = [...new Set(datas)].sort(), r = [];
@@ -189,7 +205,7 @@
 
   const API = {
     MS, pad, isoN, nIso, addDias, difDias, diaSemana, hojeLocal, ultimoDia, isoDe, diasEntre, diasDoMes, mesDe, somaMes,
-    isoBR, isoBRc, brIso, SEM, SEMANA, MESES, equivalente, intervalos, textoIntervalos,
+    isoBR, isoBRc, brIso, SEM, SEMANA, MESES, equivalente, feriados, pascoa, intervalos, textoIntervalos,
     centavos, reais, reaisSinal, pct, pctSinal, fmtN, distribuir,
     GRUPOS, separarCategoria, grupoSugerido, contaEspecial, FUNCOES, nrm,
     compararDia, COMPARAVEL, fraseDia, variacao, projecaoLoja, projecaoVendedor, situacao, SITUACAO, necessarioDia

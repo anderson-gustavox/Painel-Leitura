@@ -73,6 +73,13 @@ Antes: Os 5 problemas aprovados: (1) cartões no topo "Estamos ganhando? / Vai b
 
 **Parte D — robô do SimpleSet: EM ESPERA a pedido do usuário (23/12); importação continua manual.** Passo 1 (instalar) autorizado. Depois: o `gravar.py`, a gravação feita pelo usuário (login manual, nunca a senha) e o robô adiantado com páginas fictícias. Não existe servidor Python: o caminho é o atalho `Buscar vendas.bat`.
 
+**Ajustes de 23/12 (tarde):**
+- Escala marcada à mão: sem marca = Loja se vendeu, folga se não vendeu; um clique marca (Mezanino por padrão; Folga, Férias, Falta na barra) e outro desmarca.
+- Meta padrão do vendedor por mês (configuracoes, chave metaPadraoVendedor|AAAA-MM): quem vira Vendedor sem meta própria pega o padrão.
+- Feriados nacionais, vésperas e móveis (Páscoa) entram sozinhos como datas especiais (★) e cada um é comparado com a mesma data do ano anterior; o acumulado continua dia da semana com dia da semana.
+- Linha "⇄" acima do calendário explica com qual data do ano anterior cada dia é comparado.
+- O "?" no dia: uma planilha diz cobrir o dia mas não traz venda nele (exportada antes de o dia fechar). Reimportar a planilha do dia.
+
 ## Falta
 - Terminar a Parte B, depois as Partes C e D (ver acima).
 - Em espera: filtro de produtos por setor (a planilha não traz a categoria do produto).

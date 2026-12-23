@@ -803,3 +803,30 @@ td.mt-ec.erro{background:var(--warn-soft);color:var(--warn)}
   #mt-cal > .mt-filtros::-webkit-scrollbar{display:none}
   #mt-cal > .mt-filtros button{flex:0 0 auto;padding:8px 14px}
 }
+
+/* Escala simples e meta padrão */
+.mt-esc-barra{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;color:var(--muted)}
+.mt-esc-op{all:unset;box-sizing:border-box;padding:5px 11px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:12px;color:var(--text,inherit);background:var(--surface)}
+.mt-esc-op:focus-visible{outline:2px solid var(--accent)}
+.mt-esc-op:hover{border-color:var(--accent)}
+.mt-esc-op.on{background:color-mix(in srgb,var(--s2) 18%,var(--surface));border-color:color-mix(in srgb,var(--s2) 60%,var(--line));font-weight:600}
+.mt-esc-op.on.s-folga,.mt-esc-op.on.s-ferias,.mt-esc-op.on.s-falta{background:var(--surface-2);border-style:dashed}
+.mt-esc-d.s-impl{background:var(--surface);border-color:var(--line)}
+.mt-esc-d.s-impl span{font-size:10px;opacity:.75}
+.mt-esc-d.s-impl-folga span{font-style:italic}
+.mt-esc-d.s-mezanino span{color:color-mix(in srgb,var(--s2) 80%,var(--text,#000));font-weight:600}
+.mt-esc-leg{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)}
+.mt-esc-leg .lg{display:inline-flex;align-items:center;gap:6px}
+.mt-esc-leg .lg::before{content:"";width:12px;height:12px;border-radius:3px;border:1px solid var(--line);background:var(--surface)}
+.mt-esc-leg .lg.s-mezanino::before{background:color-mix(in srgb,var(--s2) 14%,var(--surface));border-color:color-mix(in srgb,var(--s2) 45%,var(--line))}
+.mt-padrao-info{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));font-size:13px}
+.mt-reais.mt-padrao{color:var(--muted);font-style:italic}
+.mt-tag-padrao{font-size:11px;color:var(--accent);font-weight:600;min-width:0}
+.mt-tag-padrao:empty{display:none}
+
+/* Explicação da comparação e feriados no calendário */
+.mt-explica{display:flex;gap:10px;align-items:flex-start;margin:10px 0 6px;padding:10px 14px;border-radius:10px;background:var(--accent-soft);color:var(--text, inherit);font-size:.9rem;line-height:1.4}
+.mt-explica-ico{flex:none;font-weight:700;color:var(--accent)}
+.mt-fer{font-size:.72rem;margin-top:2px;opacity:.9}
+.mt-fer.ok{color:var(--ok)}
+.mt-fer.nao{color:var(--no)}

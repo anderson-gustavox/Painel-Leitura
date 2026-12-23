@@ -586,8 +586,17 @@ teste('datas especiais: aviso no dia e no equivalente, comparação com a mesma 
   igual([d12.esp[0].nome, d12.espE[0].nome], ['Evento da loja', 'Evento da loja']);
   const c = d12.espComp[0];
   igual([c.data, c.v, c.vA, c.cmp.tipo], ['2025-12-13', 111000, 112000, 'perdeu']);
-  igual(d24.espComp, [{nome: 'Véspera de Natal', semAnterior: true}]);
+  igual([d24.espComp.length, d24.espComp[0].data], [1, '2025-12-24'], 'feriado automático do ano anterior entra na comparação, sem repetir o cadastrado');
+  H.put('datas_especiais', {k: '2026-12-12|inaug', data: '2026-12-12', nome: 'Inauguração'});
+  igual(H.M().analisar({ini: '2026-12-12', fim: '2026-12-12', f: {tipo: 'loja'}, modo: 'semana'}).dias[0].espComp.find(x => x.nome === 'Inauguração').semAnterior, true);
   igual(a.acum, antes.acum, 'o acumulado continua dia da semana com dia da semana');
+});
+teste('feriados automáticos: fixos, vésperas e móveis pela Páscoa', () => {
+  igual([C.pascoa(2025), C.pascoa(2026)], ['2025-04-20', '2026-04-05']);
+  const f = C.feriados(2026), por = n => f.find(x => x.nome === n).data;
+  igual([por('Véspera de Natal'), por('Carnaval (terça)'), por('Sexta-feira Santa'), por('Corpus Christi')], ['2026-12-24', '2026-02-17', '2026-04-03', '2026-06-04']);
+  const H = historico('2027-01-10');
+  igual(H.M().especial('2026-12-24').map(x => x.nome), ['Véspera de Natal']);
 });
 teste('dia fora do padrão: longe da mediana do mesmo dia da semana; precisa de 3 semanas', () => {
   const H = historico('2027-02-01');
@@ -723,7 +732,7 @@ teste('dia sem planilha: "sem dados", nunca zero; sem escala: "escala não infor
   const c2 = M.cartaoDiaPessoa(r, '2026-12-02');
   igual([c2.semDados, c2.v, c2.posicao, c2.difMedia], [true, null, null, null], 'dia não importado');
   const c1 = M.cartaoDiaPessoa(r, '2026-12-01');
-  igual([c1.escala, c1.ref.texto], ['escala não informada', 'da média dele por dia']);
+  igual([c1.escala, c1.ref.texto], ['Loja (sem marca)', 'da média dele em dias de loja'], 'vendeu e não tem marca: conta como loja');
   igual(M.cartaoDiaPessoa(r, '2026-12-15').semDados, true, 'dia sem importação nenhuma');
 });
 teste('mês a mês: o mês atual incompleto não é o pior; melhor, pior e maior queda pela média por dia', () => {
@@ -747,6 +756,46 @@ teste('ritmo da meta: o que já devia ter vendido até o último dia com venda',
   const esperado = C.distribuir(3000000, Array(abertos).fill(1)).slice(0, 10).reduce((a, b) => a + b, 0);
   igual([rt.ate, rt.esperado, rt.realizado], ['2026-12-10', esperado, 90000]);
   verdade(rt.dif < 0, 'abaixo do ritmo');
+});
+
+secao('Escala simples e meta padrão do vendedor');
+teste('escala simples: vendeu sem marca = loja; não vendeu sem marca = folga (fora dos dias trabalhados); mezanino marcado vale', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 6).map(d => [d, d === '2026-12-04' ? {'OUTRA': 5000} : {'ANA ESC': 10000, 'OUTRA': 5000}]));
+  H.put('escala', {k: '2026-12-02|' + pid('ANA ESC'), data: '2026-12-02', pessoa_id: pid('ANA ESC'), situacao: 'Mezanino', turno: 'Dia todo'});
+  const M = EM(H), v = M.vendedorMes(pid('ANA ESC'), 2026, 12);
+  igual(M.situacaoDia(pid('ANA ESC'), '2026-12-01'), {sit: 'Loja', implicito: true});
+  igual(M.situacaoDia(pid('ANA ESC'), '2026-12-04'), {sit: 'Folga', implicito: true});
+  igual(M.situacaoDia(pid('ANA ESC'), '2026-12-02'), {sit: 'Mezanino', implicito: false});
+  igual([v.diasTrabalhados, v.diasLoja, v.diasMezanino, v.realizado, v.mediaLoja, v.mediaMezanino], [5, 4, 1, 50000, 10000, 10000]);
+  igual(v.folgaComVenda.length, 0, 'folga automática nunca tem venda');
+  igual(v.origemRestantes, 'escala', 'com marca no mês, dia futuro sem marca conta como loja');
+  igual(v.restMezanino, 0);
+});
+teste('escala simples: registro antigo de Loja ou Folga gravado continua valendo', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 3).map(d => [d, {'BIA ESC': 10000, 'OUTRA': 5000}]));
+  H.put('escala', {k: '2026-12-03|' + pid('BIA ESC'), data: '2026-12-03', pessoa_id: pid('BIA ESC'), situacao: 'Folga'});
+  const v = EM(H).vendedorMes(pid('BIA ESC'), 2026, 12);
+  igual([v.diasTrabalhados, v.folgaComVenda.length], [2, 1]);
+});
+teste('meta padrão do vendedor: quem vira vendedor depois já pega a meta; meta própria manda; outras funções não', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 3).map(d => [d, {'VEND A': 10000, 'NOVO VEND': 8000, 'AUX B': 3000}]));
+  funcao(H, 'VEND A', 'Vendedor'); funcao(H, 'AUX B', 'Auxiliar');
+  H.put('configuracoes', {k: 'metaPadraoVendedor|2026-12', valor: 12000000});
+  H.put('metas', {k: Mo.kMeta(2026, 12, 'pessoa', pid('VEND A')), valor: 9000000});
+  let M = EM(H);
+  igual(M.metaPadraoVend(2026, 12), 12000000);
+  igual(M.vendedorMes(pid('VEND A'), 2026, 12).meta, 9000000, 'meta própria');
+  igual(M.vendedorMes(pid('AUX B'), 2026, 12).meta, null, 'auxiliar não pega a meta padrão');
+  igual(M.vendedorMes(pid('NOVO VEND'), 2026, 12).meta, null, 'sem função ainda');
+  funcao(H, 'NOVO VEND', 'Vendedor');
+  M = EM(H);
+  const v = M.vendedorMes(pid('NOVO VEND'), 2026, 12);
+  igual([v.meta, v.metaPadrao], [12000000, true], 'virou vendedor: meta padrão');
+  igual(M.metaEhPadrao(2026, 12, pid('NOVO VEND')), true);
+  igual(M.vendedorMes(pid('NOVO VEND'), 2027, 1).meta, null, 'a meta padrão é só do mês');
 });
 
 console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');

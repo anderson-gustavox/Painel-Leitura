@@ -143,7 +143,7 @@
         dias.map(d => {
           const x = porDia.get(d);
           if (!x) return el('td', {class: 'mt-hm vazio', title: 'fora do período da pessoa'});
-          const k = x.v > 0 ? x.v / max : 0, marca = x.sit === 'Mezanino' ? 'M' : x.sit === 'Folga' ? 'F' : x.sit === 'Férias' ? 'Fé' : x.sit === 'Falta' ? 'Fa' : '';
+          const k = x.v > 0 ? x.v / max : 0, marca = x.sit === 'Mezanino' ? 'M' : x.sit === 'Folga' && !x.implicito ? 'F' : x.sit === 'Férias' ? 'Fé' : x.sit === 'Falta' ? 'Fa' : '';
           return el('td', {class: 'mt-hm' + (marca ? ' mk-' + marca : ''), style: '--k:' + k.toFixed(3), title: nomeCurto(p.nome) + ' · ' + C.isoBR(d) + ': ' + (x.v == null ? 'sem dados' : C.reais(x.v)) + (x.sit ? ' · ' + x.sit : '')}, x.v == null ? '·' : x.v === 0 ? '0' : C.fmtN.format(Math.round(x.v / 100)), marca ? el('sup', {text: marca}) : '');
         }), el('td', {text: p.realizado != null ? C.reais(p.realizado) : '—'})));
     });
@@ -300,7 +300,7 @@
   function linhasCartao(c, p) {
     const lin = [{t: C.SEMANA[C.diaSemana(c.d)].replace(/^./, x => x.toUpperCase()) + ', ' + C.isoBR(c.d).slice(0, 5), b: true}];
     lin.push(c.semDados ? 'Sem dados: planilha do dia não importada' : 'Vendeu ' + C.reais(c.v) + (c.parcial ? ' (dia parcial)' : ''));
-    lin.push({t: c.mezanino ? 'Dia de mezanino' : c.escala === 'Loja' ? 'Dia de loja' : c.escala === 'escala não informada' ? 'Escala não informada' : c.escala, b: c.mezanino || c.ausencia, cls: c.mezanino ? 'mez' : c.ausencia ? 'aus' : c.escala === 'escala não informada' ? 'si' : ''});
+    lin.push({t: c.mezanino ? 'Dia de mezanino' : c.escala.startsWith('Loja') ? 'Dia de loja' + (c.implicito ? ' (vendeu, sem marca)' : '') : c.escala === 'escala não informada' ? 'Escala não informada' : c.escala, b: c.mezanino || c.ausencia, cls: c.mezanino ? 'mez' : c.ausencia ? 'aus' : c.escala === 'escala não informada' ? 'si' : ''});
     if (c.difMedia != null) lin.push(pctTxt(c.difMedia, c.ref.texto).replace('Igual à da', 'Igual à'));
     if (c.metaDia) lin.push('Meta do dia ' + C.reais(c.metaDia) + (c.difMeta != null ? ' · ' + (c.difMeta >= 0 ? 'bateu' : 'faltou ' + C.reais(c.metaDia - c.v)) : ''));
     if (c.posicao) lin.push(c.posicao.pos + 'º de ' + c.posicao.de + ' ' + (c.posicao.funcao === 'Vendedor' ? 'vendedores' : 'pessoas da função ' + c.posicao.funcao) + ' no dia');
@@ -339,8 +339,8 @@
         temSemDados = true;
         partes.push(`<text class="sd" x="${cx(i)}" y="${y(0) - 4}" text-anchor="middle">s/d</text>`);
       }
-      const mk = x && x.sit ? ({Mezanino: 'M', Folga: 'F', 'Férias': 'Fé', Falta: 'Fa', Loja: ''})[x.sit] : '';
-      if (x && ['Folga', 'Férias', 'Falta'].includes(x.sit)) temAus = true;
+      const mk = x && x.sit && !x.implicito ? ({Mezanino: 'M', Folga: 'F', 'Férias': 'Fé', Falta: 'Fa', Loja: ''})[x.sit] : '';
+      if (x && !x.implicito && ['Folga', 'Férias', 'Falta'].includes(x.sit)) temAus = true;
       if (mk) partes.push(`<text class="mk-t${x.sit === 'Mezanino' ? ' mez' : ' aus'}" x="${cx(i)}" y="${H - MB + 28}" text-anchor="middle">${mk}</text>`);
       if (i % (dias.length > 20 ? 2 : 1) === 0 || i === dias.length - 1) partes.push(`<text class="ax" x="${cx(i)}" y="${H - MB + 15}" text-anchor="middle">${+d.slice(8)}</text>`);
       let lin;
@@ -471,21 +471,30 @@
         lin('Média por dia', r(p.mediaDia), r(o.mediaDia)), lin('Média em dias de loja', r(p.mediaLoja), r(o.mediaLoja)), lin('Média em dias de mezanino', r(p.mediaMezanino), r(o.mediaMezanino)))));
   }
 
-  // Escala marcada à mão (a importação da escala chega na Fase 3)
-  const CICLO = ['', 'Loja', 'Mezanino', 'Folga', 'Férias', 'Falta'];
+  // Escala simples marcada à mão: um clique liga/desliga a marca escolhida (Mezanino por padrão).
+  // Sem marca: vendeu no dia = Loja; não vendeu = folga. Não precisa marcar Loja.
+  const MARCAS = ['Mezanino', 'Folga', 'Férias', 'Falta'];
   function escalaManual(p, Mx) {
-    const {ano, mes} = U().st, box = el('div', {class: 'mt-quadro'});
-    box.append(el('h3', {text: 'Escala do mês (marcar à mão)'}), el('p', {class: 'sub', text: 'Clique no dia para trocar: vazio → Loja → Mezanino → Folga → Férias → Falta. Folga, férias e falta saem da média; dia sem venda não é folga.'}));
+    const {ano, mes} = U().st, box = el('div', {class: 'mt-quadro mt-esc-simples'});
+    const marca = MARCAS.includes(vst.marcaEscala) ? vst.marcaEscala : 'Mezanino';
+    box.append(el('h3', {text: 'Escala do mês'}),
+      el('p', {class: 'sub', text: 'Só marque o que foge do normal. Sem marca: se vendeu no dia, conta como Loja; se não vendeu, é folga. Um clique marca o dia, outro clique desmarca. Marque Folga só para dias que ainda vão acontecer.'}));
+    const barra = el('div', {class: 'mt-esc-barra', role: 'radiogroup', 'aria-label': 'O que o clique marca'}, el('span', {text: 'O clique marca:'}));
+    MARCAS.forEach(m => barra.append(el('button', {type: 'button', role: 'radio', 'aria-checked': String(m === marca), class: 'mt-esc-op s-' + C.nrm(m) + (m === marca ? ' on' : ''), text: m + (m === 'Mezanino' ? ' (padrão)' : ''), onclick: () => { vst.marcaEscala = m; render(); }})));
+    box.append(barra);
     const g = el('div', {class: 'mt-esc'});
     C.diasDoMes(ano, mes).forEach(d => {
-      const e = Mx.escala.get(d + '|' + p.pid), s = e ? e.situacao : '';
-      g.append(el('button', {type: 'button', class: 'mt-esc-d s-' + (C.nrm(s) || 'nada') + (Mx.estado(d) === 'fechada' ? ' fech' : ''), title: C.SEMANA[C.diaSemana(d)] + ' ' + C.isoBR(d) + (s ? ': ' + s : ''), onclick: async () => {
-        const prox = CICLO[(CICLO.indexOf(s) + 1) % CICLO.length], k = d + '|' + p.pid;
-        await U().gravar([prox ? {t: 'escala', put: {k, data: d, pessoa_id: p.pid, situacao: prox, turno: 'Dia todo', observacao: '', manual: true}} : {t: 'escala', del: k}]);
+      const e = Mx.escala.get(d + '|' + p.pid), sd = Mx.situacaoDia(p.pid, d), marcado = e && e.situacao && e.situacao !== 'Loja' ? e.situacao : '';
+      const rot = marcado || (sd.implicito ? (sd.sit === 'Loja' ? 'Loja' : 'folga') : e && e.situacao === 'Loja' ? 'Loja' : '');
+      const cls = marcado ? 's-' + C.nrm(marcado) : sd.implicito || (e && e.situacao === 'Loja') ? 's-impl s-impl-' + C.nrm(sd.sit || 'loja') : 's-nada';
+      const dica = C.SEMANA[C.diaSemana(d)] + ' ' + C.isoBR(d) + ': ' + (marcado ? marcado + ' (clique para desmarcar)' : (sd.implicito ? (sd.sit === 'Loja' ? 'Loja (vendeu no dia)' : 'folga (não vendeu)') : 'sem venda registrada') + ' — clique para marcar ' + marca);
+      g.append(el('button', {type: 'button', class: 'mt-esc-d ' + cls + (Mx.estado(d) === 'fechada' ? ' fech' : ''), title: dica, 'aria-label': dica, 'aria-pressed': String(!!marcado), onclick: async () => {
+        const k = d + '|' + p.pid;
+        await U().gravar([marcado ? {t: 'escala', del: k} : {t: 'escala', put: {k, data: d, pessoa_id: p.pid, situacao: marca, turno: 'Dia todo', observacao: '', manual: true}}]);
         render();
-      }}, el('b', {text: +d.slice(8)}), el('span', {text: s ? s.slice(0, 3) : '·'})));
+      }}, el('b', {text: +d.slice(8)}), el('span', {text: rot ? (marcado ? rot.slice(0, 3) : rot) : '·'})));
     });
-    box.append(g);
+    box.append(g, el('div', {class: 'mt-esc-leg'}, el('span', {class: 'lg s-mezanino', text: 'Mez = mezanino'}), el('span', {class: 'lg s-impl', text: 'Loja / folga = automático pela venda'})));
     return box;
   }
 
@@ -703,14 +712,15 @@
     if (eqM.aviso) box.append(el('p', {class: 'mt-hint', text: U().mesNome(ano, mes) + ' ainda não tem vendas por pessoa: a lista usa a equipe de ' + rotuloPeriodo(eqM.ini, eqM.fim) + ' e quem está na escala.'}));
     if (antigos) box.append(el('label', {class: 'chk', for: 'mtMetasAntigas'}, chkAnt, 'Mostrar também ' + antigos + (antigos === 1 ? ' vendedor antigo' : ' vendedores antigos') + ' (fora da equipe deste mês)'));
     if (!vends.length) { box.append(el('p', {class: 'sub', style: 'margin:0', text: 'Nenhuma pessoa com a função Vendedor. Classifique a equipe no painel Vendedores › Gerenciar equipe.'})); return; }
-    const ant = C.somaMes(ano, mes, -1);
+    const ant = C.somaMes(ano, mes, -1), padrao = Mx.metaPadraoVend(ano, mes), kPad = Mx.kMetaPadraoVend(ano, mes);
     const linhas = vends.map(p => {
-      const anterior = Mx.vendedorMes(p.id, ant.ano, ant.mes).realizado, v = Mx.meta(ano, mes, 'pessoa', p.id);
-      const inp = el('input', {type: 'text', inputmode: 'decimal', class: 'tx mt-reais', 'data-pid': p.id, value: v == null ? '' : (v / 100).toLocaleString('pt-BR', {minimumFractionDigits: 2}), placeholder: 'sem meta'});
-      inp.addEventListener('input', somar);
-      return {p, inp, linha: el('div', {class: 'mt-mf'}, el('label', {text: nomeCurto(p.nome)}), inp, el('span', {class: 'mt-ref', text: anterior != null ? 'mês anterior: ' + C.reais(anterior) : 'mês anterior: sem dados'}))};
+      const anterior = Mx.vendedorMes(p.id, ant.ano, ant.mes).realizado, propria = Mx.meta(ano, mes, 'pessoa', p.id), v = propria != null ? propria : padrao;
+      const inp = el('input', {type: 'text', inputmode: 'decimal', class: 'tx mt-reais' + (propria == null && padrao != null ? ' mt-padrao' : ''), 'data-pid': p.id, value: v == null ? '' : (v / 100).toLocaleString('pt-BR', {minimumFractionDigits: 2}), placeholder: 'sem meta'});
+      const tag = el('span', {class: 'mt-tag-padrao', text: propria == null && padrao != null ? 'padrão' : '', title: 'Usa a meta padrão do vendedor. Digite outro valor para dar uma meta própria.'});
+      inp.addEventListener('input', () => { inp.classList.remove('mt-padrao'); tag.textContent = ''; somar(); });
+      return {p, inp, propria, linha: el('div', {class: 'mt-mf'}, el('label', {text: nomeCurto(p.nome)}), el('div', {class: 'mt-linha'}, inp, tag), el('span', {class: 'mt-ref', text: anterior != null ? 'mês anterior: ' + C.reais(anterior) : 'mês anterior: sem dados'}))};
     });
-    const vTodos = el('input', {type: 'text', inputmode: 'decimal', class: 'tx mt-reais', placeholder: '30.000,00'}), vTotal = el('input', {type: 'text', inputmode: 'decimal', class: 'tx mt-reais', placeholder: '600.000,00'});
+    const vTodos = el('input', {type: 'text', inputmode: 'decimal', class: 'tx mt-reais', id: 'mtMetaPadraoVend', placeholder: '120.000,00', value: padrao != null ? (padrao / 100).toLocaleString('pt-BR', {minimumFractionDigits: 2}) : ''}), vTotal = el('input', {type: 'text', inputmode: 'decimal', class: 'tx mt-reais', placeholder: '600.000,00'});
     const msg = el('div', {class: 'msg'}), aviso = el('div', {class: 'err'}), soma = el('b');
     const fmt = c => (c / 100).toLocaleString('pt-BR', {minimumFractionDigits: 2});
     function somar() {
@@ -720,12 +730,24 @@
       const loja = Mx.meta(ano, mes, 'loja', 'loja');
       aviso.textContent = ruins ? 'Valor ilegível em ' + ruins + ' campo(s).' : loja != null && s && s !== loja ? 'A soma dos vendedores (' + C.reais(s) + ') é diferente da meta da loja (' + C.reais(loja) + '). Dá para salvar assim mesmo.' : '';
     }
-    box.append(el('p', {class: 'sub', text: 'Uma meta para cada pessoa com a função Vendedor. Ao lado, o que ela vendeu no mês anterior.'}),
+    const padraoInfo = el('div', {class: 'mt-padrao-info', id: 'mtPadraoInfo'}, padrao != null ? ['Meta padrão do vendedor: ', el('b', {text: C.reais(padrao)}), ' — vale para quem virar vendedor neste mês e não tiver meta própria.'] : 'Sem meta padrão neste mês. Use "Mesmo valor para todos" para definir: quem virar vendedor depois já fica com ela.');
+    async function gravarPadrao(c) {
+      await U().gravar([c == null ? {t: 'configuracoes', del: kPad} : {t: 'configuracoes', put: {k: kPad, valor: c}}]);
+      Mx.config[kPad] = c;
+    }
+    box.append(el('p', {class: 'sub', text: 'Uma meta para cada pessoa com a função Vendedor. Ao lado, o que ela vendeu no mês anterior.'}), padraoInfo,
       el('div', {class: 'ctrl', style: 'margin-top:0'},
-        el('div', null, el('label', {text: 'Mesmo valor para todos'}), el('div', {class: 'mt-linha'}, vTodos, el('button', {type: 'button', class: 'sec pd-sm', text: 'Aplicar', onclick: () => { const c = C.centavos(vTodos.value); if (!(c >= 0)) return; linhas.forEach(l => { l.inp.value = fmt(c); }); somar(); }}))),
+        el('div', null, el('label', {text: 'Mesmo valor para todos'}), el('div', {class: 'mt-linha'}, vTodos, el('button', {type: 'button', class: 'sec pd-sm', text: 'Aplicar', title: 'Põe o valor em todos e grava como meta padrão do vendedor no mês', onclick: async () => {
+          const c = C.centavos(vTodos.value); if (!(c >= 0)) return;
+          linhas.forEach(l => { l.inp.value = fmt(c); l.inp.classList.remove('mt-padrao'); });
+          await gravarPadrao(c);
+          padraoInfo.replaceChildren('Meta padrão do vendedor: ', el('b', {text: C.reais(c)}), ' — vale para quem virar vendedor neste mês e não tiver meta própria.');
+          msg.textContent = 'Meta padrão gravada. Clique em Salvar para gravar a meta de cada um.';
+          somar();
+        }}))),
         el('div', null, el('label', {text: 'Dividir um total pelos dias de trabalho'}), el('div', {class: 'mt-linha'}, vTotal, el('button', {type: 'button', class: 'sec pd-sm', text: 'Dividir', onclick: () => {
           const c = C.centavos(vTotal.value); if (!(c > 0)) return;
-          const dias = linhas.map(l => C.diasDoMes(ano, mes).filter(d => { const e = Mx.escala.get(d + '|' + l.p.id); return e && (e.situacao === 'Loja' || e.situacao === 'Mezanino'); }).length);
+          const dias = linhas.map(l => C.diasDoMes(ano, mes).filter(d => { const e = Mx.situacaoDia(l.p.id, d).sit; return e === 'Loja' || e === 'Mezanino'; }).length);
           const temEscala = dias.some(n => n > 0), partes = C.distribuir(c, temEscala ? dias : linhas.map(() => 1));
           linhas.forEach((l, i) => { l.inp.value = fmt(partes[i]); });
           msg.textContent = temEscala ? 'Dividido pelos dias de trabalho da escala.' + (dias.some(n => !n) ? ' Quem não tem escala ficou com zero: confira.' : '') : 'Sem escala neste mês: dividido por igual entre os vendedores.';
@@ -733,12 +755,17 @@
         }})))),
       el('div', {class: 'mt-metas'}, linhas.map(l => l.linha), el('div', {class: 'mt-mf soma'}, el('span', {text: 'Soma dos vendedores'}), soma, el('span', {class: 'mt-ref', text: Mx.meta(ano, mes, 'loja', 'loja') != null ? 'meta da loja: ' + C.reais(Mx.meta(ano, mes, 'loja', 'loja')) : 'loja sem meta'}))),
       aviso,
-      el('div', {class: 'acts'}, el('button', {type: 'button', class: 'sec', text: 'Copiar do mês anterior', onclick: () => { let n = 0; linhas.forEach(l => { const v = Mx.meta(ant.ano, ant.mes, 'pessoa', l.p.id); if (v != null) { l.inp.value = fmt(v); n++; } }); msg.textContent = n ? n + ' meta(s) copiadas. Confira e salve.' : 'O mês anterior não tem metas de vendedores.'; somar(); }}),
+      el('div', {class: 'acts'}, el('button', {type: 'button', class: 'sec', text: 'Copiar do mês anterior', onclick: () => { let n = 0; const pAnt = Mx.metaPadraoVend(ant.ano, ant.mes); if (pAnt != null && typeof vTodos !== 'undefined') vTodos.value = fmt(pAnt); linhas.forEach(l => { const v = Mx.meta(ant.ano, ant.mes, 'pessoa', l.p.id); if (v != null) { l.inp.value = fmt(v); n++; } else if (pAnt != null) { l.inp.value = fmt(pAnt); n++; } }); msg.textContent = n ? n + ' meta(s) copiadas. Confira e salve.' : 'O mês anterior não tem metas de vendedores.'; somar(); }}),
         el('button', {type: 'button', id: 'mtSalvarMetasVend', text: 'Salvar metas dos vendedores', onclick: async () => {
           if (linhas.some(l => Number.isNaN(C.centavos(l.inp.value)))) { somar(); return; }
-          const agora = new Date().toISOString(), ops = [];
+          const agora = new Date().toISOString(), ops = [], cp = vTodos.value.trim() ? C.centavos(vTodos.value) : null;
+          if (cp == null || cp >= 0) { if ((cp ?? null) !== (Mx.metaPadraoVend(ano, mes) ?? null)) ops.push(cp == null ? {t: 'configuracoes', del: kPad} : {t: 'configuracoes', put: {k: kPad, valor: cp}}); }
+          const padNovo = cp >= 0 ? cp : null;
           linhas.forEach(l => {
-            const k = MetasModelo.kMeta(ano, mes, 'pessoa', l.p.id), ant0 = Mx.metas.get(k), v = C.centavos(l.inp.value), va = ant0 ? ant0.valor : null;
+            const k = MetasModelo.kMeta(ano, mes, 'pessoa', l.p.id), ant0 = Mx.metas.get(k), va = ant0 ? ant0.valor : null;
+            let v = C.centavos(l.inp.value);
+            if (!ant0 && padNovo != null && v === padNovo) v = null; // igual ao padrão: segue a meta padrão
+            if (!ant0 && padNovo == null && v == null) return;
             if (va === v) return;
             ops.push(v == null ? {t: 'metas', del: k} : {t: 'metas', put: {k, id: k, ano, mes, tipo: 'pessoa', item_id: l.p.id, valor: v}});
             if (ant0) ops.push({t: 'metas_alteracoes', put: {k: k + '|' + agora, meta_id: k, valor_antigo: va, valor_novo: v, alterado_em: agora}});
