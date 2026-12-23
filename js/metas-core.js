@@ -183,7 +183,7 @@
     if (r >= cfg.limiteEmRisco) return 'risco';
     return 'abaixo';
   }
-  const SITUACAO = {batida: 'Batida', caminho: 'No caminho', risco: 'Em risco', abaixo: 'Abaixo', cedo: 'Cedo para projetar', semmeta: 'Sem meta'};
+  const SITUACAO = {batida: 'Batida', caminho: 'No caminho', risco: 'Em risco', abaixo: 'Abaixo', cedo: 'Cedo para projetar', semmeta: 'Sem meta', semdias: 'Falta informar os dias'};
   // Necessário por dia; null quando não há dias restantes.
   const necessarioDia = (meta, realizado, dias) => meta == null ? null : realizado >= meta ? 0 : dias > 0 ? Math.ceil((meta - realizado) / dias) : null;
 

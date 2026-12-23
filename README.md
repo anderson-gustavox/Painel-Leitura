@@ -8,6 +8,7 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
 - **Conferência de pedidos**: carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee (.xlsx) e confere os pacotes lendo a etiqueta (foto do QR Code, câmera ao vivo ou leitor de código de barras). Mostra a barra de progresso total e uma por plataforma (clicar nela filtra as listas), e separa as listas de faltam, conferidos, cancelados e livros a separar por plataforma. O progresso fica salvo no navegador.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 - **Metas** (Fase 1): importa em lote as planilhas de faturamento do sistema base (.xlsx ou .zip) para um histórico único por data e mostra o calendário do mês, ou de um período livre, contra o ano anterior, dia da semana com dia da semana (data menos 364 dias). Tem filtros de loja, Livraria, Papelaria e Informática e Games, cadastro de metas da loja e dos setores, acumulado, projeção e situação da meta, dia parcial, loja fechada (25/12 e 01/01 todo ano), anotações e backup em JSON. Os dados ficam no IndexedDB do navegador.
+  - **Vendedores** (Fase 2): painel da equipe com ranking por função (padrão: Vendedor), quem precisa de atenção e destaques sempre com o motivo em números, venda por função e mapa pessoa × dia; página de cada pessoa com projeção pelos dias restantes (da escala ou informados), gráficos do dia e do acumulado contra o ritmo da meta, comparação com outra pessoa ou outro mês, escala marcada à mão, histórico, acompanhamento e resumo para imprimir; gerenciar equipe (funções com data de início, entrada, saída, unir nomes parecidos); metas dos vendedores; importação de vendedor × categoria colada da tela ou em CSV. A venda diária de uma pessoa só existe com planilhas de um dia: o total do mês nunca é dividido pelos dias.
 
 ## Como usar
 
@@ -40,6 +41,8 @@ js/metas-core.js        Metas: datas (sempre em UTC), valores em centavos, compa
 js/metas-planilha.js    Metas: leitura da planilha de faturamento (acha as colunas pelo nome)
 js/metas-modelo.js      Metas: histórico na memória, contas do calendário e planejamento da importação
 js/metas-db.js          Metas: banco no navegador (IndexedDB), desfazer importação e backup
+js/metas-equipe.js      Metas: contas da equipe (funções, venda por pessoa, projeção do vendedor, unir nomes)
+js/metas-vendedores.js  Metas: telas dos vendedores (painel, página da pessoa, gerenciar equipe, metas, vendedor × categoria)
 js/metas.js             Metas: telas
 tests/metas.test.js     testes de cálculo e importação: node tests/metas.test.js
 tests/metas_navegador.py testes no navegador (Playwright): python tests/metas_navegador.py

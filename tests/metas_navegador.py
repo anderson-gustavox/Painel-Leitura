@@ -265,6 +265,106 @@ with sync_playwright() as pw:
         verdade(t < 150, 'troca de filtro levou %.0f ms' % t)
     teste('um ano de dados: troca de filtro continua rápida', um_ano)
 
+    print('\n# Vendedores (Fase 2)')
+
+    def prep_equipe():
+        page.evaluate("() => MetasDB.apagarTudo()")
+        page.reload(); page.wait_for_selector('#mtGrade .mt-dia:not(.vazio)')
+        page.click('.mt-abas button[data-aba=imp]')
+        specs = []
+        for i, (d, v) in enumerate(dias('2026-12-01', '2026-12-12', 0)):
+            vend = [['PEDRO HENRIQUE SILVA', 30000 + i * 1000], ['PEDRO HENRIQUE TAVARES', 2000], ['RITA TESTE', 20000], ['CAIXA TESTE', 5000]]
+            specs.append({'nome': 'dia%d.xlsx' % i, 'dias': [[d, sum(x[1] for x in vend)]], 'vend': vend, 'cats': cats_de(sum(x[1] for x in vend))})
+        enviar(page, specs)
+        page.click('#mtImportar'); page.wait_for_function("() => !document.getElementById('mtResultado').hidden")
+        verdade('4 pessoa(s) sem função' in page.inner_text('#mtResultado'), page.inner_text('#mtResultado'))
+        page.evaluate("""async () => { const f = (n, x) => ({t: 'funcoes_pessoa', put: {k: 'p:' + n + '|0000-00-00', pessoa_id: 'p:' + n, funcao: x, data_inicio: '0000-00-00'}});
+          await MetasUI.gravar([f('pedro henrique silva', 'Vendedor'), f('pedro henrique tavares', 'Vendedor'), f('rita teste', 'Vendedor'), f('caixa teste', 'Caixa')]); }""")
+    teste('equipe importada de planilhas de um dia; pessoas sem função são avisadas', prep_equipe)
+
+    def painel():
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=vend]')
+        page.wait_for_selector('#mtVend .mt-pc')
+        verdade(page.is_visible('#mtVend') and not page.is_visible('#mtGrade'), 'painel no lugar do calendário')
+        igual(page.locator('#mtVend .mt-pc').count(), 3, 'ranking padrão: só Vendedor')
+        verdade('Pedro Henrique' in page.inner_text('#mtVend .mt-pc >> nth=0'), 'maior venda em primeiro')
+        page.select_option('#mtVend .mt-eq-ctrl select >> nth=0', 'Caixa'); page.wait_for_timeout(300)
+        igual(page.locator('#mtVend .mt-pc').count(), 1, 'filtro de função')
+        page.select_option('#mtVend .mt-eq-ctrl select >> nth=0', 'Vendedor'); page.wait_for_timeout(300)
+        verdade('Soma das pessoas' in page.inner_text('#mtVend'), 'tabela por função')
+        verdade(page.locator('#mtVend .mt-heat td, #mtVend table.mt-heat td').count() > 0 or 'Pessoa × dia' in page.inner_text('#mtVend'), 'tabela pessoa × dia')
+    teste('painel da equipe: ranking só com vendedores, filtro de função e tabelas', painel)
+
+    def pessoa():
+        page.locator('#mtVend .mt-pc', has_text='Rita').click()
+        page.wait_for_selector('#mtVend .mt-pnome')
+        igual(page.inner_text('#mtVend .mt-pnome'), 'Rita Teste')
+        verdade(page.locator('#mtVend svg').count() >= 2, 'gráficos do dia e do acumulado')
+        verdade('não disponível' in page.inner_text('#mtVend').lower(), 'venda por setor sem dados: não disponível')
+        page.locator('#mtVend .mt-esc-d').nth(2).click(); page.wait_for_timeout(300)
+        page.locator('#mtVend .mt-esc-d').nth(2).click(); page.wait_for_timeout(300)
+        page.locator('#mtVend .mt-esc-d').nth(2).click(); page.wait_for_timeout(300)
+        r = page.evaluate("() => MetasDB.um('escala', '2026-12-03|p:rita teste')")
+        igual(r and r['situacao'], 'Folga', 'escala marcada à mão (vazio > Loja > Mezanino > Folga)')
+        verdade('folga' in page.inner_text('#mtVend').lower(), 'folga com venda aparece')
+        page.locator('#mtVend input[type=number]').first.fill('8'); page.locator('#mtVend input[type=number]').first.dispatch_event('change')
+        page.wait_for_timeout(400)
+        verdade(page.evaluate("() => Metas._estado().M.config['restantes|2026-12|p:rita teste']") == 8, 'dias restantes da pessoa gravados')
+        page.click('#mtVend button:has-text("Resumo do vendedor")')
+        verdade(page.is_visible('#mtResumoDlg'), 'resumo abre')
+        verdade('Acompanhamento' not in page.inner_text('#mtResumoDlg'), 'resumo sem anotações por padrão')
+        page.keyboard.press('Escape')
+        page.click('#mtVend button:has-text("← Equipe")'); page.wait_for_selector('#mtVend .mt-pc')
+    teste('página da pessoa: gráficos, escala à mão, dias restantes e resumo', pessoa)
+
+    def gerenciar():
+        page.once('dialog', lambda d: d.accept())
+        page.click('#mtVend button:has-text("Gerenciar equipe")')
+        verdade('Parecem a mesma pessoa' in page.inner_text('#mtVend'))
+        page.click('#mtVend .mt-quadro button:has-text("Unir")'); page.wait_for_timeout(600)
+        ps = page.evaluate("() => [...Metas._estado().M.pessoas.values()].map(p => p.nome).sort()")
+        igual(len(ps), 3, 'uma pessoa a menos depois de unir: %r' % ps)
+        tot = page.evaluate("() => Metas._estado().M.equipeMes(2026, 12).totalPessoas")
+        igual(tot, page.evaluate("() => Metas._estado().M.equipeMes(2026, 12).totalLoja"), 'nenhuma venda some ao unir')
+        page.click('#mtVend button:has-text("← Equipe")'); page.wait_for_selector('#mtVend .mt-pc')
+        igual(page.locator('#mtVend .mt-pc').count(), 2)
+    teste('gerenciar equipe: unir nomes parecidos com confirmação, sem perder venda', gerenciar)
+
+    def metas_vend():
+        page.click('.mt-abas button[data-aba=met]')
+        page.wait_for_selector('#mtMetasVend input[data-pid]')
+        igual(page.locator('#mtMetasVend input[data-pid]').count(), 2, 'só vendedores')
+        page.fill('#mtMetasVend input[placeholder="30.000,00"]', '10.000,00')
+        page.click('#mtMetasVend button:has-text("Aplicar")')
+        page.click('#mtSalvarMetasVend'); page.wait_for_timeout(500)
+        v = page.evaluate("() => Metas._estado().M.meta(2026, 12, 'pessoa', 'p:rita teste')")
+        igual(v, 1000000)
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=vend]'); page.wait_for_selector('#mtVend .mt-pc')
+        verdade('de R$ 10.000,00' in page.inner_text('#mtVend').replace('\xa0', ' '), 'meta aparece no painel')
+    teste('metas dos vendedores: mesmo valor para todos e salvar', metas_vend)
+
+    def contorno():
+        page.click('.mt-abas button[data-aba=imp]'); page.click('#mtImpContorno')
+        page.wait_for_selector('#mtCtTexto')
+        page.fill('#mtCtTexto', 'data_inicio;data_fim;vendedor;categoria;valor\n2026-12-01;2026-12-12;RITA TESTE;060000 - PAPELARIA;1.500,00\n2026-12-01;2026-12-12;RITA TESTE;010000 - L.LITERATURA/INTERESSE GERAL;2.500,00')
+        page.click('#mtImpContornoBox button:has-text("Conferir")')
+        page.wait_for_selector('#mtCtSalvar:not([disabled])')
+        page.click('#mtCtSalvar'); page.wait_for_timeout(600)
+        s = page.evaluate("() => Metas._estado().M.vendedorMes('p:rita teste', 2026, 12).porSetor")
+        verdade(s is not None, 'venda por setor gravada')
+        igual(s['grupos'], {'Papelaria': 150000, 'Livraria': 250000})
+    teste('vendedor × categoria colado em CSV aparece na venda por setor', contorno)
+
+    def dia_vend():
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=loja]')
+        page.click('#mtGrade .mt-dia[data-d="2026-12-05"]')
+        page.wait_for_selector('#mtDia[open], dialog[open]')
+        txt = page.inner_text('dialog[open]')
+        verdade('Rita' in txt and 'Vendedores' in txt, 'vendedores do dia no detalhe')
+        page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        igual(page.locator('dialog[open]').count(), 0)
+    teste('detalhe do dia mostra os vendedores do dia', dia_vend)
+
     teste('nenhum erro no console', lambda: igual(erros, []))
     page.evaluate("() => MetasDB.apagarTudo()")
     nav.close()

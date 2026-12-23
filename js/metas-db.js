@@ -39,6 +39,7 @@
   }
 
   async function todos(tabela) { const db = await abrir(); return req(db.transaction(tabela).objectStore(tabela).getAll()); }
+  async function porPrefixo(tabela, pre) { const db = await abrir(); return req(db.transaction(tabela).objectStore(tabela).getAll(IDBKeyRange.bound(pre, pre + '\uffff'))); }
   async function um(tabela, k) { const db = await abrir(); return req(db.transaction(tabela).objectStore(tabela).get(k)); }
 
   // Grava e apaga numa transação só. ops: [{t, put: rec} | {t, del: k}]
@@ -133,5 +134,5 @@
     return p;
   }
 
-  raiz.MetasDB = {TABELAS, VERSAO_DADOS, abrir, todos, um, gravar, aplicarImportacao, desfazerImportacao, carregarTudo, exportarBackup, restaurarBackup, migrarBackup, temDados, apagarTudo};
+  raiz.MetasDB = {TABELAS, VERSAO_DADOS, abrir, todos, um, porPrefixo, gravar, aplicarImportacao, desfazerImportacao, carregarTudo, exportarBackup, restaurarBackup, migrarBackup, temDados, apagarTudo};
 })(typeof self !== 'undefined' ? self : this);

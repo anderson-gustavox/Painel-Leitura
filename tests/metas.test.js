@@ -6,6 +6,7 @@ const X = require(path.join(__dirname, '..', 'vendor', 'xlsx.full.min.js'));
 const C = require(path.join(__dirname, '..', 'js', 'metas-core.js'));
 const P = require(path.join(__dirname, '..', 'js', 'metas-planilha.js'));
 const Mo = require(path.join(__dirname, '..', 'js', 'metas-modelo.js'));
+const Eq = require(path.join(__dirname, '..', 'js', 'metas-equipe.js'));
 
 let ok = 0, falhas = 0, grupo = '';
 const secao = n => { grupo = n; console.log('\n# ' + n); };
@@ -366,6 +367,101 @@ teste('projeção da loja no histórico usa os dias equivalentes', () => {
   const esp = Math.round(a.acum.atual.valor * a.meta.anteriorMes / a.acum.anterior.valor);
   igual(a.meta.proj.valor, esp);
   igual(a.acum.dias, 10);
+});
+
+// =====================================================================
+secao('Vendedores (Fase 2)');
+// Planilhas de um dia da loja toda, com a venda de cada pessoa. vendas: {NOME: centavos}
+function equipeDias(H, dias, opts) {
+  H.importar(dias.map(([d, vendas]) => {
+    const vs = Object.entries(vendas), total = vs.reduce((s, x) => s + x[1], 0);
+    return {dados: ler({dias: [[d, total]], vendedores: vs}), recorte: {tipo: 'loja'}};
+  }), opts);
+}
+const EM = H => Eq.estender(H.M());
+const pid = nome => 'p:' + C.nrm(nome);
+const funcao = (H, nome, f, desde) => H.put('funcoes_pessoa', {k: pid(nome) + '|' + (desde || '0000-00-00'), pessoa_id: pid(nome), funcao: f, data_inicio: desde || '0000-00-00'});
+const diasDez = (de, ate) => C.diasEntre('2026-12-' + String(de).padStart(2, '0'), '2026-12-' + String(ate).padStart(2, '0'));
+
+teste('ranking padrão: só quem tem a função Vendedor; caixa fica de fora da média dos vendedores', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 5).map(d => [d, {'VENDEDORA UM': 30000, 'VENDEDOR DOIS': 10000, 'CAIXA TRES': 90000}]));
+  funcao(H, 'VENDEDORA UM', 'Vendedor'); funcao(H, 'VENDEDOR DOIS', 'Vendedor'); funcao(H, 'CAIXA TRES', 'Caixa');
+  const eq = EM(H).equipeMes(2026, 12);
+  igual(eq.pessoas.filter(p => p.funcao === 'Vendedor').map(p => p.nome).sort(), ['VENDEDOR DOIS', 'VENDEDORA UM']);
+  igual(eq.mediaVendedores, (150000 + 50000) / 2);
+  igual(eq.totalPessoas, eq.totalLoja, 'soma das pessoas = venda da loja');
+});
+teste('auxiliar que vira vendedor: os meses antigos continuam como Auxiliar', () => {
+  const H = historico('2027-01-20');
+  equipeDias(H, [['2026-12-02', {'FULANA AUX': 5000, 'OUTRA PESSOA': 5000}], ['2027-01-05', {'FULANA AUX': 8000, 'OUTRA PESSOA': 5000}]]);
+  funcao(H, 'FULANA AUX', 'Auxiliar'); funcao(H, 'FULANA AUX', 'Vendedor', '2027-01-01');
+  const M = EM(H);
+  igual(M.vendedorMes(pid('FULANA AUX'), 2026, 12).funcao, 'Auxiliar');
+  igual(M.vendedorMes(pid('FULANA AUX'), 2027, 1).funcao, 'Vendedor');
+  igual(M.funcaoEm(pid('FULANA AUX'), '2020-01-01'), 'Auxiliar', 'a primeira função vale para todo o histórico');
+});
+teste('nomes parecidos: sugere só os prováveis; unir soma o dia repetido e guarda o outro nome', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-01', {'PEDRO HENRIQUE SILVA': 10000, 'PEDRO HENRIQUE TAVARES': 2000, 'ANA KARLA SOUZA': 3000, 'ANA KAROLINE LIMA': 4000}]]);
+  const M = EM(H);
+  igual(M.nomesParecidos().map(([a, b]) => [a.nome, b.nome].sort().join(' + ')), ['PEDRO HENRIQUE SILVA + PEDRO HENRIQUE TAVARES']);
+  const ops = M.planejarUniao(pid('PEDRO HENRIQUE TAVARES'), pid('PEDRO HENRIQUE SILVA'), H.dados);
+  ops.forEach(o => { if (o.del) H.dados[o.t] = (H.dados[o.t] || []).filter(r => r.k !== o.del); else H.put(o.t, o.put); });
+  const M2 = EM(H);
+  igual(M2.pessoas.has(pid('PEDRO HENRIQUE TAVARES')), false);
+  igual(M2.pessoas.get(pid('PEDRO HENRIQUE SILVA')).outros_nomes, ['PEDRO HENRIQUE TAVARES']);
+  igual(M2.vendaPessoaDia(pid('PEDRO HENRIQUE SILVA'), '2026-12-01'), 12000);
+  igual(M2.equipeMes(2026, 12).totalPessoas, 19000, 'nada some na união');
+});
+teste('folga com venda: avisa e mantém os dois dados (a venda e a folga)', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 6).map(d => [d, {'MARIA TESTE': 10000, 'JOAO TESTE': 10000}]));
+  H.put('escala', {k: '2026-12-03|' + pid('MARIA TESTE'), data: '2026-12-03', pessoa_id: pid('MARIA TESTE'), situacao: 'Folga'});
+  const v = EM(H).vendedorMes(pid('MARIA TESTE'), 2026, 12);
+  igual(v.folgaComVenda.map(x => [x.d, x.v, x.sit]), [['2026-12-03', 10000, 'Folga']]);
+  igual(v.realizado, 60000, 'a venda do dia de folga continua no realizado');
+  igual(v.diasTrabalhados, 5, 'folga sai da média');
+});
+teste('vendedor que nunca foi para o mezanino abre sem erro', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 6).map(d => [d, {'SO LOJA': 10000, 'OUTRO': 1000}]));
+  const v = EM(H).vendedorMes(pid('SO LOJA'), 2026, 12);
+  igual([v.diasMezanino, v.mediaMezanino, v.mediaLoja], [0, null, 10000]);
+});
+teste('vendedor que entrou no meio do mês: só os dias desde a entrada', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 12).map(d => [d, d >= '2026-12-08' ? {'ANTIGA': 10000, 'NOVATA': 6000} : {'ANTIGA': 10000}]));
+  const v = EM(H).vendedorMes(pid('NOVATA'), 2026, 12);
+  igual(v.entrada, '2026-12-08');
+  igual([v.diasTrabalhados, v.realizado, v.mediaDia], [5, 30000, 6000]);
+});
+teste('vendedor por categoria sem dados: "não disponível" (nada estimado)', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-01', {'PESSOA X': 10000, 'PESSOA Y': 5000}]]);
+  igual(EM(H).vendedorMes(pid('PESSOA X'), 2026, 12).porSetor, null);
+});
+teste('total de período e dias soltos: nenhum dia é contado duas vezes', () => {
+  const H = historico('2026-12-20');
+  H.importar([{dados: ler({dias: diasDez(1, 5).map(d => [d, 20000]), vendedores: [['ZE', 60000], ['LU', 40000]]}), recorte: {tipo: 'loja'}}]);
+  equipeDias(H, [['2026-12-03', {'ZE': 15000, 'LU': 5000}], ['2026-12-06', {'ZE': 7000, 'LU': 3000}]], {todos: 'manter'});
+  const M = EM(H);
+  igual(M.cobrirPessoa(pid('ZE'), diasDez(1, 6)), {valor: 67000, completo: true, faltam: []});
+  igual(M.cobrirPessoa(pid('ZE'), diasDez(3, 7)), {valor: 22000, completo: false, faltam: ['2026-12-04', '2026-12-05', '2026-12-07']}, 'o total de 01 a 05 não cabe e não é dividido');
+});
+teste('projeção do vendedor com os dias restantes informados', () => {
+  const H = historico('2026-12-08');
+  equipeDias(H, diasDez(1, 7).map(d => [d, {'RITA': 10000, 'BIA': 1000}]));
+  H.put('metas', {k: Mo.kMeta(2026, 12, 'pessoa', pid('RITA')), ano: 2026, mes: 12, tipo: 'pessoa', item_id: pid('RITA'), valor: 200000});
+  let v = EM(H).vendedorMes(pid('RITA'), 2026, 12);
+  igual([v.proj, v.situacao], [{semDias: true}, 'semdias'], 'sem escala e sem dias informados: pede os dias');
+  H.put('configuracoes', {k: 'restantes|2026-12|*', valor: '10'});
+  v = EM(H).vendedorMes(pid('RITA'), 2026, 12);
+  igual(v.proj.valor, 70000 + 10 * 10000);
+  igual(v.situacao, 'abaixo', '85% da meta: abaixo do limite de 90%');
+  igual(v.necessario, 13000);
+  H.put('configuracoes', {k: 'restantes|2026-12|' + pid('RITA'), valor: '14'});
+  igual(EM(H).vendedorMes(pid('RITA'), 2026, 12).proj.valor, 210000, 'o valor da pessoa vale mais que o da equipe');
 });
 
 console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');

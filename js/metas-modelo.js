@@ -20,6 +20,7 @@
       pessoas: mapa('pessoas'), categorias: mapa('categorias'), metas: mapa('metas'), anotacoes: mapa('anotacoes'),
       importacoes: L('importacoes').slice().sort((a, b) => a.importado_em < b.importado_em ? 1 : -1),
       funcoes: L('funcoes_pessoa'), metasAlt: L('metas_alteracoes'), datasEspeciais: L('datas_especiais'),
+      escala: mapa('escala'), acompanhamentos: L('acompanhamentos'),
       config: Object.assign({}, CONFIG_PADRAO)
     };
     L('configuracoes').forEach(r => { M.config[r.k] = r.valor; });
@@ -244,7 +245,7 @@
       if (t === 'loja') valorDe('loja', {k: d.data, data: d.data, valor: d.resultado}, 'Loja em ' + C.isoBR(d.data));
       else if (t === 'grupo') valorDe('grupoDia', {k: d.data + '|' + recorte.id, data: d.data, grupo: recorte.id, valor: d.resultado}, recorte.id + ' em ' + C.isoBR(d.data));
       else if (t === 'categoria') valorDe('catDia', {k: d.data + '|' + recorte.id, data: d.data, categoria_id: recorte.id, valor: d.resultado}, 'Categoria em ' + C.isoBR(d.data));
-      else if (t === 'pessoa') { const id = recorte.id || idPessoa(recorte.nome); valorDe('pessoaDia', {k: d.data + '|' + id, data: d.data, pessoa_id: id, valor: d.resultado}, (recorte.nome || id) + ' em ' + C.isoBR(d.data)); }
+      else if (t === 'pessoa') { const id = recorte.id || idPessoa(recorte.nome); valorDe('pessoaDia', {k: d.data + '|' + id, data: d.data, pessoa_id: id, valor: d.resultado, fonte: 'pessoa'}, (recorte.nome || id) + ' em ' + C.isoBR(d.data)); }
     }
 
     // --- Vendedores ---
@@ -252,7 +253,7 @@
       for (const v of P.vendedores) {
         const id = idPessoa(v.nome);
         if (t === 'loja') {
-          if (diario) valorDe('pessoaDia', {k: ini + '|' + id, data: ini, pessoa_id: id, valor: v.valor}, v.nome + ' em ' + C.isoBR(ini));
+          if (diario) valorDe('pessoaDia', {k: ini + '|' + id, data: ini, pessoa_id: id, valor: v.valor, fonte: 'loja'}, v.nome + ' em ' + C.isoBR(ini));
           else valorDe('totais', {k: 'pessoa|' + ini + '|' + fim + '|' + id, tipo: 'pessoa', data_inicio: ini, data_fim: fim, item_id: id, valor: v.valor}, v.nome + ' no período');
         } else {
           const tp = t === 'grupo' ? 'grupo' : 'categoria';
@@ -306,7 +307,7 @@
     if (P.produtos && (novos || conflitos.some(c => c.decisao === 'novo'))) {
       const rid = recorte.id || '';
       for (const p of P.produtos) {
-        produtos.push({t: 'produtos_vendidos', rec: {k: ini + '|' + fim + '|' + t + '|' + rid + '|' + p.codigo, data_inicio: ini, data_fim: fim, recorte: t, recorte_id: rid, produto_id: p.codigo, quantidade: p.qtd, valor: p.valor, importacao_id: impId}});
+        produtos.push({t: 'produtos_vendidos', rec: {k: ini + '|' + fim + '|' + t + '|' + rid + '|' + p.codigo, data_inicio: ini, data_fim: fim, recorte: t, recorte_id: rid, produto_id: p.codigo, descricao: p.descricao, quantidade: p.qtd, valor: p.valor, importacao_id: impId}});
         produtos.push({t: 'produtos', rec: {k: p.codigo, id: p.codigo, isbn_ou_codigo: p.codigo, descricao: p.descricao, grupo: null, importacao_id: impId}});
       }
     }

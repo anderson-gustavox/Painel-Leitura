@@ -46,7 +46,7 @@
   // Texto fixo num número animado: cancela a animação que estiver rodando.
   function fixo(e, t) { e._tk = (e._tk || 0) + 1; e._v = null; e.textContent = t; }
 
-  async function recarregar() { M = Mo.criarModelo(await DB.carregarTudo()); }
+  async function recarregar() { M = MetasEquipe.estender(Mo.criarModelo(await DB.carregarTudo())); }
   async function gravar(ops) { await DB.gravar(ops); await recarregar(); }
 
   // ===================== Abertura e abas =====================
@@ -107,7 +107,7 @@
       sel.value = st.cat;
     }
     $('mtFaixaNome').textContent = vend ? 'Vendedores' : nomeFiltro(filtro());
-    if (vend) return;
+    if (vend) { MetasVend.render(); return; }
 
     const p = periodoAtual(), f = filtro();
     if (st.livre && p.mes) erro('Escolha as duas datas do período livre (a inicial antes da final).');
@@ -269,25 +269,48 @@
         (x.metaOk === true ? '✓ ' : x.metaOk === false ? '✗ ' : '◦ ') + 'meta ' + C.reais(x.metaDia)));
     }
     const frase = C.fraseDia(c);
-    return el('button', {type: 'button', class: cls, style: '--i:' + Math.min(i, 30), 'aria-label': C.SEMANA[C.diaSemana(x.d)] + ' ' + C.isoBR(x.d) + (x.v != null ? ', ' + C.reais(x.v) : '') + (frase ? ', ' + frase : ''), onclick: () => abrirDia(x.d)}, corpo);
+    return el('button', {type: 'button', class: cls, style: '--i:' + Math.min(i, 30), 'data-d': x.d, 'aria-label': C.SEMANA[C.diaSemana(x.d)] + ' ' + C.isoBR(x.d) + (x.v != null ? ', ' + C.reais(x.v) : '') + (frase ? ', ' + frase : ''), onclick: e => abrirDia(x.d, e.currentTarget)}, corpo);
   }
 
-  // ----- Detalhe do dia (Fase 1: resultado, estado do dia e anotação) -----
-  function abrirDia(d) {
+  // ----- Detalhe do dia: resultado, vendedores, produtos, categorias e anotação -----
+  // O card se expande até virar o detalhe e volta ao lugar ao fechar.
+  let origemDia = null, tokenDia = 0;
+  function abrirDia(d, origem) {
     st.diaAberto = d;
+    st.diaFiltro = null; // abre com o mesmo filtro do calendário
+    st.diaOrdemProd = st.diaOrdemProd || 'valor';
     const dlg = $('mtDia');
     renderDia();
-    if (!dlg.open) dlg.showModal();
+    if (dlg.open) return;
+    dlg.showModal();
+    origemDia = origem || null;
+    if (origem && !semAnim()) {
+      const a = origem.getBoundingClientRect(), b = dlg.getBoundingClientRect();
+      dlg.animate([{transform: 'translate(' + (a.left + a.width / 2 - b.left - b.width / 2) + 'px,' + (a.top + a.height / 2 - b.top - b.height / 2) + 'px) scale(' + Math.max(0.1, a.width / b.width) + ',' + Math.max(0.1, a.height / b.height) + ')', opacity: 0.4}, {transform: 'none', opacity: 1}], {duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)'});
+    }
   }
+  function fecharDia() {
+    const dlg = $('mtDia');
+    const card = [...document.querySelectorAll('#mtGrade .mt-dia')].find(c => c.dataset.d === st.diaAberto) || origemDia;
+    if (!card || !card.isConnected || semAnim()) { dlg.close(); return; }
+    const a = card.getBoundingClientRect(), b = dlg.getBoundingClientRect();
+    const an = dlg.animate([{transform: 'none', opacity: 1}, {transform: 'translate(' + (a.left + a.width / 2 - b.left - b.width / 2) + 'px,' + (a.top + a.height / 2 - b.top - b.height / 2) + 'px) scale(' + Math.max(0.1, a.width / b.width) + ',' + Math.max(0.1, a.height / b.height) + ')', opacity: 0.2}], {duration: 200, easing: 'ease-in'});
+    an.onfinish = () => dlg.close();
+  }
+  const filtroDia = () => st.diaFiltro || filtro();
   function renderDia() {
-    const d = st.diaAberto, f = filtro(), p = periodoAtual();
+    const d = st.diaAberto, f = filtroDia(), p = periodoAtual();
     const a = M.analisar({ini: d, fim: d, f, modo: p.modo, mes: p.mes && C.mesDe(d).mes === p.mes.mes ? p.mes : null});
     const x = a.dias[0];
     if (p.mes) { const am = M.analisar(Object.assign({f}, p)); const y = am.dias.find(z => z.d === d); if (y) { x.metaDia = y.metaDia; x.metaOk = y.metaOk; x.cmp = y.cmp; x.foraDoMes = y.foraDoMes; } }
     $('mtDiaTit').textContent = C.SEMANA[C.diaSemana(d)] + ', ' + C.isoBR(d);
+    // Filtro próprio do detalhe
+    const fc = filtro(), opcoes = [{tipo: 'loja'}].concat(C.GRUPOS.map(g => ({tipo: 'grupo', id: g})));
+    if (fc.tipo === 'categoria') opcoes.push(fc);
+    const igualF = (u, v) => u.tipo === v.tipo && (u.id || '') === (v.id || '');
+    const chips = el('div', {class: 'chips mt-dia-f', role: 'group', 'aria-label': 'Filtro do detalhe'}, opcoes.map(o => el('button', {type: 'button', class: 'chip' + (igualF(o, f) ? ' on' : ''), text: o.tipo === 'loja' ? 'Geral' : nomeFiltro(o), onclick: () => { st.diaFiltro = o; renderDia(); }})));
     const linhas = [
-      ['Filtro', nomeFiltro(f)],
-      ['Venda', x.v != null ? C.reais(x.v) : x.est === 'fechada' ? 'Loja fechada' : 'Sem dados'],
+      ['Venda', x.v != null ? C.reais(x.v) : x.est === 'fechada' ? 'Loja fechada' : f.tipo !== 'loja' && M.loja.has(d) ? 'Só no total do período' : 'Sem dados'],
       ['Dia equivalente', C.SEMANA[C.diaSemana(x.e)] + ', ' + C.isoBR(x.e)],
       ['Venda no equivalente', x.estE === 'fechada' ? 'Loja fechada' : x.vE != null ? C.reais(x.vE) : 'Sem dados']
     ];
@@ -298,14 +321,70 @@
     if (x.metaDia != null) linhas.push(['Meta do dia', C.reais(x.metaDia) + (x.metaOk === true ? ' · batida' : x.metaOk === false ? ' · não batida' : '')]);
     const r = M.dias.get(d);
     linhas.push(['Situação do dia', x.est === 'fechada' ? 'Loja fechada' + (M.fechadoFixo(d) && !(r && r.situacao === 'fechada') ? ' (todo ano)' : '') : x.est === 'parcial' ? 'Parcial' : x.est === 'futuro' ? 'Ainda não chegou' : 'Completo']);
-    $('mtDiaCorpo').replaceChildren(el('dl', null, ...linhas.flatMap(([k, v]) => [el('dt', {text: k}), el('dd', {text: v})])),
+    const resCls = x.cmp.tipo === 'ganhou' ? 'ganhou' : x.cmp.tipo === 'perdeu' ? 'perdeu' : '';
+    $('mtDiaCorpo').replaceChildren(chips, el('dl', {class: resCls}, ...linhas.flatMap(([k, v]) => [el('dt', {text: k}), el('dd', {text: v})])),
       x.divergeCategorias ? el('p', {class: 'err', text: 'A soma das categorias (' + C.reais(x.divergeCategorias.categorias) + ') é diferente da venda da loja (' + C.reais(x.divergeCategorias.loja) + ').'}) : '',
-      el('p', {class: 'hint mt-dlg-obs', text: 'Vendedores, produtos e categorias do dia entram no detalhe completo na Fase 2.'}));
+      blocoVendedoresDia(d, f), blocoCategoriasDia(d, f), el('div', {id: 'mtDiaProd', class: 'mt-dsec'}, el('h4', {text: 'Produtos mais vendidos'}), el('p', {class: 'mt-hint', text: 'Carregando…'})));
+    carregarProdutosDia(d, f);
     const bp = $('mtDiaParcial'), bf = $('mtDiaFechada');
     bp.hidden = x.est === 'fechada' || x.est === 'futuro';
     bp.textContent = x.est === 'parcial' ? 'Marcar dia como completo' : 'Marcar dia como parcial';
     bf.textContent = x.est === 'fechada' ? 'A loja abriu neste dia' : 'Loja fechada neste dia';
     $('mtDiaAnot').value = x.anot ? x.anot.texto : '';
+  }
+
+  // Vendedores do dia (só existe com planilha de um dia). Com filtro de grupo: usa a planilha filtrada; sem ela, o total com o rótulo "todas as categorias".
+  function blocoVendedoresDia(d, f) {
+    const box = el('div', {class: 'mt-dsec'}, el('h4', {text: 'Vendedores'}));
+    const recs = [...M.pessoaDia.values()].filter(r => r.data === d);
+    if (!recs.length) { box.append(el('p', {class: 'mt-hint', text: 'Sem venda por pessoa neste dia: só a planilha de um dia separa os vendedores por dia.'})); return box; }
+    let porGrupo = null;
+    if (f.tipo !== 'loja') {
+      const tipo = f.tipo === 'grupo' ? 'grupo' : 'categoria';
+      const rs = [...M.pessoaCat.values()].filter(r => r.data_inicio === d && r.data_fim === d && r.tipo === tipo && r.item_id === f.id);
+      if (rs.length) porGrupo = new Map(rs.map(r => [r.pessoa_id, r.valor]));
+    }
+    const linhas = recs.map(r => ({pid: r.pessoa_id, v: porGrupo ? (porGrupo.get(r.pessoa_id) || 0) : r.valor})).sort((a, b) => b.v - a.v);
+    if (f.tipo !== 'loja') box.append(el('p', {class: 'mt-hint', text: porGrupo ? 'Venda de ' + nomeFiltro(f) + ' (planilha filtrada).' : 'Sem planilha filtrada de ' + nomeFiltro(f) + ' neste dia: valores de todas as categorias.'}));
+    const tb = el('tbody');
+    linhas.forEach(l => {
+      const p = M.pessoas.get(l.pid) || {nome: l.pid}, e = M.escala.get(d + '|' + l.pid), fn = M.funcaoEm(l.pid, d);
+      tb.append(el('tr', null, el('td', {class: 'l'}, el('button', {type: 'button', class: 'nlink', text: window.MetasVend ? MetasVend.nomeCurto(p.nome) : p.nome, onclick: () => { $('mtDia').close(); st.base = 'vend'; renderCal(); MetasVend.abrirPessoa(l.pid); }}),
+        e && e.situacao === 'Mezanino' ? el('span', {class: 'pd-tag', text: 'mezanino'}) : ''), el('td', {class: 'l mt-hint', text: fn}), el('td', {text: C.reais(l.v) + (porGrupo || f.tipo === 'loja' ? '' : ' (todas as categorias)')})));
+    });
+    box.append(el('div', {class: 'mt-dscroll'}, el('table', {class: 'mt-tab mt-tab-p'}, tb)));
+    return box;
+  }
+  function blocoCategoriasDia(d, f) {
+    const box = el('div', {class: 'mt-dsec'}, el('h4', {text: 'Grupos e categorias'}));
+    const cs = M.catPorData.get(d);
+    if (!cs) { box.append(el('p', {class: 'mt-hint', text: 'Sem categorias deste dia: só a planilha de um dia separa as categorias por dia.'})); return box; }
+    const tb = el('tbody');
+    C.GRUPOS.filter(g => f.tipo === 'loja' || (f.tipo === 'grupo' ? g === f.id : g === M.grupoDe(f.id))).forEach(g => {
+      const doG = cs.filter(r => M.grupoDe(r.categoria_id) === g).sort((a, b) => b.valor - a.valor);
+      tb.append(el('tr', {class: 'mt-tot'}, el('td', {class: 'l', text: g}), el('td', {text: C.reais(doG.reduce((s, r) => s + r.valor, 0))})));
+      doG.filter(r => r.valor !== 0 && (f.tipo !== 'categoria' || r.categoria_id === f.id)).forEach(r => tb.append(el('tr', null, el('td', {class: 'l mt-sub-l', text: (M.categorias.get(r.categoria_id) || {}).nome || r.categoria_id}), el('td', {text: C.reais(r.valor)}))));
+    });
+    box.append(el('div', {class: 'mt-dscroll'}, el('table', {class: 'mt-tab mt-tab-p'}, tb)));
+    return box;
+  }
+  async function carregarProdutosDia(d, f) {
+    const tk = ++tokenDia;
+    let recs = [];
+    try { recs = await DB.porPrefixo('produtos_vendidos', d + '|' + d + '|loja||'); } catch (_) {}
+    if (tk !== tokenDia) return;
+    const box = $('mtDiaProd');
+    if (!box) return;
+    const ordem = st.diaOrdemProd, sel = recs.filter(r => r.quantidade > 0 || r.valor > 0).sort((a, b) => ordem === 'qtd' ? b.quantidade - a.quantidade || b.valor - a.valor : b.valor - a.valor).slice(0, 15);
+    if (!sel.length) { box.replaceChildren(el('h4', {text: 'Produtos mais vendidos'}), el('p', {class: 'mt-hint', text: 'Sem lista de produtos deste dia: ela vem da planilha de um dia.'})); return; }
+    for (const r of sel) if (!r.descricao) { const pr = await DB.um('produtos', r.produto_id).catch(() => null); r.descricao = pr ? pr.descricao : ''; }
+    if (tk !== tokenDia) return;
+    const btn = (v, t) => el('button', {type: 'button', class: 'chip' + (ordem === v ? ' on' : ''), text: t, onclick: () => { st.diaOrdemProd = v; carregarProdutosDia(d, f); }});
+    const top = sel[0];
+    box.replaceChildren(el('div', {class: 'mt-dsec-cab'}, el('h4', {text: 'Produtos mais vendidos'}), el('div', {class: 'chips'}, btn('valor', 'Por valor'), btn('qtd', 'Por quantidade'))),
+      f.tipo !== 'loja' ? el('p', {class: 'mt-hint', text: 'O filtro de produtos por setor está em espera (a planilha não traz a categoria do produto): a lista mostra todos.'}) : '',
+      el('div', {class: 'mt-top'}, el('span', {text: 'Mais vendido'}), el('b', {text: top.descricao || top.produto_id}), el('small', {text: top.produto_id + ' · ' + C.fmtN.format(top.quantidade) + ' un. · ' + C.reais(top.valor)})),
+      el('div', {class: 'mt-dscroll'}, el('table', {class: 'mt-tab mt-tab-p'}, el('tbody', null, sel.slice(1).map((r, i) => el('tr', null, el('td', {text: (i + 2) + 'º'}), el('td', {class: 'l mt-prod', text: r.descricao || r.produto_id, title: r.produto_id}), el('td', {text: C.fmtN.format(r.quantidade) + ' un.'}), el('td', {text: C.reais(r.valor)})))))));
   }
   async function situacaoDia(s) {
     const d = st.diaAberto;
@@ -522,6 +601,7 @@
     r.replaceChildren(el('h2', {class: 'mt-h2', text: 'Resultado da importação'}),
       el('p', {text: ok.length + ' arquivo(s) entraram.' + (falhas.length ? ' ' + falhas.length + ' ficaram de fora.' : '')}),
       falhas.length ? el('ul', {class: 'mt-lista'}, falhas.map(([a, m]) => el('li', null, el('b', {text: a}), ': ' + m))) : '',
+      M.semFuncao().filter(p => !p.especial).length ? el('p', {class: 'err', text: M.semFuncao().filter(p => !p.especial).length + ' pessoa(s) sem função. Classifique em Calendário › Vendedores › Gerenciar equipe (vale para as próximas importações).'}) : '',
       meses.size ? el('p', {class: faltam.length ? 'err' : 'hint', text: faltam.length ? 'Dias que ainda faltam nesses meses: ' + C.textoIntervalos(faltam) + '.' : 'Nenhum dia faltando nesses meses até ontem.'}) : '');
     replanejar();
     renderHist();
@@ -576,6 +656,7 @@
     box.append(el('div', {class: 'mt-mf soma'}, el('span', {text: 'Soma dos setores'}), el('b', {id: 'mtSomaSet'}), el('span', {id: 'mtSomaDif', class: 'mt-ref'})));
     somasMetas();
     $('mtMetasMsg').textContent = '';
+    MetasVend.renderMetasVend($('mtMetasVend'), a, m);
     // Alterações
     const alts = M.metasAlt.filter(x => x.meta_id.startsWith(a + '-' + C.pad(m) + '|')).sort((x, y) => x.alterado_em < y.alterado_em ? 1 : -1);
     $('mtAltBox').hidden = !alts.length;
@@ -703,8 +784,9 @@
     document.querySelectorAll('#mtFiltros button').forEach(b => b.addEventListener('click', () => { st.base = b.dataset.f; st.cat = ''; renderCal(); }));
     $('mtCat').onchange = () => { st.cat = $('mtCat').value; renderCal(); };
     // Detalhe do dia
-    $('mtDiaX').onclick = () => $('mtDia').close();
-    $('mtDia').addEventListener('click', e => { if (e.target === $('mtDia')) $('mtDia').close(); });
+    $('mtDiaX').onclick = fecharDia;
+    $('mtDia').addEventListener('click', e => { if (e.target === $('mtDia')) fecharDia(); });
+    $('mtDia').addEventListener('cancel', e => { e.preventDefault(); fecharDia(); });
     $('mtDiaAnt').onclick = () => { st.diaAberto = C.addDias(st.diaAberto, -1); renderDia(); };
     $('mtDiaProx').onclick = () => { st.diaAberto = C.addDias(st.diaAberto, 1); renderDia(); };
     $('mtDiaParcial').onclick = () => situacaoDia(M.estado(st.diaAberto) === 'parcial' ? 'aberta' : 'parcial');
@@ -719,8 +801,8 @@
     $('mtImportar').onclick = () => importarTodos().catch(e => { msgImp('Erro: ' + (e.message || e)); $('mtImportar').disabled = false; });
     $('mtLimpar').onclick = () => { lote = []; decisaoGeral = null; renderLote(); };
     $('mtAplicarTodos').onchange = () => { if (!$('mtAplicarTodos').checked) decisaoGeral = null; replanejar(); };
-    $('mtImpVendas').onclick = () => { $('mtImpVendas').classList.add('on'); $('mtImpEscala').classList.remove('on'); $('mtImpVendasBox').hidden = false; $('mtImpEscalaBox').hidden = true; };
-    $('mtImpEscala').onclick = () => { $('mtImpEscala').classList.add('on'); $('mtImpVendas').classList.remove('on'); $('mtImpVendasBox').hidden = true; $('mtImpEscalaBox').hidden = false; };
+    const impTab = q => { [['mtImpVendas', 'mtImpVendasBox'], ['mtImpContorno', 'mtImpContornoBox'], ['mtImpEscala', 'mtImpEscalaBox']].forEach(([b, x]) => { $(b).classList.toggle('on', b === q); $(x).hidden = b !== q; }); if (q === 'mtImpContorno') MetasVend.renderContorno(); };
+    ['mtImpVendas', 'mtImpContorno', 'mtImpEscala'].forEach(b => { $(b).onclick = () => impTab(b); });
     // Metas
     $('mtMetaMes').onchange = () => { const v = $('mtMetaMes').value; if (/^\d{4}-\d{2}$/.test(v)) { st.metaAno = +v.slice(0, 4); st.metaMes = +v.slice(5); renderMetas(); } };
     $('mtSalvarMetas').onclick = () => salvarMetas().catch(e => { $('mtMetasMsg').textContent = 'Erro: ' + (e.message || e); });
@@ -734,4 +816,5 @@
   }
 
   window.Metas = {abrir, _estado: () => ({st, M})};
+  window.MetasUI = {el, getM: () => M, gravar, recarregar, semAnim, st, mesNome, renderMetas: () => renderMetas(), renderCal: () => renderCal()};
 })();

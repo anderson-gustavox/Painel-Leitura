@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612231">
+<link rel="stylesheet" href="css/style.css?v=202612233">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -299,12 +299,12 @@
 <button type="button" data-f="Livraria" title="Categorias de livros (começam com L.) e Quadrinhos / Revistas">Livraria</button>
 <button type="button" data-f="Papelaria" title="Papelaria, material escolar, presentes, decoração, brinquedos e o restante">Papelaria</button>
 <button type="button" data-f="Informática e Games" title="Informática, eletrônicos, games e mídias">Informática e Games</button>
-<button type="button" data-f="vend" title="Painel da equipe (chega na Fase 2)">Vendedores</button>
+<button type="button" data-f="vend" title="Painel da equipe: metas, ranking e a página de cada vendedor">Vendedores</button>
 </div>
 <div class="mt-faixa" id="mtFaixa"><span>Mostrando:</span> <b id="mtFaixaNome">Venda loja (geral)</b>
 <select id="mtCat" hidden title="Escolhe uma categoria específica dentro do grupo"></select></div>
 
-<div id="mtVend" class="card" hidden><h2 class="mt-h2">Vendedores</h2><p class="sub" style="margin:0">O painel da equipe (metas por vendedor, ranking, página de cada pessoa) entra na Fase 2. As vendas por vendedor já estão sendo guardadas a cada importação.</p></div>
+<div id="mtVend" class="card mt-vend" hidden></div>
 
 <div id="mtCorpo">
 <div class="mt-resumo" id="mtResumo"></div>
@@ -322,8 +322,10 @@
 <div id="mt-imp" hidden>
 <div class="modo" role="group" aria-label="Tipo de importação">
 <button type="button" class="on" id="mtImpVendas" title="Planilhas de faturamento do sistema base">Vendas</button>
+<button type="button" id="mtImpContorno" title="Quanto cada vendedor vendeu de cada categoria: colar da tela do sistema ou CSV preenchido por IA">Vendedor × categoria</button>
 <button type="button" id="mtImpEscala" title="Escala do mezanino (chega na Fase 3)">Escala do mezanino</button>
 </div>
+<div id="mtImpContornoBox" hidden></div>
 <div id="mtImpEscalaBox" class="card" hidden><p class="sub" style="margin:0">A importação da escala do mezanino entra na Fase 3.</p></div>
 <div id="mtImpVendasBox">
 <div class="card ajuda">
@@ -379,7 +381,7 @@
 <div class="acts"><button type="button" id="mtSalvarMetas" title="Grava as metas deste mês. Se alguma mudou, o valor antigo fica guardado">Salvar metas</button></div>
 <div class="msg" id="mtMetasMsg"></div>
 </div>
-<div class="card"><h2 class="mt-h2">Vendedores</h2><p class="sub" style="margin:0">As metas de cada vendedor entram na Fase 2, junto com as funções da equipe.</p></div>
+<div class="card" id="mtMetasVend"></div>
 <div class="card" id="mtAltBox" hidden><h2 class="mt-h2">Alterações das metas deste mês</h2><ul class="mt-alt" id="mtAlt"></ul></div>
 </div>
 
@@ -428,27 +430,30 @@
 <textarea id="mtDiaAnot" rows="2" class="mt-anot"></textarea>
 <div class="acts" style="justify-content:flex-end"><button type="button" id="mtDiaSalvar">Salvar anotação</button></div>
 </dialog>
+<dialog id="mtResumoDlg" class="capadlg mt-dlg"></dialog>
 <div class="mt-festa" id="mtFesta" aria-hidden="true"></div>
 </section>
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612231"></script>
-<script src="js/cfop-dados.js?v=202612231"></script>
-<script src="js/cfop.js?v=202612231"></script>
-<script src="js/capas.js?v=202612231"></script>
-<script src="js/nfe.js?v=202612231"></script>
-<script src="js/precificacao.js?v=202612231"></script>
-<script src="js/lote.js?v=202612231"></script>
-<script src="js/conferencia.js?v=202612231"></script>
-<script src="js/pedidos.js?v=202612231"></script>
-<script src="js/estoque-parse.js?v=202612231"></script>
-<script src="js/estoque.js?v=202612231"></script>
-<script src="js/metas-core.js?v=202612231"></script>
-<script src="js/metas-planilha.js?v=202612231"></script>
-<script src="js/metas-modelo.js?v=202612231"></script>
-<script src="js/metas-db.js?v=202612231"></script>
-<script src="js/metas.js?v=202612231"></script>
-<script src="js/app.js?v=202612231"></script>
+<script src="js/comum.js?v=202612233"></script>
+<script src="js/cfop-dados.js?v=202612233"></script>
+<script src="js/cfop.js?v=202612233"></script>
+<script src="js/capas.js?v=202612233"></script>
+<script src="js/nfe.js?v=202612233"></script>
+<script src="js/precificacao.js?v=202612233"></script>
+<script src="js/lote.js?v=202612233"></script>
+<script src="js/conferencia.js?v=202612233"></script>
+<script src="js/pedidos.js?v=202612233"></script>
+<script src="js/estoque-parse.js?v=202612233"></script>
+<script src="js/estoque.js?v=202612233"></script>
+<script src="js/metas-core.js?v=202612233"></script>
+<script src="js/metas-planilha.js?v=202612233"></script>
+<script src="js/metas-modelo.js?v=202612233"></script>
+<script src="js/metas-db.js?v=202612233"></script>
+<script src="js/metas-equipe.js?v=202612233"></script>
+<script src="js/metas-vendedores.js?v=202612233"></script>
+<script src="js/metas.js?v=202612233"></script>
+<script src="js/app.js?v=202612233"></script>
 </body>
 </html>
