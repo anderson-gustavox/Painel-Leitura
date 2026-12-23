@@ -38,15 +38,15 @@
       const u8 = E.modeloXlsx(XLSX, {ano: est.ano, mes: est.mes, nomes});
       baixar(new Blob([u8], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), 'escala-mezanino-' + est.ano + '-' + C.pad(est.mes) + '.xlsx');
     }});
-    const file = el('input', {type: 'file', id: 'mtEscFile', accept: '.xlsx,.xls,.csv,.txt,text/csv', hidden: true});
-    file.onchange = () => { const f = file.files[0]; file.value = ''; if (f) lerArquivoEscala(f); };
+    const file = el('input', {type: 'file', id: 'mtEscFile', accept: '.xlsx,.xls,.csv,.txt,text/csv', multiple: true, hidden: true});
+    file.onchange = () => { const fs = [...file.files]; file.value = ''; if (fs.length) lerArquivosEscala(fs); };
     const drop = el('div', {class: 'card drop mt-esc-drop', id: 'mtEscDrop', tabindex: '0', role: 'button', title: 'Carrega a escala preenchida (.xlsx ou .csv)'},
-      el('strong', {text: 'Clique aqui ou arraste a escala preenchida'}), el('span', {class: 'hint', text: 'Modelo .xlsx preenchido, .csv ou a tabela que a IA devolveu'}), file);
+      el('strong', {text: 'Clique aqui ou arraste a escala preenchida (pode ser várias de uma vez)'}), el('span', {class: 'hint', text: 'Modelo .xlsx preenchido, .csv ou a tabela que a IA devolveu. Vários arquivos do mesmo mês são juntados'}), file);
     drop.onclick = () => file.click();
     drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } };
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
     drop.ondragleave = () => drop.classList.remove('over');
-    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) lerArquivoEscala(f); };
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); const fs = [...e.dataTransfer.files]; if (fs.length) lerArquivosEscala(fs); };
     const txt = el('textarea', {id: 'mtEscTexto', rows: 5, class: 'mt-anot', placeholder: 'data;vendedor;situacao;turno;observacao\n22/12/2026;NOME DA PESSOA;Mezanino;Dia todo;'});
     box.replaceChildren(
       el('div', {class: 'card ajuda'}, el('h2', {text: 'Escala do mezanino'}),
@@ -62,6 +62,23 @@
         el('div', {class: 'acts'}, el('button', {type: 'button', id: 'mtEscConferir', text: 'Conferir', onclick: () => { if (txt.value.trim()) carregar(E.linhasDeTexto(txt.value), 'texto colado'); }}))),
       el('div', {id: 'mtEscPrev'}));
     if (est.itens) desenharPrevia();
+  }
+
+  // Várias escalas de uma vez: cada arquivo é lido sozinho e as linhas são juntadas
+  async function lerArquivosEscala(fs) {
+    if (fs.length === 1) return lerArquivoEscala(fs[0]);
+    const itens = [], erros = [];
+    let emBranco = 0;
+    for (const f of fs) {
+      try {
+        const linhas = /\.(csv|txt)$/i.test(f.name) ? E.linhasDeTexto(await f.text()) : E.linhasDePlanilha(XLSX.read(new Uint8Array(await f.arrayBuffer()), {type: 'array'}), XLSX);
+        const r = E.interpretar(linhas);
+        if (r.erro) erros.push(f.name + ': ' + r.erro); else { itens.push(...r.itens); emBranco += r.emBranco || 0; }
+      } catch (e) { erros.push(f.name + ': ' + (e.message || e)); }
+    }
+    if (!itens.length) { est.itens = null; $('mtEscPrev').replaceChildren(el('p', {class: 'err', text: 'Nenhuma escala lida. ' + erros.join(' · ')})); return; }
+    est.itens = itens; est.emBranco = emBranco; est.origem = fs.length + ' arquivos' + (erros.length ? ' (' + erros.length + ' com erro: ' + erros.join(' · ') + ')' : ''); est.assoc = new Map(); est.msg = '';
+    desenharPrevia();
   }
 
   async function lerArquivoEscala(f) {

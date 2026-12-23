@@ -311,6 +311,74 @@
     };
 
     // Histórico mês a mês da pessoa
+    // ----- Gráficos do vendedor -----
+    // Posição da pessoa entre as de mesma função num dia (só com planilha de um dia da loja toda)
+    let porData = null;
+    M.posicaoDia = (pid, d) => {
+      if (!M.diasComPessoas.has(d)) return null;
+      if (!porData) { porData = new Map(); M.pessoaDia.forEach(r => { const a = porData.get(r.data) || []; a.push(r); porData.set(r.data, a); }); }
+      const f = M.funcaoEm(pid, d);
+      const vs = (porData.get(d) || []).filter(r => !(M.pessoas.get(r.pessoa_id) || {}).especial && M.funcaoEm(r.pessoa_id, d) === f);
+      const meu = M.vendaPessoaDia(pid, d);
+      if (meu == null) return null;
+      return {pos: 1 + vs.filter(r => r.pessoa_id !== pid && r.valor > meu).length, de: vs.length + (vs.some(r => r.pessoa_id === pid) ? 0 : 1), funcao: f};
+    };
+    // Cartão de um dia: compara com a média certa (mezanino com mezanino, loja com loja; sem escala, com a média
+    // geral da pessoa e "escala não informada"); dia sem planilha é "sem dados", nunca zero.
+    M.cartaoDiaPessoa = (r, d) => {
+      const x = r.diario.find(z => z.d === d);
+      const c = {d, semana: C.SEMANA[diaSemana(d)], v: x ? x.v : null, semDados: !x || x.v == null, parcial: !!(x && x.parcial)};
+      const sit = x ? x.sit : '', turno = x ? x.turno : '';
+      c.escala = sit ? (sit === 'Mezanino' && turno && turno !== 'Dia todo' ? 'Mezanino (' + turno.toLowerCase() + ')' : sit) : 'escala não informada';
+      c.mezanino = sit === 'Mezanino';
+      c.ausencia = AUSENCIA.has(sit);
+      if (sit === 'Mezanino' && turno === 'Dia todo') c.ref = {valor: r.mediaMezanino, texto: 'da média dele em dias de mezanino'};
+      else if (sit === 'Mezanino') c.ref = {valor: r.mediaMezParcial, texto: 'da média dele em mezanino em parte do dia'};
+      else if (sit === 'Loja') c.ref = {valor: r.mediaLoja, texto: 'da média dele em dias de loja'};
+      else if (!sit) c.ref = {valor: r.mediaDia, texto: 'da média dele por dia'};
+      else c.ref = null;
+      c.difMedia = !c.semDados && c.ref && c.ref.valor ? c.v / c.ref.valor - 1 : null;
+      c.metaDia = r.metaDia ? r.metaDia.get(d) || null : null;
+      c.difMeta = !c.semDados && c.metaDia ? c.v / c.metaDia - 1 : null;
+      c.posicao = c.semDados ? null : M.posicaoDia(r.pid, d);
+      return c;
+    };
+    // Ritmo da meta até o último dia com venda: o que já devia ter vendido (meta do dia da escala ou por igual nos dias abertos)
+    M.ritmoPessoa = r => {
+      if (r.meta == null || r.realizado == null || !r.diario.length) return null;
+      const dias = diasDoMes(r.ano, r.mes), ult = r.diario[r.diario.length - 1].d;
+      const abertos = dias.filter(d => M.estado(d) !== 'fechada'), porIgual = C.distribuir(r.meta, abertos.map(() => 1));
+      const mapa = r.metaDia || new Map(abertos.map((d, i) => [d, porIgual[i]]));
+      let esperado = 0; dias.forEach(d => { if (d <= ult) esperado += mapa.get(d) || 0; });
+      return {esperado, realizado: r.realizado, ate: ult, dif: esperado ? r.realizado / esperado - 1 : null};
+    };
+    // Mês a mês: total e média por dia trabalhado. Melhor, pior e maior queda só entre meses completos
+    // (mês em andamento ou com dias faltando nunca é o pior).
+    M.mesAMes = (pid, ate, n) => {
+      const r = [];
+      for (let k = n - 1; k >= 0; k--) {
+        const {ano, mes} = C.somaMes(ate.ano, ate.mes, -k);
+        const v = M.vendedorMes(pid, ano, mes);
+        if (v.realizado == null && !v.diario.some(x => x.v)) continue;
+        const acabou = isoDe(ano, mes, ultimoDia(ano, mes)) < M.hoje;
+        r.push({ano, mes, total: v.realizado, dias: v.diasTrabalhados, mediaDia: v.mediaDia, completo: acabou && v.realizado != null && v.completo, meta: v.meta});
+      }
+      const comp = r.filter(x => x.completo && x.mediaDia != null);
+      if (comp.length) {
+        comp.slice().sort((a, b) => b.mediaDia - a.mediaDia)[0].melhor = true;
+        if (comp.length > 1) comp.slice().sort((a, b) => a.mediaDia - b.mediaDia)[0].pior = true;
+      }
+      let queda = null;
+      for (let i = 1; i < r.length; i++) {
+        const a = r[i - 1], b = r[i];
+        if (!a.completo || !b.completo || a.mediaDia == null || b.mediaDia == null || C.somaMes(a.ano, a.mes, 1).mes !== b.mes) continue;
+        const q = b.mediaDia / a.mediaDia - 1;
+        if (q < 0 && (!queda || q < queda.q)) queda = {q, x: b};
+      }
+      if (queda) { queda.x.queda = queda.q; }
+      return r;
+    };
+
     M.historicoPessoa = (pid, ate, n) => {
       const r = [];
       for (let k = 0; k < n; k++) {

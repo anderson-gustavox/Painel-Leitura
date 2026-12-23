@@ -205,8 +205,10 @@
     else if (vst.comparar.startsWith('m:')) { const [a, m] = vst.comparar.slice(2).split('-').map(Number); comp = {nome: U().mesNome(a, m), dados: Mx.vendedorMes(p.pid, a, m), porDiaDoMes: true}; }
 
     // Gráficos
-    box.append(el('h3', {class: 'mt-h3', text: 'Venda de cada dia'}), graficoDias(p, comp, Mx));
-    box.append(el('h3', {class: 'mt-h3', text: 'Acumulado contra o ritmo da meta'}), graficoAcumulado(p, comp));
+    box.append(frasePessoa(p, Mx));
+    box.append(el('h3', {class: 'mt-h3', text: 'Venda por dia'}), graficoDias(p, comp, Mx));
+    box.append(el('h3', {class: 'mt-h3', text: 'Ritmo da meta: vendido até agora contra o necessário'}), graficoAcumulado(p, comp));
+    box.append(el('h3', {class: 'mt-h3', text: 'Mês a mês: média por dia trabalhado'}), graficoMeses(p, Mx));
     if (comp) box.append(tabelaComparacao(p, comp));
 
     // Médias e posição
@@ -259,20 +261,32 @@
   const kfmt = v => v >= 100000 ? C.fmtN.format(Math.round(v / 100000)) + ' mil' : C.fmtN.format(Math.round(v / 100));
   const svgEl = html => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 
+  // Cartão ao passar o mouse, tocar (celular) ou focar (teclado); setas ← → mudam de dia
   function montarTooltip(wrap, svg, pontos) {
-    const tip = el('div', {class: 'mt-tip', role: 'status'});
+    const tip = el('div', {class: 'mt-tip', role: 'status', 'aria-live': 'polite'});
     wrap.append(tip);
-    svg.querySelectorAll('.hit').forEach(h => {
+    const hits = [...svg.querySelectorAll('.hit')];
+    hits.forEach(h => {
       const i = +h.dataset.i, mostrar = () => {
-        tip.textContent = ''; pontos[i].forEach((l, j) => tip.append(j ? el('div', {text: l}) : el('b', {text: l})));
-        const r = h.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-        tip.style.left = Math.min(Math.max(0, r.left - w.left + r.width / 2 - 90), w.width - 180) + 'px';
+        hits.forEach(o => o.classList.remove('on'));
+        tip.textContent = '';
+        pontos[i].forEach((l, j) => { const o = typeof l === 'string' ? {t: l} : l; tip.append(el(j === 0 || o.b ? 'b' : 'div', {class: o.cls || '', text: o.t})); if (j === 0 || o.b) tip.lastChild.style.display = 'block'; });
+        const r = h.getBoundingClientRect(), w = wrap.getBoundingClientRect(), tw = Math.min(220, w.width);
+        tip.style.width = tw + 'px';
+        tip.style.left = Math.min(Math.max(0, r.left - w.left + r.width / 2 - tw / 2), w.width - tw) + 'px';
         tip.style.top = '0px'; tip.classList.add('on');
         h.classList.add('on');
       };
-      h.addEventListener('mouseenter', mostrar); h.addEventListener('focus', mostrar);
+      h.addEventListener('mouseenter', mostrar); h.addEventListener('focus', mostrar); h.addEventListener('click', () => { h.focus({preventScroll: true}); mostrar(); });
       const sair = () => { tip.classList.remove('on'); h.classList.remove('on'); };
-      h.addEventListener('mouseleave', sair); h.addEventListener('blur', sair);
+      h.addEventListener('mouseleave', () => { if (document.activeElement !== h) sair(); }); h.addEventListener('blur', sair);
+      h.addEventListener('keydown', e => {
+        const k = {ArrowLeft: -1, ArrowRight: 1, Home: -1e3, End: 1e3}[e.key];
+        if (k == null) return;
+        e.preventDefault();
+        const n = hits[Math.max(0, Math.min(hits.length - 1, i + k))];
+        h.tabIndex = -1; n.tabIndex = 0; n.focus({preventScroll: true});
+      });
     });
   }
   function desenhar(svg) {
@@ -281,9 +295,21 @@
     svg.querySelectorAll('.bar').forEach((b, i) => b.animate([{transform: 'scaleY(0)'}, {transform: 'scaleY(1)'}], {duration: 260, delay: Math.min(i * 8, 160), easing: 'ease-out', fill: 'backwards'}));
   }
 
+  // Cartão do dia (mouse, toque ou teclado): o que vendeu, contra a média certa e a meta, posição e escala
+  const pctTxt = (dif, sufixo) => (Math.abs(dif) < 0.005 ? 'Igual à ' : C.pct(Math.abs(dif)) + (dif > 0 ? ' acima ' : ' abaixo ')) + sufixo;
+  function linhasCartao(c, p) {
+    const lin = [{t: C.SEMANA[C.diaSemana(c.d)].replace(/^./, x => x.toUpperCase()) + ', ' + C.isoBR(c.d).slice(0, 5), b: true}];
+    lin.push(c.semDados ? 'Sem dados: planilha do dia não importada' : 'Vendeu ' + C.reais(c.v) + (c.parcial ? ' (dia parcial)' : ''));
+    lin.push({t: c.mezanino ? 'Dia de mezanino' : c.escala === 'Loja' ? 'Dia de loja' : c.escala === 'escala não informada' ? 'Escala não informada' : c.escala, b: c.mezanino || c.ausencia, cls: c.mezanino ? 'mez' : c.ausencia ? 'aus' : c.escala === 'escala não informada' ? 'si' : ''});
+    if (c.difMedia != null) lin.push(pctTxt(c.difMedia, c.ref.texto).replace('Igual à da', 'Igual à'));
+    if (c.metaDia) lin.push('Meta do dia ' + C.reais(c.metaDia) + (c.difMeta != null ? ' · ' + (c.difMeta >= 0 ? 'bateu' : 'faltou ' + C.reais(c.metaDia - c.v)) : ''));
+    if (c.posicao) lin.push(c.posicao.pos + 'º de ' + c.posicao.de + ' ' + (c.posicao.funcao === 'Vendedor' ? 'vendedores' : 'pessoas da função ' + c.posicao.funcao) + ' no dia');
+    return lin;
+  }
+
   function graficoDias(p, comp, Mx) {
     const {ano, mes} = U().st, dias = C.diasDoMes(ano, mes), porDia = new Map(p.diario.map(x => [x.d, x]));
-    if (!p.diario.some(x => x.v != null)) return el('p', {class: 'sub', text: 'Sem venda dia a dia desta pessoa no mês (só o total do período).'});
+    if (!p.diario.some(x => x.v != null)) return el('p', {class: 'sub', text: 'Sem venda dia a dia desta pessoa no mês (só o total do período). Importe as planilhas de cada dia para ver o gráfico.'});
     const ind = vst.indice;
     const mediaP = p.mediaDia || 1;
     const lojaDia = d => Mx.valor(d, {tipo: 'loja'});
@@ -291,47 +317,118 @@
     const conv = (v, base) => ind ? v / base * 100 : v;
     const compPorDia = comp ? new Map(comp.dados.diario.map(x => [comp.porDiaDoMes ? +x.d.slice(8) : x.d, x])) : null;
     const compMedia = comp && comp.dados.mediaDia || 1;
-    const valores = [];
+    // Linha da média: em dias de loja (com escala) ou por dia (sem escala: não supõe que era dia de loja)
+    const comEscala = p.diario.some(x => x.sit);
+    const media = ind ? null : comEscala ? (p.mediaLoja != null ? {v: p.mediaLoja, t: 'Média em dias de loja'} : null) : (p.mediaDia != null ? {v: p.mediaDia, t: 'Média por dia'} : null);
+    const valores = media ? [media.v] : [];
     dias.forEach(d => { const x = porDia.get(d); if (x && x.v != null) valores.push(conv(x.v, mediaP)); if (ind && lojaDia(d) != null) valores.push(conv(lojaDia(d), mediaL));
       if (compPorDia) { const c = compPorDia.get(comp.porDiaDoMes ? +d.slice(8) : d); if (c && c.v != null) valores.push(conv(c.v, compMedia)); }
       if (!ind && p.metaDia && p.metaDia.get(d)) valores.push(p.metaDia.get(d)); });
     const ax = eixoY(Math.max(1, ...valores), ind ? v => Math.round(v) + '%' : kfmt), y = ax.y;
     const bw = (W - ML - MR) / dias.length, bar = Math.min(24, bw * 0.62), cx = i => ML + bw * i + bw / 2, partes = [ax.svg], pontos = [];
-    const melhor = p.melhorDia && p.melhorDia.d, pior = p.piorDia && p.piorDia.d;
+    partes.push('<defs><pattern id="mtMezHach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="mez-fundo"/><line x1="0" y1="0" x2="0" y2="6" class="mez-risco"/></pattern></defs>');
+    const melhor = p.melhorDia && p.melhorDia.d;
+    let temSemDados = false, temMez = false, temAus = false;
     dias.forEach((d, i) => {
       const x = porDia.get(d), v = x && x.v != null ? conv(x.v, mediaP) : null;
       if (v != null && v > 0) {
-        const top = y(v), h = y(0) - top, r = Math.min(4, h);
-        partes.push(`<path class="bar${d === melhor ? ' melhor' : ''}${x.sit === 'Mezanino' ? ' mez' : ''}" style="transform-origin:${cx(i)}px ${y(0)}px" d="M${cx(i) - bar / 2},${y(0)} V${top + r} Q${cx(i) - bar / 2},${top} ${cx(i) - bar / 2 + r},${top} H${cx(i) + bar / 2 - r} Q${cx(i) + bar / 2},${top} ${cx(i) + bar / 2},${top + r} V${y(0)} Z"/>`);
+        const top = y(v), h = y(0) - top, r = Math.min(4, h), mez = x.sit === 'Mezanino';
+        if (mez) temMez = true;
+        partes.push(`<path class="bar${d === melhor ? ' melhor' : ''}${mez ? ' mez' : ''}" style="transform-origin:${cx(i)}px ${y(0)}px" d="M${cx(i) - bar / 2},${y(0)} V${top + r} Q${cx(i) - bar / 2},${top} ${cx(i) - bar / 2 + r},${top} H${cx(i) + bar / 2 - r} Q${cx(i) + bar / 2},${top} ${cx(i) + bar / 2},${top + r} V${y(0)} Z"/>`);
+      } else if (x && x.v == null) { // planilha do dia não importada: marca "sem dados", nunca uma coluna zero
+        temSemDados = true;
+        partes.push(`<text class="sd" x="${cx(i)}" y="${y(0) - 4}" text-anchor="middle">s/d</text>`);
       }
       const mk = x && x.sit ? ({Mezanino: 'M', Folga: 'F', 'Férias': 'Fé', Falta: 'Fa', Loja: ''})[x.sit] : '';
-      if (mk) partes.push(`<text class="mk-t" x="${cx(i)}" y="${H - MB + 28}" text-anchor="middle">${mk}</text>`);
+      if (x && ['Folga', 'Férias', 'Falta'].includes(x.sit)) temAus = true;
+      if (mk) partes.push(`<text class="mk-t${x.sit === 'Mezanino' ? ' mez' : ' aus'}" x="${cx(i)}" y="${H - MB + 28}" text-anchor="middle">${mk}</text>`);
       if (i % (dias.length > 20 ? 2 : 1) === 0 || i === dias.length - 1) partes.push(`<text class="ax" x="${cx(i)}" y="${H - MB + 15}" text-anchor="middle">${+d.slice(8)}</text>`);
-      const lin = [C.SEMANA[C.diaSemana(d)] + ', ' + C.isoBR(d)];
-      lin.push(x ? (x.v != null ? nomeCurto(p.nome).split(' ')[0] + ': ' + C.reais(x.v) + (ind ? ' (' + Math.round(conv(x.v, mediaP)) + '% da média)' : '') : 'sem dados') : 'fora do período');
-      if (x && x.sit) lin.push('Escala: ' + x.sit);
-      if (!ind && p.metaDia && p.metaDia.get(d)) lin.push('Meta do dia: ' + C.reais(p.metaDia.get(d)));
-      if (ind && lojaDia(d) != null) lin.push('Loja: ' + Math.round(conv(lojaDia(d), mediaL)) + '% da média');
+      let lin;
+      if (!x) lin = [{t: C.SEMANA[C.diaSemana(d)].replace(/^./, s => s.toUpperCase()) + ', ' + C.isoBR(d).slice(0, 5), b: true}, d > Mx.hoje ? 'Ainda não chegou' : Mx.estado(d) === 'fechada' ? 'Loja fechada' : 'Sem dados'];
+      else {
+        lin = linhasCartao(Mx.cartaoDiaPessoa(p, d), p);
+        if (ind && x.v != null) lin.push(Math.round(conv(x.v, mediaP)) + '% da média do mês');
+        if (ind && lojaDia(d) != null) lin.push('Loja: ' + Math.round(conv(lojaDia(d), mediaL)) + '% da média');
+        if (d === melhor) lin.push({t: 'Melhor dia do mês', b: true});
+      }
       if (compPorDia) { const c = compPorDia.get(comp.porDiaDoMes ? +d.slice(8) : d); lin.push(comp.nome + ': ' + (c && c.v != null ? C.reais(c.v) : '—')); }
-      if (d === melhor) lin.push('Melhor dia'); if (d === pior) lin.push('Pior dia');
       pontos.push(lin);
     });
     const linha = (fn, cls) => { const pts = []; dias.forEach((d, i) => { const v = fn(d); if (v != null) pts.push(cx(i) + ',' + y(v)); }); return pts.length > 1 ? `<polyline class="ln ${cls}" points="${pts.join(' ')}"/>` : ''; };
+    if (media) partes.push(`<line class="media" x1="${ML}" x2="${W - MR}" y1="${y(media.v)}" y2="${y(media.v)}"/><text class="ax media-t" x="${ML + 4}" y="${y(media.v) - 4}">${media.t.toLowerCase()} ${kfmt(media.v)}</text>`);
     if (!ind && p.metaDia) partes.push(linha(d => p.metaDia.get(d) || null, 'meta'));
     if (ind) partes.push(linha(d => lojaDia(d) != null && porDia.has(d) ? conv(lojaDia(d), mediaL) : null, 's3'));
     if (compPorDia) partes.push(linha(d => { const c = compPorDia.get(comp.porDiaDoMes ? +d.slice(8) : d); return c && c.v != null ? conv(c.v, compMedia) : null; }, 's2'));
     if (ind) partes.push(`<line class="ref" x1="${ML}" x2="${W - MR}" y1="${y(100)}" y2="${y(100)}"/><text class="ax ref-t" x="${W - MR}" y="${y(100) - 4}" text-anchor="end">média do mês</text>`);
     if (melhor && porDia.get(melhor)) { const i = dias.indexOf(melhor), v = conv(porDia.get(melhor).v, mediaP); partes.push(`<text class="lbl" x="${cx(i)}" y="${y(v) - 5}" text-anchor="middle">${ind ? Math.round(v) + '%' : kfmt(porDia.get(melhor).v)}</text>`); }
-    dias.forEach((d, i) => partes.push(`<rect class="hit" data-i="${i}" tabindex="0" x="${ML + bw * i}" y="${MT}" width="${bw}" height="${H - MT - MB}"><title>${pontos[i].join(' · ')}</title></rect>`));
-    const svg = svgEl(`<svg class="mt-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venda de cada dia de ${nomeCurto(p.nome)}">${partes.join('')}</svg>`);
+    dias.forEach((d, i) => partes.push(`<rect class="hit" data-i="${i}" data-d="${d}" tabindex="${i ? -1 : 0}" x="${ML + bw * i}" y="${MT}" width="${bw}" height="${H - MT - MB}"><title>${pontos[i].map(l => typeof l === 'string' ? l : l.t).join(' · ')}</title></rect>`));
+    const svg = svgEl(`<svg class="mt-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venda de cada dia de ${nomeCurto(p.nome)}. Use as setas para andar pelos dias.">${partes.join('')}</svg>`);
     const leg = el('div', {class: 'mt-leg'}, el('span', {class: 'lg-s1', text: nomeCurto(p.nome) + (ind ? ' (% da média)' : '')}),
+      temMez ? el('span', {class: 'lg-mez', text: 'Dia de mezanino (M)'}) : '',
+      media ? el('span', {class: 'lg-media', text: media.t}) : '',
       !ind && p.metaDia ? el('span', {class: 'lg-meta', text: 'Meta do dia'}) : '', ind ? el('span', {class: 'lg-s3', text: 'Loja (% da média)'}) : '', comp ? el('span', {class: 'lg-s2', text: comp.nome}) : '',
-      p.diario.some(x => x.sit) ? el('span', {class: 'lg-mk', text: 'M mezanino · F folga · Fé férias · Fa falta'}) : '');
+      temAus ? el('span', {class: 'lg-mk', text: 'F folga · Fé férias · Fa falta'}) : '',
+      temSemDados ? el('span', {class: 'lg-mk', text: 's/d = sem dados (planilha do dia não importada)'}) : '',
+      !comEscala ? el('span', {class: 'lg-mk lg-si', text: 'Escala não informada neste mês'}) : '');
     const wrap = el('div', {class: 'mt-graf-wrap'}, svg);
     montarTooltip(wrap, svg, pontos);
     requestAnimationFrame(() => desenhar(svg));
-    const tabela = el('details', {class: 'mt-tabdet'}, el('summary', {text: 'Ver em tabela'}), el('table', {class: 'mt-tab mt-tab-p'}, el('tbody', null, p.diario.map(x => el('tr', null, el('td', {class: 'l', text: C.SEM[C.diaSemana(x.d)] + ' ' + C.isoBR(x.d)}), el('td', {text: x.v != null ? C.reais(x.v) : 'sem dados'}), el('td', {class: 'l', text: x.sit || ''}))))));
+    const tabela = el('details', {class: 'mt-tabdet'}, el('summary', {text: 'Ver em tabela'}), el('table', {class: 'mt-tab mt-tab-p'},
+      el('thead', null, el('tr', null, ['Dia', 'Vendeu', 'Escala', 'Contra a média', 'Posição'].map((t, i) => el('th', {class: i === 0 || i === 2 ? 'l' : '', text: t})))),
+      el('tbody', null, p.diario.map(x => { const c = Mx.cartaoDiaPessoa(p, x.d); return el('tr', null, el('td', {class: 'l', text: C.SEM[C.diaSemana(x.d)] + ' ' + C.isoBR(x.d)}), el('td', {text: x.v != null ? C.reais(x.v) : 'sem dados'}), el('td', {class: 'l', text: c.escala}),
+        el('td', {text: c.difMedia != null ? C.pctSinal(c.difMedia) : '—'}), el('td', {text: c.posicao ? c.posicao.pos + 'º de ' + c.posicao.de : '—'})); }))));
     return el('div', null, leg, wrap, tabela);
+  }
+
+  // Mês a mês: colunas da média por dia trabalhado (compara mês incompleto de forma justa); total no cartão e na tabela
+  function graficoMeses(p, Mx) {
+    const {ano, mes} = U().st, mm = Mx.mesAMes(p.pid, {ano, mes}, 12);
+    if (mm.filter(x => x.mediaDia != null).length < 2) return el('p', {class: 'sub', text: 'Aparece com pelo menos dois meses de venda desta pessoa.'});
+    const ax = eixoY(Math.max(1, ...mm.map(x => x.mediaDia || 0)), kfmt), y = ax.y;
+    const bw = (W - ML - MR) / mm.length, bar = Math.min(34, bw * 0.6), cx = i => ML + bw * i + bw / 2, partes = [ax.svg], pontos = [];
+    mm.forEach((x, i) => {
+      const rot = C.MESES[x.mes - 1].slice(0, 3) + (x.mes === 1 || i === 0 ? '/' + String(x.ano).slice(2) : '');
+      partes.push(`<text class="ax" x="${cx(i)}" y="${H - MB + 15}" text-anchor="middle">${rot}</text>`);
+      if (x.mediaDia != null) {
+        const top = y(x.mediaDia), h = y(0) - top, r = Math.min(4, h);
+        const cls = 'bar' + (x.melhor ? ' melhor' : '') + (x.pior ? ' pior' : '') + (!x.completo ? ' inc' : '');
+        partes.push(`<path class="${cls}" style="transform-origin:${cx(i)}px ${y(0)}px" d="M${cx(i) - bar / 2},${y(0)} V${top + r} Q${cx(i) - bar / 2},${top} ${cx(i) - bar / 2 + r},${top} H${cx(i) + bar / 2 - r} Q${cx(i) + bar / 2},${top} ${cx(i) + bar / 2},${top + r} V${y(0)} Z"/>`);
+        const tag = x.melhor ? 'melhor' : x.pior ? 'pior' : x.queda != null ? 'queda ' + C.pctSinal(x.queda) : !x.completo ? 'em andamento' : '';
+        if (tag) partes.push(`<text class="lbl${x.pior || x.queda != null ? ' neg' : ''}" x="${cx(i)}" y="${top - 6}" text-anchor="middle">${tag}</text>`);
+      } else partes.push(`<text class="sd" x="${cx(i)}" y="${y(0) - 4}" text-anchor="middle">s/d</text>`);
+      const lin = [{t: U().mesNome(x.ano, x.mes), b: true}];
+      lin.push(x.mediaDia != null ? 'Média por dia trabalhado: ' + C.reais(Math.round(x.mediaDia)) : 'Média por dia: sem dados');
+      lin.push('Total: ' + (x.total != null ? C.reais(x.total) : 'sem dados') + ' em ' + x.dias + ' dia(s)');
+      if (x.meta != null) lin.push('Meta: ' + C.reais(x.meta));
+      if (!x.completo) lin.push({t: 'Mês incompleto: fica fora de melhor, pior e queda', cls: 'si'});
+      if (x.melhor) lin.push({t: 'Melhor mês (média por dia)', b: true});
+      if (x.pior) lin.push({t: 'Pior mês (média por dia)', b: true});
+      if (x.queda != null) lin.push({t: 'Maior queda: ' + C.pctSinal(x.queda) + ' contra o mês anterior', b: true});
+      pontos.push(lin);
+    });
+    mm.forEach((x, i) => partes.push(`<rect class="hit" data-i="${i}" tabindex="${i ? -1 : 0}" x="${ML + bw * i}" y="${MT}" width="${bw}" height="${H - MT - MB}"><title>${pontos[i].map(l => typeof l === 'string' ? l : l.t).join(' · ')}</title></rect>`));
+    const svg = svgEl(`<svg class="mt-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Média por dia trabalhado mês a mês de ${nomeCurto(p.nome)}">${partes.join('')}</svg>`);
+    const wrap = el('div', {class: 'mt-graf-wrap mt-graf-meses'}, svg);
+    montarTooltip(wrap, svg, pontos);
+    requestAnimationFrame(() => desenhar(svg));
+    const leg = el('div', {class: 'mt-leg'}, el('span', {class: 'lg-s1', text: 'Média por dia trabalhado'}), el('span', {class: 'lg-inc', text: 'Mês incompleto'}), el('span', {class: 'lg-mk', text: 'Melhor, pior e maior queda só entre meses completos'}));
+    const tabela = el('details', {class: 'mt-tabdet'}, el('summary', {text: 'Ver em tabela'}), el('table', {class: 'mt-tab mt-tab-p'},
+      el('thead', null, el('tr', null, ['Mês', 'Total', 'Dias trabalhados', 'Média por dia', ''].map((t, i) => el('th', {class: i === 0 || i === 4 ? 'l' : '', text: t})))),
+      el('tbody', null, mm.slice().reverse().map(x => el('tr', null, el('td', {class: 'l', text: U().mesNome(x.ano, x.mes)}), el('td', {text: x.total != null ? C.reais(x.total) : '—'}), el('td', {text: x.dias}),
+        el('td', {text: x.mediaDia != null ? C.reais(Math.round(x.mediaDia)) : '—'}), el('td', {class: 'l mt-hint', text: [x.melhor ? 'melhor' : '', x.pior ? 'pior' : '', x.queda != null ? 'maior queda ' + C.pctSinal(x.queda) : '', !x.completo ? 'incompleto' : ''].filter(Boolean).join(' · ')}))))));
+    return el('div', null, leg, wrap, tabela);
+  }
+
+  // Frase de cima: "Matheus está 8% abaixo do ritmo da meta. Melhor dia: sábado, 12/12."
+  function frasePessoa(p, Mx) {
+    const nome = nomeCurto(p.nome).split(' ')[0], partes = [];
+    const rt = Mx.ritmoPessoa(p);
+    if (p.meta == null) partes.push(nome + ' não tem meta neste mês.');
+    else if (p.realizado != null && p.realizado >= p.meta) partes.push(nome + ' já bateu a meta do mês.');
+    else if (rt && rt.dif != null) partes.push(Math.abs(rt.dif) < 0.01 ? nome + ' está no ritmo da meta.' : nome + ' está ' + C.pct(Math.abs(rt.dif)) + (rt.dif > 0 ? ' acima' : ' abaixo') + ' do ritmo da meta.');
+    else if (p.realizado == null) partes.push('Ainda sem venda de ' + nome + ' neste mês.');
+    if (p.melhorDia) partes.push('Melhor dia: ' + C.SEMANA[C.diaSemana(p.melhorDia.d)] + ', ' + C.isoBR(p.melhorDia.d).slice(0, 5) + '.');
+    return el('p', {class: 'mt-frase', id: 'mtFrase', text: partes.join(' ')});
   }
 
   function graficoAcumulado(p, comp) {

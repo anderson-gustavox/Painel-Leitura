@@ -207,18 +207,65 @@
   function stat(id, rotulo, dica) {
     return el('div', {class: 'stat mt-stat', id, title: dica}, el('span', {text: rotulo}), el('b', {class: 'mt-num'}), el('small', {class: 'mt-sub'}));
   }
+  // Parte C: cartões grandes do topo, só com números que o resumo já calcula
+  function heroi(id, pergunta) {
+    return el('div', {class: 'mt-heroi', id}, el('span', {class: 'mt-heroi-q', text: pergunta}), el('b', {class: 'mt-heroi-r'}), el('small', {class: 'mt-heroi-s'}));
+  }
+  function pintarHeroi(id, cor, resp, txt) {
+    const h = $(id);
+    h.className = 'mt-heroi' + (cor ? ' h-' + cor : '');
+    h.querySelector('.mt-heroi-r').textContent = resp;
+    h.querySelector('.mt-heroi-s').textContent = txt || '';
+  }
+  function renderHerois(a) {
+    const ac = a.acum, mt = a.meta;
+    // Estamos ganhando?
+    if (ac.pct != null) pintarHeroi('mthGanha', ac.dif > 0 ? 'ok' : ac.dif < 0 ? 'no' : '', ac.dif > 0 ? 'Sim, ' + C.pctSinal(ac.pct) : ac.dif < 0 ? 'Não, ' + C.pctSinal(ac.pct) : 'Empate',
+      C.reaisSinal(ac.dif) + ' contra o ano anterior em ' + ac.dias + ' dia' + (ac.dias > 1 ? 's' : '') + ' fechado' + (ac.dias > 1 ? 's' : ''));
+    else pintarHeroi('mthGanha', '', 'Sem base ainda', ac.dias ? 'Faltam dados do ano anterior para comparar' : 'Nenhum dia fechado para comparar ainda');
+    $('mthMeta').hidden = $('mthFalta').hidden = !mt;
+    if (!mt) return;
+    // Vai bater a meta?
+    const pj = mt.proj;
+    if (mt.valor == null) pintarHeroi('mthMeta', '', 'Sem meta', a.f.tipo === 'categoria' ? 'As metas são da loja e dos setores' : 'Cadastre em "Cadastro de metas"');
+    else if (mt.situacao === 'batida') pintarHeroi('mthMeta', 'ok', 'Já bateu!', 'Meta do mês: ' + C.reais(mt.valor));
+    else if (!pj || pj.cedo) pintarHeroi('mthMeta', '', 'Cedo para saber', 'Menos de ' + M.config.minimoDias + ' dias com dados');
+    else pintarHeroi('mthMeta', mt.situacao === 'caminho' ? 'ok' : mt.situacao === 'risco' ? 'warn' : 'no',
+      mt.situacao === 'caminho' ? 'Sim, no ritmo' : mt.situacao === 'risco' ? 'Por pouco' : 'Não, no ritmo atual',
+      'Vai fechar o mês em ' + C.reais(pj.valor) + ' (' + C.pct(pj.valor / mt.valor) + ' da meta)');
+    // Quanto falta
+    if (mt.valor == null || mt.realizado == null) pintarHeroi('mthFalta', '', '—', mt.valor == null ? 'Sem meta' : 'Nenhum dia importado neste mês');
+    else if (mt.falta <= 0) pintarHeroi('mthFalta', 'ok', 'Nada!', 'Passou ' + C.reais(-mt.falta) + ' da meta');
+    else pintarHeroi('mthFalta', '', C.reais(mt.falta), mt.necessario != null ? C.reais(mt.necessario) + ' por dia nos ' + mt.restantes + ' dia' + (mt.restantes > 1 ? 's' : '') + ' de loja aberta restantes' : 'Sem dias restantes no mês');
+  }
+  function renderAtual(a) {
+    const com = a.dias.filter(x => x.v != null), p = $('mtAtual');
+    if (!com.length) { p.textContent = 'Nenhuma planilha importada neste período ainda.'; return; }
+    const ult = com[com.length - 1].d, falta = a.dias.filter(x => x.d > ult).length;
+    const melhor = com.reduce((m, x) => x.v > m.v ? x : m, com[0]);
+    p.replaceChildren('Dados atualizados até ', el('b', {text: C.isoBRc(ult)}),
+      falta ? ' · faltam ' + falta + ' dia' + (falta > 1 ? 's' : '') + ' com planilha' : ' · período completo',
+      ' · Melhor dia: ', el('b', {text: C.isoBRc(melhor.d)}), ' (' + C.reais(melhor.v) + ')');
+  }
   function renderResumo(a) {
     const box = $('mtResumo');
     if (!box.children.length) box.append(
+      el('div', {class: 'mt-herois', id: 'mtHerois'}, heroi('mthGanha', 'Estamos ganhando?'), heroi('mthMeta', 'Vai bater a meta?'), heroi('mthFalta', 'Quanto falta')),
+      el('p', {class: 'mt-atual', id: 'mtAtual'}),
       stat('mtsMeta', 'Meta do mês', 'Valor cadastrado para o mês. A meta é diferente do ano anterior: dá para ganhar do ano anterior sem bater a meta, e o contrário'),
-      stat('mtsReal', 'Realizado', 'Venda já importada no período (inclui o dia parcial)'),
+      stat('mtsReal', 'Vendido até agora', 'Venda já importada no período (inclui o dia parcial)'),
       stat('mtsAcum', 'Contra o ano anterior', 'Acumulado: só os dias já importados e fechados contra os dias equivalentes do ano anterior. Nunca compara período incompleto com completo'),
-      stat('mtsProj', 'Projeção', ''),
-      stat('mtsFalta', 'Falta para a meta', 'Meta menos realizado, e quanto precisa vender por dia de loja aberta que ainda falta'));
+      stat('mtsProj', 'Vai fechar o mês em', ''),
+      stat('mtsFalta', 'Quanto falta', 'Meta menos realizado, e quanto precisa vender por dia de loja aberta que ainda falta'));
     const sM = $('mtsMeta'), sR = $('mtsReal'), sA = $('mtsAcum'), sP = $('mtsProj'), sF = $('mtsFalta');
     const n = s => s.querySelector('.mt-num'), sub = (s, t) => { s.querySelector('.mt-sub').textContent = t || ''; };
     const mt = a.meta;
     [sM, sP, sF].forEach(s => { s.hidden = !mt; });
+    renderHerois(a); renderAtual(a);
+    // Barra de mês + filtros fixas: mede a altura do topo do site
+    const topo = document.querySelector('.top'), per = document.querySelector('#mt-cal .mt-per');
+    if (topo) document.documentElement.style.setProperty('--mt-topo', topo.offsetHeight + 'px');
+    if (per) document.documentElement.style.setProperty('--mt-per-h', per.offsetHeight + 'px');
 
     // Acumulado
     const ac = a.acum;
@@ -935,6 +982,9 @@
     };
     // Importação
     areaArquivo('mtDrop', 'mtFile', fs => lerArquivos(fs).catch(e => msgImp('Erro: ' + (e.message || e))), true);
+    // Envio rápido na tela principal: vai para Importar > Vendas e já monta a prévia
+    areaArquivo('mtDropRapido', 'mtFileRapido', fs => { irPara('importar'); lerArquivos(fs).catch(e => msgImp('Erro: ' + (e.message || e))); }, true);
+    $('mtDropRapido').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('mtFileRapido').click(); } });
     $('mtImportar').onclick = () => importarTodos().catch(e => { msgImp('Erro: ' + (e.message || e)); $('mtImportar').disabled = false; });
     $('mtLimpar').onclick = () => { lote = []; decisaoGeral = null; renderLote(); };
     $('mtAplicarTodos').onchange = () => { if (!$('mtAplicarTodos').checked) decisaoGeral = null; replanejar(); };

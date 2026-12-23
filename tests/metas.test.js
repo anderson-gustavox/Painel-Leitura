@@ -699,5 +699,55 @@ teste('limpar todos com filtro ativo: pessoas ocultas não mudam', () => {
   igual([M2.funcaoEm(pid('VISIVEL ATUAL'), '2026-12-03'), M2.funcaoEm(pid('OCULTA ANTIGA'), '2026-12-03')], ['Sem função', 'Vendedor']);
 });
 
+// =====================================================================
+secao('Gráficos do vendedor (Parte B)');
+const escDia = (H, nome, d, sit, turno) => H.put('escala', {k: d + '|' + pid(nome), data: d, pessoa_id: pid(nome), situacao: sit, turno: turno || 'Dia todo'});
+teste('dia de mezanino: o cartão compara com a média de mezanino dele, não com a de loja', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-01', {'MATHEUS TESTE': 10000, 'OUTRO VEND': 5000}], ['2026-12-02', {'MATHEUS TESTE': 10000, 'OUTRO VEND': 5000}],
+    ['2026-12-03', {'MATHEUS TESTE': 4000, 'OUTRO VEND': 5000}], ['2026-12-04', {'MATHEUS TESTE': 2000, 'OUTRO VEND': 5000}]]);
+  funcao(H, 'MATHEUS TESTE', 'Vendedor'); funcao(H, 'OUTRO VEND', 'Vendedor');
+  escDia(H, 'MATHEUS TESTE', '2026-12-01', 'Loja'); escDia(H, 'MATHEUS TESTE', '2026-12-02', 'Loja');
+  escDia(H, 'MATHEUS TESTE', '2026-12-03', 'Mezanino'); escDia(H, 'MATHEUS TESTE', '2026-12-04', 'Mezanino');
+  const M = EM(H), r = M.vendedorMes(pid('MATHEUS TESTE'), 2026, 12), c = M.cartaoDiaPessoa(r, '2026-12-03');
+  igual([c.escala, c.mezanino, c.ref.texto, c.ref.valor], ['Mezanino', true, 'da média dele em dias de mezanino', 3000]);
+  igual(Math.round(c.difMedia * 1000), 333, '4.000 contra a média de 3.000 = 33% acima');
+  igual(c.posicao, {pos: 2, de: 2, funcao: 'Vendedor'});
+  const l = M.cartaoDiaPessoa(r, '2026-12-01');
+  igual([l.ref.texto, l.ref.valor, l.difMedia, l.posicao.pos], ['da média dele em dias de loja', 10000, 0, 1]);
+});
+teste('dia sem planilha: "sem dados", nunca zero; sem escala: "escala não informada"', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-01', {'ANA TESTE': 6000}], ['2026-12-03', {'ANA TESTE': 4000}]]);
+  const M = EM(H), r = M.vendedorMes(pid('ANA TESTE'), 2026, 12);
+  const c2 = M.cartaoDiaPessoa(r, '2026-12-02');
+  igual([c2.semDados, c2.v, c2.posicao, c2.difMedia], [true, null, null, null], 'dia não importado');
+  const c1 = M.cartaoDiaPessoa(r, '2026-12-01');
+  igual([c1.escala, c1.ref.texto], ['escala não informada', 'da média dele por dia']);
+  igual(M.cartaoDiaPessoa(r, '2026-12-15').semDados, true, 'dia sem importação nenhuma');
+});
+teste('mês a mês: o mês atual incompleto não é o pior; melhor, pior e maior queda pela média por dia', () => {
+  const H = historico('2026-12-03');
+  equipeDias(H, [['2026-09-10', {'BIA TESTE': 9000}], ['2026-10-10', {'BIA TESTE': 12000}], ['2026-10-11', {'BIA TESTE': 12000}],
+    ['2026-11-10', {'BIA TESTE': 6000}], ['2026-12-01', {'BIA TESTE': 1000}]]);
+  const M = EM(H), mm = M.mesAMes(pid('BIA TESTE'), {ano: 2026, mes: 12}, 6);
+  igual(mm.map(x => x.mes), [9, 10, 11, 12]);
+  const de = m => mm.find(x => x.mes === m);
+  igual([de(12).completo, !!de(12).pior], [false, false], 'dezembro (em andamento) nunca é o pior');
+  igual([!!de(10).melhor, !!de(11).pior], [true, true]);
+  igual([de(10).total, de(10).dias, de(10).mediaDia], [24000, 2, 12000]);
+  igual(Math.round(de(11).queda * 100), -50, 'maior queda: de 12.000 para 6.000 por dia');
+});
+teste('ritmo da meta: o que já devia ter vendido até o último dia com venda', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, diasDez(1, 10).map(d => [d, {'RITMO TESTE': 9000}]));
+  H.put('metas', {k: Mo.kMeta(2026, 12, 'pessoa', pid('RITMO TESTE')), valor: 3000000});
+  const M = EM(H), r = M.vendedorMes(pid('RITMO TESTE'), 2026, 12), rt = M.ritmoPessoa(r);
+  const abertos = C.diasDoMes(2026, 12).filter(d => M.estado(d) !== 'fechada').length;
+  const esperado = C.distribuir(3000000, Array(abertos).fill(1)).slice(0, 10).reduce((a, b) => a + b, 0);
+  igual([rt.ate, rt.esperado, rt.realizado], ['2026-12-10', esperado, 90000]);
+  verdade(rt.dif < 0, 'abaixo do ritmo');
+});
+
 console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');
 process.exit(falhas ? 1 : 0);

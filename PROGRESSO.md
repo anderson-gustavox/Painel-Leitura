@@ -63,9 +63,15 @@ O usuário aprovou fazer as partes A, B e C de uma vez e adiantar a D. Respostas
 - Escrito, ainda sem conferir na tela: em `js/metas-vendedores.js`, a frase de cima ("Fulano está 8% abaixo do ritmo da meta. Melhor dia: …"), o gráfico Venda por dia (linha da média, mezanino listrado com M e legenda, "s/d" nos dias sem dados, cartão novo), o gráfico Mês a mês e o cartão com toque e setas do teclado. CSS no fim de `css/style.css`. `?v=202612240`.
 - Próximo passo: abrir a página de um vendedor e conferir os gráficos (o script de print `shot_pes.py` foi interrompido), escrever os testes no navegador da Parte B (mouse em dia de mezanino, dia sem planilha, escala não importada, mês incompleto), rodar as duas suítes, fazer o commit e o push.
 
-**Parte C — interface: a fazer.** Os 5 problemas aprovados: (1) cartões no topo "Estamos ganhando? / Vai bater a meta? / Quem precisa de atenção"; (2) "Dados atualizados até DD/MM · faltam …" com o botão Importar; (3) um botão principal por tela e o resto num menu "Mais"; (4) palavras do dia a dia (Vai fechar o mês em, Vendido até agora, Quanto falta, Melhor dia); (5) barra de mês e filtro sempre visível no topo, e mensagens de erro que dizem o que fazer.
+**Parte B publicada em 23/12 junto com a C** (conferida na tela; os gráficos diários pedem planilhas de um dia).
 
-**Parte D — robô do SimpleSet: a fazer.** Passo 1 (instalar) autorizado. Depois: o `gravar.py`, a gravação feita pelo usuário (login manual, nunca a senha) e o robô adiantado com páginas fictícias. Não existe servidor Python: o caminho é o atalho `Buscar vendas.bat`.
+**Envio rápido (23/12):** cartão "Enviar planilhas dos dias" na tela principal (#mtDropRapido): várias planilhas ou .zip de uma vez, vai para Importar › Vendas com a prévia. A escala também aceita vários arquivos (as linhas são juntadas).
+
+**Parte C — interface: feita em 23/12** (cartões Estamos ganhando? / Vai bater a meta? / Quanto falta, "Dados atualizados até", rótulos do dia a dia, barra de mês e filtros fixa). Itens 3 (menu Mais) e mensagens de erro: a fazer.
+
+Antes: Os 5 problemas aprovados: (1) cartões no topo "Estamos ganhando? / Vai bater a meta? / Quem precisa de atenção"; (2) "Dados atualizados até DD/MM · faltam …" com o botão Importar; (3) um botão principal por tela e o resto num menu "Mais"; (4) palavras do dia a dia (Vai fechar o mês em, Vendido até agora, Quanto falta, Melhor dia); (5) barra de mês e filtro sempre visível no topo, e mensagens de erro que dizem o que fazer.
+
+**Parte D — robô do SimpleSet: EM ESPERA a pedido do usuário (23/12); importação continua manual.** Passo 1 (instalar) autorizado. Depois: o `gravar.py`, a gravação feita pelo usuário (login manual, nunca a senha) e o robô adiantado com páginas fictícias. Não existe servidor Python: o caminho é o atalho `Buscar vendas.bat`.
 
 ## Falta
 - Terminar a Parte B, depois as Partes C e D (ver acima).
