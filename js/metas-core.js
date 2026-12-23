@@ -117,7 +117,7 @@
     if (/^venda\s*lj\s*\d*$/.test(n)) return 'Venda da loja';
     return '';
   }
-  const FUNCOES = ['Vendedor', 'Auxiliar', 'Caixa', 'Coordenador'];
+  const FUNCOES = ['Vendedor', 'Auxiliar', 'Caixa', 'Coordenador', 'Avulso']; // Avulso: venda de troca de outras lojas, sem meta nem ranking
 
   function nrm(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 

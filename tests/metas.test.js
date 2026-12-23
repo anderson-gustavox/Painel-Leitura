@@ -464,5 +464,31 @@ teste('projeção do vendedor com os dias restantes informados', () => {
   igual(EM(H).vendedorMes(pid('RITA'), 2026, 12).proj.valor, 210000, 'o valor da pessoa vale mais que o da equipe');
 });
 
+teste('gerenciar equipe: só a equipe da planilha mais recente (2025 contra 2026 → 2026)', () => {
+  const H = historico('2026-12-20');
+  H.importar([{dados: ler({dias: C.diasDoMes(2025, 12).map(d => [d, 1000]), vendedores: [['ANTIGO SAIU', 21000], ['ATUAL FICA', 10000]]}), recorte: {tipo: 'loja'}}]);
+  equipeDias(H, [['2026-12-02', {'ATUAL FICA': 5000, 'NOVO CHEGOU': 3000}]]);
+  const r = EM(H).equipeRecente();
+  igual([r.ano, r.mes, [...r.ids].sort()], [2026, 12, [pid('ATUAL FICA'), pid('NOVO CHEGOU')]]);
+});
+teste('gerenciar equipe: novembro e dezembro do mesmo ano → dezembro; quem saiu antes fica de fora', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-11-10', {'SO NOVEMBRO': 4000, 'OS DOIS': 1000}], ['2026-12-03', {'OS DOIS': 2000, 'SAIU EM DEZEMBRO': 500}]]);
+  H.put('pessoas', Object.assign({}, H.dados.pessoas.find(p => p.id === pid('SAIU EM DEZEMBRO')), {data_saida: '2026-11-30'}));
+  const r = EM(H).equipeRecente();
+  igual([r.mes, [...r.ids]], [12, [pid('OS DOIS')]]);
+  igual(historico().M().pessoas.size, 0); igual(Eq.estender(historico().M()).equipeRecente(), null, 'sem dados de pessoas: sem filtro');
+});
+teste('função Avulso existe e fica fora do ranking dos vendedores', () => {
+  verdade(C.FUNCOES.includes('Avulso'));
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-02', {'VEND A': 5000, 'TROCA LOJA 2': 3000}]]);
+  funcao(H, 'VEND A', 'Vendedor'); funcao(H, 'TROCA LOJA 2', 'Avulso');
+  const eq = EM(H).equipeMes(2026, 12);
+  igual(eq.mediaVendedores, 5000);
+  igual(eq.porFuncao.Avulso.total, 3000);
+  igual(eq.totalPessoas, 8000, 'a venda do avulso continua no total');
+});
+
 console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');
 process.exit(falhas ? 1 : 0);

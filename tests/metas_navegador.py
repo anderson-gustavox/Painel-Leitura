@@ -365,6 +365,41 @@ with sync_playwright() as pw:
         igual(page.locator('dialog[open]').count(), 0)
     teste('detalhe do dia mostra os vendedores do dia', dia_vend)
 
+    def gerenciar_lista():
+        page.evaluate("""async () => { await MetasUI.gravar([
+          {t: 'pessoas', put: {k: 'p:velho antigo', id: 'p:velho antigo', nome: 'VELHO ANTIGO', outros_nomes: [], data_entrada: '2025-12-05', especial: ''}},
+          {t: 'vendas_pessoa', put: {k: '2025-12-05|p:velho antigo', data: '2025-12-05', pessoa_id: 'p:velho antigo', valor: 1000, fonte: 'loja'}},
+          {t: 'funcoes_pessoa', put: {k: 'p:velho antigo|0000-00-00', pessoa_id: 'p:velho antigo', funcao: 'Caixa', data_inicio: '0000-00-00'}}]); }""")
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=vend]'); page.wait_for_selector('#mtVend .mt-pc')
+        page.click('#mtVend button:has-text("Gerenciar equipe")'); page.wait_for_selector('#mtGerBusca')
+        nomes = lambda: page.eval_on_selector_all('#mtVend tbody tr[data-pid]:not([hidden]) .mt-nome', 'es => es.map(e => e.textContent)')
+        verdade('Velho Antigo' not in nomes(), 'padrão: só a equipe da planilha mais recente')
+        verdade('dezembro de 2026' in page.inner_text('#mtGerFiltro'), page.inner_text('#mtGerFiltro'))
+        page.select_option('#mtGerFiltro', 'todos'); page.wait_for_selector('#mtGerBusca')
+        verdade('Velho Antigo' in nomes(), 'todas as pessoas do histórico')
+        page.select_option('#mtGerFiltro', 'recente')
+        page.fill('#mtGerBusca', 'rit')
+        igual(nomes(), ['Rita Teste'], 'pesquisa filtra na hora')
+        page.fill('#mtGerBusca', 'ninguem assim'); verdade(page.is_visible('#mtVend tbody tr:not([data-pid])'), 'aviso de nenhum nome')
+        page.fill('#mtGerBusca', '')
+        # trocar a função não leva a lista de volta para o topo nem muda a pessoa de lugar
+        page.set_viewport_size({'width': 1280, 'height': 420})
+        linha = page.locator('#mtVend tr[data-pid="p:caixa teste"]'); linha.scroll_into_view_if_needed()
+        y0 = page.evaluate('scrollY'); t0 = linha.bounding_box()['y']
+        linha.locator('select').first.select_option('')
+        page.wait_for_function("() => !Metas._estado().M.funcoesPorPessoa.has('p:caixa teste')")
+        igual(page.evaluate('scrollY'), y0, 'a página não sai do lugar')
+        igual(round(page.locator('#mtVend tr[data-pid="p:caixa teste"]').bounding_box()['y']), round(t0), 'a pessoa continua no mesmo lugar')
+        page.locator('#mtVend tr[data-pid="p:caixa teste"] select').first.select_option('Avulso')
+        page.wait_for_function("() => Metas._estado().M.funcaoEm('p:caixa teste', '2026-12-01') === 'Avulso'")
+        igual(page.evaluate('scrollY'), y0, 'continua no lugar depois de escolher a função')
+        page.set_viewport_size({'width': 1280, 'height': 900})
+        page.once('dialog', lambda d: d.accept())
+        page.click('#mtGerLimpar')
+        page.wait_for_function("() => [...Metas._estado().M.pessoas.values()].filter(p => !p.especial && p.id !== 'p:velho antigo').every(p => !Metas._estado().M.funcoesPorPessoa.has(p.id))")
+        verdade(page.evaluate("() => Metas._estado().M.funcaoEm('p:velho antigo', '2026-01-01')") == 'Caixa', 'quem não está na lista mantém a função')
+    teste('gerenciar equipe: equipe mais recente, pesquisa, limpar função e lista que não pula', gerenciar_lista)
+
     teste('nenhum erro no console', lambda: igual(erros, []))
     page.evaluate("() => MetasDB.apagarTudo()")
     nav.close()

@@ -41,6 +41,20 @@
     };
     M.semFuncao = () => [...M.pessoas.values()].filter(p => !M.funcoesPorPessoa.has(p.id));
 
+    // Equipe do período mais recente: o mês da venda por pessoa mais nova (dia ou total de período).
+    // Ex.: com dezembro de 2025 e dezembro de 2026 importados, vale dezembro de 2026.
+    M.equipeRecente = () => {
+      let ult = '';
+      M.pessoaDia.forEach(r => { if (r.data > ult) ult = r.data; });
+      M.periodosPessoa.forEach(p => { if (p.fim > ult) ult = p.fim; });
+      if (!ult) return null;
+      const {ano, mes} = C.mesDe(ult), ini = isoDe(ano, mes, 1), fim = isoDe(ano, mes, ultimoDia(ano, mes)), ids = new Set();
+      M.pessoaDia.forEach(r => { if (r.data >= ini && r.data <= fim) ids.add(r.pessoa_id); });
+      M.periodosPessoa.forEach(p => { if (p.ini <= fim && p.fim >= ini) p.valores.forEach((_, pid) => ids.add(pid)); });
+      [...ids].forEach(pid => { const s = M.saida(pid); if (s && s < ini) ids.delete(pid); });
+      return {ano, mes, ini, fim, ids};
+    };
+
     // Entrada: a marcada à mão, ou o primeiro dia com venda diária, ou o início da primeira planilha.
     M.entrada = pid => {
       const p = M.pessoas.get(pid) || {};

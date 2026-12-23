@@ -6,7 +6,7 @@
   const U = () => window.MetasUI;
   const M = () => U().getM();
   const el = (...a) => U().el(...a);
-  const vst = {pessoa: null, ordem: 'total', funcao: 'Vendedor', comparar: '', indice: false, gerenciar: false, mudandoFuncao: null};
+  const vst = {pessoa: null, ordem: 'total', funcao: 'Vendedor', comparar: '', indice: false, gerenciar: false, mudandoFuncao: null, gerFiltro: 'recente', gerBusca: ''};
   const FUNCOES_FILTRO = C.FUNCOES.concat(['Sem função', 'Online', 'Venda da loja']);
   const SIT_CLASSE = {batida: 'ok', caminho: 'ok', risco: 'w', abaixo: 'r', cedo: 'n', semmeta: 'n', semdias: 'n'};
   const nomeCurto = n => String(n || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/\s(D[aeo]s?)\s/gi, m => m.toLowerCase());
@@ -427,23 +427,53 @@
 
   // ===================== Gerenciar equipe =====================
   function renderGerenciar(box) {
-    const Mx = M();
+    const Mx = M(), y = window.scrollY, foco = document.activeElement && document.activeElement.id === 'mtGerBusca';
+    const rec = Mx.equipeRecente();
+    if (!rec && vst.gerFiltro !== 'todos') vst.gerFiltro = 'todos';
+    const todas = [...Mx.pessoas.values()];
+    const daLista = todas.filter(p => vst.gerFiltro === 'todos' || (rec && rec.ids.has(p.id)));
+    // Ordem fixa (alfabética, contas especiais no fim): trocar a função não muda a pessoa de lugar
+    const pessoas = daLista.sort((a, b) => (a.especial ? 1 : 0) - (b.especial ? 1 : 0) || a.nome.localeCompare(b.nome));
+    const semF = pessoas.filter(p => !p.especial && !Mx.funcoesPorPessoa.has(p.id)).length;
+
     box.replaceChildren(el('div', {class: 'mt-eq-cab'}, el('div', null, el('button', {type: 'button', class: 'sec pd-sm', text: '← Equipe', onclick: () => { vst.gerenciar = false; render(); }}), el('h2', {class: 'mt-h2', text: 'Gerenciar equipe'})),
-      el('p', {class: 'sub', style: 'margin:0;max-width:560px', text: 'A primeira função escolhida vale para todo o histórico. Uma mudança depois pede a data de início: os meses antigos continuam com a função antiga. Quem saiu continua no histórico.'})));
-    const pares = Mx.nomesParecidos();
+      el('p', {class: 'sub', style: 'margin:0;max-width:560px', text: 'A primeira função escolhida vale para todo o histórico. Uma mudança depois pede a data de início: os meses antigos continuam com a função antiga. Quem saiu continua no histórico. Avulso: venda de troca de outras lojas (fica fora do ranking e das metas).'})));
+
+    // Barra: quem mostrar, pesquisa e limpar funções
+    const selG = el('select', {id: 'mtGerFiltro', title: 'Quem aparece na lista'},
+      rec ? el('option', {value: 'recente', text: 'Equipe de ' + U().mesNome(rec.ano, rec.mes) + ' (planilha mais recente) · ' + rec.ids.size}) : '',
+      el('option', {value: 'todos', text: 'Todas as pessoas do histórico · ' + todas.length}));
+    selG.value = vst.gerFiltro || 'recente';
+    selG.onchange = () => { vst.gerFiltro = selG.value; render(); };
+    const busca = el('input', {type: 'search', id: 'mtGerBusca', class: 'tx', placeholder: 'Pesquisar nome…', value: vst.gerBusca || '', autocomplete: 'off', 'aria-label': 'Pesquisar pessoa pelo nome'});
+    const limparTodos = el('button', {type: 'button', class: 'sec', id: 'mtGerLimpar', text: 'Limpar a função de todos', title: 'Tira a função de todas as pessoas desta lista (Online e Venda da loja continuam)', onclick: async () => {
+      const alvo = pessoas.filter(p => !p.especial && Mx.funcoesPorPessoa.has(p.id));
+      if (!alvo.length) return;
+      if (!confirm('Tirar a função de ' + alvo.length + ' pessoa(s) da lista?\n\nO histórico de funções delas também é apagado. As vendas não mudam.')) return;
+      await U().gravar(alvo.flatMap(p => Mx.funcoesPorPessoa.get(p.id).map(f => ({t: 'funcoes_pessoa', del: f.k}))));
+      render();
+    }});
+    const contagem = el('span', {class: 'mt-hint'});
+    box.append(el('div', {class: 'mt-ger-barra'},
+      el('div', null, el('label', {for: 'mtGerFiltro', text: 'Mostrar'}), selG),
+      el('div', {class: 'mt-ger-busca'}, el('label', {for: 'mtGerBusca', text: 'Pesquisar'}), el('div', {class: 'mt-lupa'}, busca)),
+      el('div', null, el('label', {text: ' '}), limparTodos),
+      el('div', {class: 'mt-ger-info'}, contagem)));
+
+    const pares = Mx.nomesParecidos().filter(([a, b]) => pessoas.includes(a) || pessoas.includes(b));
     if (pares.length) box.append(el('div', {class: 'mt-quadro'}, el('h3', {text: 'Parecem a mesma pessoa'}), el('ul', null, pares.map(([a, b]) => el('li', null, nomeCurto(a.nome) + ' e ' + nomeCurto(b.nome) + ' ',
       el('button', {type: 'button', class: 'sec pd-sm', text: 'Unir', onclick: () => unir(b.id, a.id)}))))));
-    const pessoas = [...Mx.pessoas.values()].sort((a, b) => (a.especial ? 1 : 0) - (b.especial ? 1 : 0) || (Mx.funcoesPorPessoa.has(a.id) ? 1 : 0) - (Mx.funcoesPorPessoa.has(b.id) ? 1 : 0) || a.nome.localeCompare(b.nome));
-    const tb = el('tbody');
+
+    const tb = el('tbody'), linhas = [];
     pessoas.forEach(p => {
       const fs = Mx.funcoesPorPessoa.get(p.id) || [], atual = Mx.funcaoEm(p.id, C.hojeLocal());
       const tdF = el('td', {class: 'l'});
       if (p.especial) tdF.append(el('span', {class: 'pd-tag', text: p.especial}));
       else {
-        const s = el('select', {class: fs.length ? '' : 'mt-semf', title: 'Função da pessoa'}, (fs.length ? [] : [el('option', {value: '', text: 'Sem função'})]).concat(C.FUNCOES.map(f => el('option', {value: f, text: f}))));
+        const s = el('select', {class: fs.length ? '' : 'mt-semf', title: 'Função da pessoa. "Sem função" limpa a função (e o histórico de funções) desta pessoa'}, [el('option', {value: '', text: 'Sem função'})].concat(C.FUNCOES.map(f => el('option', {value: f, text: f}))));
         s.value = fs.length ? atual : '';
         s.onchange = async () => {
-          if (!s.value) return;
+          if (!s.value) { if (fs.length) { await U().gravar(fs.map(f => ({t: 'funcoes_pessoa', del: f.k}))); vst.mudandoFuncao = null; } render(); return; }
           if (!fs.length) { await U().gravar([{t: 'funcoes_pessoa', put: {k: p.id + '|0000-00-00', pessoa_id: p.id, funcao: s.value, data_inicio: '0000-00-00'}}]); render(); }
           else { vst.mudandoFuncao = {pid: p.id, funcao: s.value}; render(); }
         };
@@ -460,12 +490,30 @@
       const ent = el('input', {type: 'date', value: p.data_entrada_manual || '', title: 'Entrada na loja. Vazio = primeiro dia com venda'}), sai = el('input', {type: 'date', value: p.data_saida || '', title: 'Saiu da loja (o histórico continua)'});
       ent.onchange = () => U().gravar([{t: 'pessoas', put: Object.assign({}, p, {data_entrada_manual: ent.value || null})}]).then(render);
       sai.onchange = () => U().gravar([{t: 'pessoas', put: Object.assign({}, p, {data_saida: sai.value || null})}]).then(render);
-      const selU = el('select', {title: 'Une esta pessoa a outra (nomes diferentes da mesma pessoa)'}, el('option', {value: '', text: '—'}), pessoas.filter(x => x.id !== p.id && !x.especial).map(x => el('option', {value: x.id, text: nomeCurto(x.nome)})));
+      const selU = el('select', {title: 'Une esta pessoa a outra (nomes diferentes da mesma pessoa)'}, el('option', {value: '', text: '—'}), todas.filter(x => x.id !== p.id && !x.especial).sort((a, b) => a.nome.localeCompare(b.nome)).map(x => el('option', {value: x.id, text: nomeCurto(x.nome)})));
       selU.onchange = () => { if (selU.value) unir(p.id, selU.value); selU.value = ''; };
-      tb.append(el('tr', {class: p.data_saida ? 'mt-saiu' : ''}, el('td', {class: 'l mt-nome'}, nomeCurto(p.nome), (p.outros_nomes || []).length ? el('small', {class: 'mt-hint', text: ' também: ' + p.outros_nomes.join(', ')}) : ''),
-        tdF, el('td', {class: 'l mt-hint', text: hist}), el('td', null, p.especial ? '' : ent), el('td', null, p.especial ? '' : sai), el('td', {class: 'l'}, p.especial ? '' : selU)));
+      const tr = el('tr', {class: p.data_saida ? 'mt-saiu' : '', 'data-pid': p.id}, el('td', {class: 'l mt-nome'}, nomeCurto(p.nome), (p.outros_nomes || []).length ? el('small', {class: 'mt-hint', text: ' também: ' + p.outros_nomes.join(', ')}) : ''),
+        tdF, el('td', {class: 'l mt-hint', text: hist}), el('td', null, p.especial ? '' : ent), el('td', null, p.especial ? '' : sai), el('td', {class: 'l'}, p.especial ? '' : selU));
+      linhas.push({tr, txt: C.nrm([p.nome].concat(p.outros_nomes || []).join(' '))});
+      tb.append(tr);
     });
+    const vazio = el('tr', {hidden: true}, el('td', {class: 'l mt-hint', colspan: 6, text: 'Ninguém com esse nome nesta lista. Troque "Mostrar" para "Todas as pessoas do histórico".'}));
+    tb.append(vazio);
+    // Pesquisa: filtra na hora, sem redesenhar (a página não sai do lugar)
+    const filtrar = () => {
+      vst.gerBusca = busca.value;
+      const q = C.nrm(busca.value).split(' ').filter(Boolean);
+      let n = 0;
+      linhas.forEach(l => { const ok = q.every(t => l.txt.includes(t)); l.tr.hidden = !ok; if (ok) n++; });
+      vazio.hidden = n > 0;
+      contagem.textContent = n + ' de ' + pessoas.length + ' pessoa(s)' + (semF ? ' · ' + semF + ' sem função' : '');
+    };
+    busca.oninput = filtrar;
+    filtrar();
     box.append(el('div', {class: 'wrap'}, el('table', {class: 'mt-tab'}, el('thead', null, el('tr', null, ['Pessoa', 'Função', 'Histórico de funções', 'Entrada', 'Saída', 'Unir com'].map((t, i) => el('th', {class: i < 3 || i === 5 ? 'l' : '', text: t})))), tb)));
+    // Depois de gravar, a lista volta exatamente onde estava
+    window.scrollTo(0, y);
+    if (foco) { busca.focus(); busca.setSelectionRange(busca.value.length, busca.value.length); }
   }
 
   async function unir(deId, paraId) {
