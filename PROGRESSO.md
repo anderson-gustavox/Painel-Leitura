@@ -1,6 +1,6 @@
 # Progresso — Módulo Metas
 
-Atualizado em 23/12/2026.
+Atualizado em 23/12/2026 (fim do dia).
 
 ## Já feito
 
@@ -43,10 +43,33 @@ Atualizado em 23/12/2026.
 - Testes: `node tests/metas.test.js` 59 passam; `python tests/metas_navegador.py` 36 passam (inclui navegação: rotas, Voltar, link direto, teclado, tempo de troca de tela < 250 ms, celular 390 px).
 - Conferido com as planilhas reais: os dois meses batem com a soma dos dias (R$ 1.189.063,23 e R$ 1.632.680,55).
 
+### Próxima fase (README-PROXIMA-FASE.md) — em andamento
+O usuário aprovou fazer as partes A, B e C de uma vez e adiantar a D. Respostas dele:
+- "Período mais recente" = mês aberto no calendário; "Período anterior" = o mesmo mês do ano anterior; o "Desfazer" vale enquanto a tela estiver aberta.
+- Gráfico mês a mês = colunas da média por dia trabalhado; o total fica no cartão e na tabela.
+- Parte C: aprovados os 5 problemas e as soluções (ver abaixo).
+- Parte D: pode instalar o Playwright em `automacao-simpleset/` (venv, Edge) e adiantar o robô testado só com páginas fictícias.
+
+**Parte A — equipe: concluída e publicada (commit `6d61a6a`)**
+- Filtro Período mais recente / Período anterior / Todos; inclui quem está na escala; sem venda no período, usa o último mês e avisa.
+- Contagem "N pessoas em <mês>, M antigas ocultas". Ocultar não apaga nada.
+- Limpar: de uma pessoa (botão na linha), das selecionadas (caixas) e de todos (só os visíveis, ou com "incluir as pessoas antigas"); confirmação com a quantidade; Desfazer.
+- Mesmo filtro no cadastro de metas dos vendedores e nos avisos de "Sem função".
+- Escala: nome desconhecido pode ser cadastrado como pessoa nova (vendedor que ainda não vendeu).
+- Testes: Node 66, navegador 37, todos passando.
+
+**Parte B — gráficos do vendedor: em andamento, NÃO publicado (só na pasta, sem commit)**
+- Feito e testado (Node 70 passando): `js/metas-equipe.js` ganhou `posicaoDia`, `cartaoDiaPessoa` (mezanino compara com a média de mezanino; sem escala, "escala não informada"; dia sem planilha, "sem dados"), `ritmoPessoa` e `mesAMes` (melhor, pior e maior queda só entre meses completos).
+- Escrito, ainda sem conferir na tela: em `js/metas-vendedores.js`, a frase de cima ("Fulano está 8% abaixo do ritmo da meta. Melhor dia: …"), o gráfico Venda por dia (linha da média, mezanino listrado com M e legenda, "s/d" nos dias sem dados, cartão novo), o gráfico Mês a mês e o cartão com toque e setas do teclado. CSS no fim de `css/style.css`. `?v=202612240`.
+- Próximo passo: abrir a página de um vendedor e conferir os gráficos (o script de print `shot_pes.py` foi interrompido), escrever os testes no navegador da Parte B (mouse em dia de mezanino, dia sem planilha, escala não importada, mês incompleto), rodar as duas suítes, fazer o commit e o push.
+
+**Parte C — interface: a fazer.** Os 5 problemas aprovados: (1) cartões no topo "Estamos ganhando? / Vai bater a meta? / Quem precisa de atenção"; (2) "Dados atualizados até DD/MM · faltam …" com o botão Importar; (3) um botão principal por tela e o resto num menu "Mais"; (4) palavras do dia a dia (Vai fechar o mês em, Vendido até agora, Quanto falta, Melhor dia); (5) barra de mês e filtro sempre visível no topo, e mensagens de erro que dizem o que fazer.
+
+**Parte D — robô do SimpleSet: a fazer.** Passo 1 (instalar) autorizado. Depois: o `gravar.py`, a gravação feita pelo usuário (login manual, nunca a senha) e o robô adiantado com páginas fictícias. Não existe servidor Python: o caminho é o atalho `Buscar vendas.bat`.
+
 ## Falta
-- Validação da Fase 3 pelo usuário.
+- Terminar a Parte B, depois as Partes C e D (ver acima).
 - Em espera: filtro de produtos por setor (a planilha não traz a categoria do produto).
-- Próxima etapa combinada: automação.
 
 ## Decisões tomadas
 - A venda é a coluna "Resultado", já com as devoluções descontadas.
@@ -69,4 +92,4 @@ Atualizado em 23/12/2026.
 - `Conferência de pedidos ML.html` na raiz não é deste trabalho e fica fora do Git, de propósito.
 
 ## Próximo passo
-Esperar a validação da Fase 3. Depois, a parte da automação.
+Conferir na tela e testar a Parte B (código pronto, sem commit), publicar e seguir para as Partes C e D.
