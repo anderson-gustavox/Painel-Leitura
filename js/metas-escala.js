@@ -5,6 +5,7 @@
   const C = typeof module !== 'undefined' && module.exports ? require('./metas-core.js') : raiz.MetasCore;
   const {nrm, isoDe, diasDoMes, mesDe} = C;
   const SITUACOES = ['Loja', 'Mezanino', 'Folga', 'Férias', 'Falta'];
+  const NOVA = '+nova';
   const TURNOS = ['Dia todo', 'Manhã', 'Tarde', 'Noite'];
   const PREFERENCIA = ['Mezanino', 'Loja', 'Falta', 'Folga', 'Férias']; // turnos diferentes no mesmo dia: o que fica no registro do dia
 
@@ -111,9 +112,13 @@
       return conhecidos.map(p => ({p, n: nrm([p.nome].concat(p.outros_nomes || []).join(' '))})).filter(x => t.every(w => x.n.includes(w)) || x.n.split(' ')[0] === t[0])
         .sort((a, b) => (t.every(w => b.n.includes(w)) ? 1 : 0) - (t.every(w => a.n.includes(w)) ? 1 : 0)).slice(0, 5).map(x => x.p.id);
     };
+    const novas = new Map();
     itens.forEach(it => {
       it.problemas = []; it.aviso = [];
-      it.pid = assoc.get(nrm(it.nome)) || M.nomeParaId.get(nrm(it.nome)) || '';
+      const a = assoc.get(nrm(it.nome));
+      // NOVA: pessoa que ainda não vendeu (vendedor novo); entra no cadastro ao salvar a escala
+      if (a === NOVA && it.nome) { it.pid = 'p:' + nrm(it.nome); if (!M.pessoas.has(it.pid) && !novas.has(it.pid)) novas.set(it.pid, {k: it.pid, id: it.pid, nome: it.nome.trim(), outros_nomes: [], data_entrada: null, data_saida: null, especial: ''}); }
+      else it.pid = a || M.nomeParaId.get(nrm(it.nome)) || '';
       if (!it.nome) it.problemas.push('sem nome');
       else if (!it.pid) { it.problemas.push('nome desconhecido: associe a uma pessoa'); it.sugestoes = sugerir(it.nome); }
       if (!it.data) it.problemas.push('data ilegível' + (it.dataBruta ? ' (' + it.dataBruta + ')' : ''));
@@ -157,12 +162,12 @@
       foraDoMes: itens.filter(i => i.problemas.some(p => p.startsWith('data fora'))).length,
       conflitos: itens.filter(i => i.problemas.some(p => p.startsWith('conflito'))).length,
       repetidas: itens.filter(i => i.aviso.length).length};
-    return {ano, mes, ini, fim, itens, registros, mezanino, resumo};
+    return {ano, mes, ini, fim, itens, registros, mezanino, resumo, pessoasNovas: [...novas.values()].filter(p => registros.some(r => r.pessoa_id === p.id))};
   }
 
   // Operações de gravação: a escala do mês substitui a anterior (os dias marcados à mão no mês também).
   function operacoes(plano, M) {
-    const ops = [];
+    const ops = (plano.pessoasNovas || []).map(p => ({t: 'pessoas', put: p}));
     M.escala.forEach(e => { if (e.data >= plano.ini && e.data <= plano.fim) ops.push({t: 'escala', del: e.k}); });
     plano.registros.forEach(r => ops.push({t: 'escala', put: r}));
     return ops;
@@ -239,6 +244,6 @@
     return new Uint8Array(X.CFB.write(z, {fileType: 'zip', type: 'array'}));
   }
 
-  const API = {SITUACOES, TURNOS, lerSituacao, lerTurno, lerData, linhasDeTexto, linhasDePlanilha, interpretar, planejar, operacoes, temEscalaNoMes, instrucaoIA, modeloXlsx};
+  const API = {NOVA, SITUACOES, TURNOS, lerSituacao, lerTurno, lerData, linhasDeTexto, linhasDePlanilha, interpretar, planejar, operacoes, temEscalaNoMes, instrucaoIA, modeloXlsx};
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.MetasEscala = API;
 })(typeof self !== 'undefined' ? self : this);

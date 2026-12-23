@@ -59,7 +59,7 @@
         el('div', null, el('label', {text: 'Dias de trabalho restantes (sem escala)'}), el('div', {class: 'mt-linha'}, rT, usar)),
         el('button', {type: 'button', class: 'sec', text: 'Gerenciar equipe', onclick: () => { vst.yEquipe = window.scrollY; vst.gerenciar = true; vst.focar = true; render(); }}))));
 
-    const semF = Mx.semFuncao();
+    const semF = Mx.semFuncao(equipeDoFiltro('recente').ids);
     if (semF.length) box.append(el('div', {class: 'mt-aviso w'}, semF.length + ' pessoa(s) sem função. Classifique uma vez e vale para as próximas importações: ', el('button', {type: 'button', class: 'nlink', text: 'Gerenciar equipe', onclick: () => { vst.yEquipe = window.scrollY; vst.gerenciar = true; vst.focar = true; render(); }})));
     if (!eq.pessoas.length) { box.append(el('p', {class: 'sub', text: 'Nenhuma venda por pessoa neste mês. Importe as planilhas de faturamento na aba Importar.'})); return; }
     if (U().st.livre) box.append(el('div', {class: 'mt-aviso', text: 'O painel da equipe é mensal: mostra ' + U().mesNome(ano, mes) + '.'}));
@@ -439,59 +439,101 @@
   }
 
   // ===================== Gerenciar equipe =====================
+  // Rótulo de um período: o mês inteiro pelo nome, senão as duas datas
+  function rotuloPeriodo(ini, fim) {
+    const a = +ini.slice(0, 4), m = +ini.slice(5, 7);
+    if (ini.slice(8) === '01' && fim === C.isoDe(a, m, C.ultimoDia(a, m))) return U().mesNome(a, m);
+    return C.isoBR(ini) + ' a ' + C.isoBR(fim);
+  }
+  // Equipe do filtro escolhido, nos períodos da comparação aberta no calendário
+  function equipeDoFiltro(qual) { return M().equipeFiltro(qual, U().periodos()); }
+  // Limpa a função e guarda o "Desfazer"
+  async function limparFuncoes(pids) {
+    const pl = M().planejarLimpeza(pids);
+    if (!pl.pessoas.length) return;
+    await U().gravar(pl.ops);
+    pl.pessoas.forEach(pid => vst.gerSel.delete(pid));
+    vst.desfazer = {n: pl.pessoas.length, ops: pl.desfazer};
+    render();
+  }
   function renderGerenciar(box) {
     const Mx = M(), y = window.scrollY, foco = document.activeElement && document.activeElement.id === 'mtGerBusca';
     const w0 = box.querySelector('.mt-ger-wrap'), rolagem = w0 ? [w0.scrollTop, w0.scrollLeft] : null; // a tabela tem rolagem própria
-    const rec = Mx.equipeRecente();
-    if (!rec && vst.gerFiltro !== 'todos') vst.gerFiltro = 'todos';
+    if (!vst.gerSel) vst.gerSel = new Set();
+    if (!['recente', 'anterior', 'todos'].includes(vst.gerFiltro)) vst.gerFiltro = 'recente';
+    const eqR = equipeDoFiltro('recente'), eqA = equipeDoFiltro('anterior'), eqT = equipeDoFiltro('todos');
+    const eq = vst.gerFiltro === 'anterior' ? eqA : vst.gerFiltro === 'todos' ? eqT : eqR;
     const todas = [...Mx.pessoas.values()];
-    const daLista = todas.filter(p => vst.gerFiltro === 'todos' || (rec && rec.ids.has(p.id)));
     // Ordem fixa (alfabética, contas especiais no fim): trocar a função não muda a pessoa de lugar
-    const pessoas = daLista.sort((a, b) => (a.especial ? 1 : 0) - (b.especial ? 1 : 0) || a.nome.localeCompare(b.nome));
+    const pessoas = todas.filter(p => eq.ids.has(p.id)).sort((a, b) => (a.especial ? 1 : 0) - (b.especial ? 1 : 0) || a.nome.localeCompare(b.nome));
     const semF = pessoas.filter(p => !p.especial && !Mx.funcoesPorPessoa.has(p.id)).length;
+    [...vst.gerSel].forEach(pid => { if (!eq.ids.has(pid)) vst.gerSel.delete(pid); });
 
     box.replaceChildren(el('div', {class: 'mt-eq-cab'}, el('div', null, el('button', {type: 'button', class: 'sec pd-sm', text: '← Equipe', onclick: () => { vst.gerenciar = false; render(); }}), el('h2', {class: 'mt-h2', text: 'Gerenciar equipe'})),
       el('p', {class: 'sub', style: 'margin:0;max-width:560px', text: 'A primeira função escolhida vale para todo o histórico. Uma mudança depois pede a data de início: os meses antigos continuam com a função antiga. Quem saiu continua no histórico. Avulso: venda de troca de outras lojas (fica fora do ranking e das metas).'})));
 
     // Barra: quem mostrar, pesquisa e limpar funções
-    const selG = el('select', {id: 'mtGerFiltro', title: 'Quem aparece na lista'},
-      rec ? el('option', {value: 'recente', text: 'Equipe de ' + U().mesNome(rec.ano, rec.mes) + ' (planilha mais recente) · ' + rec.ids.size}) : '',
-      el('option', {value: 'todos', text: 'Todas as pessoas do histórico · ' + todas.length}));
-    selG.value = vst.gerFiltro || 'recente';
-    selG.onchange = () => { vst.gerFiltro = selG.value; render(); };
+    const opc = (v, txt, e) => el('option', {value: v, text: txt + (e.qual === 'todos' ? '' : ': ' + rotuloPeriodo(e.ini, e.fim)) + ' · ' + e.ids.size});
+    const selG = el('select', {id: 'mtGerFiltro', title: 'Quem aparece na lista. Ocultar não apaga: vendas, metas e histórico continuam salvos.'},
+      opc('recente', 'Período mais recente', eqR), opc('anterior', 'Período anterior', eqA), opc('todos', 'Todos', eqT));
+    selG.value = vst.gerFiltro;
+    selG.onchange = () => { vst.gerFiltro = selG.value; vst.gerAntigas = false; render(); };
     const busca = el('input', {type: 'search', id: 'mtGerBusca', class: 'tx', placeholder: 'Pesquisar nome…', value: vst.gerBusca || '', autocomplete: 'off', 'aria-label': 'Pesquisar pessoa pelo nome'});
-    const limparTodos = el('button', {type: 'button', class: 'sec', id: 'mtGerLimpar', text: 'Limpar a função de todos', title: 'Tira a função de todas as pessoas desta lista (Online e Venda da loja continuam)', onclick: async () => {
-      const alvo = pessoas.filter(p => !p.especial && Mx.funcoesPorPessoa.has(p.id));
-      if (!alvo.length) return;
-      if (!confirm('Tirar a função de ' + alvo.length + ' pessoa(s) da lista?\n\nO histórico de funções delas também é apagado. As vendas não mudam.')) return;
-      await U().gravar(alvo.flatMap(p => Mx.funcoesPorPessoa.get(p.id).map(f => ({t: 'funcoes_pessoa', del: f.k}))));
-      render();
+    const antigas = el('input', {type: 'checkbox', id: 'mtGerAntigas'}); antigas.checked = !!vst.gerAntigas;
+    antigas.onchange = () => { vst.gerAntigas = antigas.checked; };
+    const limparSel = el('button', {type: 'button', class: 'sec', id: 'mtGerLimparSel', onclick: async () => {
+      const alvo = Mx.planejarLimpeza([...vst.gerSel]).pessoas;
+      if (!alvo.length || !confirm('Limpar a função de ' + alvo.length + (alvo.length === 1 ? ' pessoa' : ' pessoas') + '?\n\nVendas, metas, escala e anotações não mudam. Dá para desfazer logo depois.')) return;
+      await limparFuncoes(alvo);
     }});
-    const contagem = el('span', {class: 'mt-hint'});
+    const limparTodos = el('button', {type: 'button', class: 'sec', id: 'mtGerLimpar', text: 'Limpar de todos', title: 'Tira a função de todas as pessoas que aparecem na lista (Online e Venda da loja continuam)', onclick: async () => {
+      const base = vst.gerAntigas ? todas : linhas.filter(l => !l.tr.hidden).map(l => l.p);
+      const alvo = Mx.planejarLimpeza(base.map(p => p.id)).pessoas;
+      if (!alvo.length) return;
+      if (!confirm('Limpar a função de ' + alvo.length + (alvo.length === 1 ? ' pessoa' : ' pessoas') + '?' + (vst.gerAntigas ? '\n\nInclui as pessoas antigas que não aparecem na lista.' : '\n\nSó quem aparece na lista. As pessoas ocultas não mudam.') + '\nVendas, metas, escala e anotações não mudam. Dá para desfazer logo depois.')) return;
+      await limparFuncoes(alvo);
+    }});
+    const contagem = el('span', {class: 'mt-hint', id: 'mtGerConta'});
     box.append(el('div', {class: 'mt-ger-barra'},
       el('div', null, el('label', {for: 'mtGerFiltro', text: 'Mostrar'}), selG),
       el('div', {class: 'mt-ger-busca'}, el('label', {for: 'mtGerBusca', text: 'Pesquisar'}), el('div', {class: 'mt-lupa'}, busca)),
-      el('div', null, el('label', {text: ' '}), limparTodos),
+      el('div', {class: 'mt-ger-limpar'}, el('label', {text: 'Limpar função'}), el('div', {class: 'acts'}, limparSel, limparTodos),
+        eq.ocultos ? el('label', {class: 'chk mt-ger-ant', for: 'mtGerAntigas'}, antigas, 'incluir as ' + eq.ocultos + ' pessoas antigas') : ''),
       el('div', {class: 'mt-ger-info'}, contagem)));
+    if (eq.aviso) box.append(el('div', {class: 'mt-aviso w', id: 'mtGerAviso'}, rotuloPeriodo(eq.aviso.pedido.ini, eq.aviso.pedido.fim) + ' ainda não tem vendas por pessoa. Mostrando a equipe de ' + rotuloPeriodo(eq.ini, eq.fim) + ' (e quem está na escala).'));
+    if (vst.desfazer) {
+      const d = vst.desfazer;
+      box.append(el('div', {class: 'mt-aviso ok mt-desfazer', role: 'status'}, 'Função limpa de ' + d.n + (d.n === 1 ? ' pessoa' : ' pessoas') + '. ',
+        el('button', {type: 'button', class: 'nlink', id: 'mtGerDesfazer', text: 'Desfazer', onclick: async () => { vst.desfazer = null; await U().gravar(d.ops); render(); }}),
+        el('button', {type: 'button', class: 'fechar-p', 'aria-label': 'Fechar aviso', text: '×', onclick: () => { vst.desfazer = null; render(); }})));
+    }
 
     const pares = Mx.nomesParecidos().filter(([a, b]) => pessoas.includes(a) || pessoas.includes(b));
     if (pares.length) box.append(el('div', {class: 'mt-quadro'}, el('h3', {text: 'Parecem a mesma pessoa'}), el('ul', null, pares.slice(0, 10).map(([a, b]) => el('li', null, nomeCurto(a.nome) + ' e ' + nomeCurto(b.nome) + ' ',
       el('button', {type: 'button', class: 'sec pd-sm', text: 'Unir', onclick: () => unir(b.id, a.id)})))), pares.length > 10 ? el('p', {class: 'mt-hint', text: 'e mais ' + (pares.length - 10) + ' par(es). Una estes primeiro.'}) : ''));
 
     const tb = el('tbody'), linhas = [];
+    const atualizarSel = () => {
+      const n = Mx.planejarLimpeza([...vst.gerSel]).pessoas.length;
+      limparSel.textContent = 'Limpar das selecionadas' + (n ? ' (' + n + ')' : '');
+      limparSel.disabled = !n;
+      if (selTodas) { const vis = linhas.filter(l => !l.tr.hidden && l.chk); selTodas.checked = vis.length > 0 && vis.every(l => l.chk.checked); }
+    };
+    let selTodas = null;
     pessoas.forEach(p => {
       const fs = Mx.funcoesPorPessoa.get(p.id) || [], atual = Mx.funcaoEm(p.id, C.hojeLocal());
       const tdF = el('td', {class: 'l'});
+      let chk = null;
       if (p.especial) tdF.append(el('span', {class: 'pd-tag', text: p.especial}));
       else {
-        const s = el('select', {class: fs.length ? '' : 'mt-semf', title: 'Função da pessoa. "Sem função" limpa a função (e o histórico de funções) desta pessoa'}, [el('option', {value: '', text: 'Sem função'})].concat(C.FUNCOES.map(f => el('option', {value: f, text: f}))));
+        const s = el('select', {class: fs.length ? '' : 'mt-semf', 'aria-label': 'Função de ' + nomeCurto(p.nome), title: 'Função da pessoa. "Sem função" limpa a função desta pessoa (dá para desfazer)'}, [el('option', {value: '', text: 'Sem função'})].concat(C.FUNCOES.map(f => el('option', {value: f, text: f}))));
         s.value = fs.length ? atual : '';
         s.onchange = async () => {
-          if (!s.value) { if (fs.length) { await U().gravar(fs.map(f => ({t: 'funcoes_pessoa', del: f.k}))); vst.mudandoFuncao = null; } render(); return; }
+          if (!s.value) { vst.mudandoFuncao = null; if (fs.length) await limparFuncoes([p.id]); else render(); return; }
           if (!fs.length) { await U().gravar([{t: 'funcoes_pessoa', put: {k: p.id + '|0000-00-00', pessoa_id: p.id, funcao: s.value, data_inicio: '0000-00-00'}}]); render(); }
           else { vst.mudandoFuncao = {pid: p.id, funcao: s.value}; render(); }
         };
-        tdF.append(s);
+        tdF.append(el('div', {class: 'mt-func-l'}, s, fs.length ? el('button', {type: 'button', class: 'sec pd-sm mt-limpar-1', text: 'Limpar', title: 'Volta para "Sem função". Vendas, metas, escala e anotações não mudam.', 'aria-label': 'Limpar a função de ' + nomeCurto(p.nome), onclick: () => limparFuncoes([p.id])}) : ''));
         if (vst.mudandoFuncao && vst.mudandoFuncao.pid === p.id) {
           const h = C.mesDe(C.hojeLocal()), di = el('input', {type: 'date', value: C.isoDe(h.ano, h.mes, 1)});
           s.value = vst.mudandoFuncao.funcao;
@@ -499,6 +541,9 @@
             el('button', {type: 'button', class: 'pd-sm', text: 'Confirmar', onclick: async () => { if (!di.value) return; const f = vst.mudandoFuncao.funcao; vst.mudandoFuncao = null; await U().gravar([{t: 'funcoes_pessoa', put: {k: p.id + '|' + di.value, pessoa_id: p.id, funcao: f, data_inicio: di.value}}]); render(); }}),
             el('button', {type: 'button', class: 'sec pd-sm', text: 'Cancelar', onclick: () => { vst.mudandoFuncao = null; render(); }})));
         }
+        chk = el('input', {type: 'checkbox', class: 'mt-sel', 'aria-label': 'Selecionar ' + nomeCurto(p.nome)});
+        chk.checked = vst.gerSel.has(p.id);
+        chk.onchange = () => { if (chk.checked) vst.gerSel.add(p.id); else vst.gerSel.delete(p.id); atualizarSel(); };
       }
       const hist = fs.length > 1 || (fs[0] && fs[0].data_inicio !== '0000-00-00') ? fs.map(f => f.funcao + (f.data_inicio === '0000-00-00' ? ' (desde o início)' : ' desde ' + C.isoBR(f.data_inicio))).join(' → ') : '';
       const ent = el('input', {type: 'date', value: p.data_entrada_manual || '', title: 'Entrada na loja. Vazio = primeiro dia com venda'}), sai = el('input', {type: 'date', value: p.data_saida || '', title: 'Saiu da loja (o histórico continua)'});
@@ -506,12 +551,12 @@
       sai.onchange = () => U().gravar([{t: 'pessoas', put: Object.assign({}, p, {data_saida: sai.value || null})}]).then(render);
       const selU = el('select', {title: 'Une esta pessoa a outra (nomes diferentes da mesma pessoa)'}, el('option', {value: '', text: '—'}), todas.filter(x => x.id !== p.id && !x.especial).sort((a, b) => a.nome.localeCompare(b.nome)).map(x => el('option', {value: x.id, text: nomeCurto(x.nome)})));
       selU.onchange = () => { if (selU.value) unir(p.id, selU.value); selU.value = ''; };
-      const tr = el('tr', {class: p.data_saida ? 'mt-saiu' : '', 'data-pid': p.id}, el('td', {class: 'l mt-nome'}, nomeCurto(p.nome), (p.outros_nomes || []).length ? el('small', {class: 'mt-hint', text: ' também: ' + p.outros_nomes.join(', ')}) : ''),
+      const tr = el('tr', {class: p.data_saida ? 'mt-saiu' : '', 'data-pid': p.id}, el('td', {class: 'mt-selc'}, chk || ''), el('td', {class: 'l mt-nome'}, nomeCurto(p.nome), (p.outros_nomes || []).length ? el('small', {class: 'mt-hint', text: ' também: ' + p.outros_nomes.join(', ')}) : ''),
         tdF, el('td', {class: 'l mt-hint', text: hist}), el('td', null, p.especial ? '' : ent), el('td', null, p.especial ? '' : sai), el('td', {class: 'l'}, p.especial ? '' : selU));
-      linhas.push({tr, txt: C.nrm([p.nome].concat(p.outros_nomes || []).join(' '))});
+      linhas.push({tr, p, chk, txt: C.nrm([p.nome].concat(p.outros_nomes || []).join(' '))});
       tb.append(tr);
     });
-    const vazio = el('tr', {hidden: true}, el('td', {class: 'l mt-hint', colspan: 6, text: 'Ninguém com esse nome nesta lista. Troque "Mostrar" para "Todas as pessoas do histórico".'}));
+    const vazio = el('tr', {hidden: true}, el('td', {class: 'l mt-hint', colspan: 7, text: vst.gerFiltro === 'todos' ? 'Ninguém com esse nome.' : 'Ninguém com esse nome nesta lista. Troque "Mostrar" para "Todos".'}));
     tb.append(vazio);
     // Pesquisa: filtra na hora, sem redesenhar (a página não sai do lugar)
     const filtrar = () => {
@@ -520,11 +565,16 @@
       let n = 0;
       linhas.forEach(l => { const ok = q.every(t => l.txt.includes(t)); l.tr.hidden = !ok; if (ok) n++; });
       vazio.hidden = n > 0;
-      contagem.textContent = n + ' de ' + pessoas.length + ' pessoa(s)' + (semF ? ' · ' + semF + ' sem função' : '');
+      const base = eq.qual === 'todos' ? pessoas.length + (pessoas.length === 1 ? ' pessoa no histórico' : ' pessoas no histórico')
+        : pessoas.length + (pessoas.length === 1 ? ' pessoa em ' : ' pessoas em ') + rotuloPeriodo(eq.ini, eq.fim) + (eq.ocultos ? ', ' + eq.ocultos + (eq.ocultos === 1 ? ' antiga oculta' : ' antigas ocultas') : '');
+      contagem.textContent = base + (q.length ? ' · ' + n + ' na pesquisa' : '') + (semF ? ' · ' + semF + ' sem função' : '');
+      atualizarSel();
     };
     busca.oninput = filtrar;
+    selTodas = el('input', {type: 'checkbox', id: 'mtGerSelTodas', 'aria-label': 'Selecionar todas as pessoas da lista'});
+    selTodas.onchange = () => { linhas.forEach(l => { if (!l.tr.hidden && l.chk) { l.chk.checked = selTodas.checked; if (selTodas.checked) vst.gerSel.add(l.p.id); else vst.gerSel.delete(l.p.id); } }); atualizarSel(); };
     filtrar();
-    const wrap = el('div', {class: 'wrap mt-ger-wrap'}, el('table', {class: 'mt-tab'}, el('thead', null, el('tr', null, ['Pessoa', 'Função', 'Histórico de funções', 'Entrada', 'Saída', 'Unir com'].map((t, i) => el('th', {class: i < 3 || i === 5 ? 'l' : '', text: t})))), tb));
+    const wrap = el('div', {class: 'wrap mt-ger-wrap'}, el('table', {class: 'mt-tab'}, el('thead', null, el('tr', null, el('th', {class: 'mt-selc'}, selTodas), ['Pessoa', 'Função', 'Histórico de funções', 'Entrada', 'Saída', 'Unir com'].map((t, i) => el('th', {class: i < 3 || i === 5 ? 'l' : '', text: t})))), tb));
     box.append(wrap);
     // Depois de gravar, a página e a tabela voltam exatamente onde estavam
     window.scrollTo(0, y);
@@ -544,8 +594,17 @@
   function renderMetasVend(box, ano, mes) {
     const Mx = M(), fimMes = C.isoDe(ano, mes, C.ultimoDia(ano, mes)), iniMes = C.isoDe(ano, mes, 1);
     const ref = C.mesDe(fimMes < C.hojeLocal() ? fimMes : C.hojeLocal()), dRef = fimMes < C.hojeLocal() ? fimMes : C.hojeLocal() > iniMes ? C.hojeLocal() : iniMes;
-    const vends = [...Mx.pessoas.values()].filter(p => !p.especial && Mx.funcaoEm(p.id, dRef) === 'Vendedor' && (!p.data_saida || p.data_saida >= iniMes)).sort((a, b) => a.nome.localeCompare(b.nome));
+    // Só a equipe do mês (venda ou escala; sem dados ainda, a do último mês com venda) e quem já tem meta nele
+    const eqM = Mx.equipeFiltro('recente', [{ini: iniMes, fim: fimMes}]);
+    const todosV = [...Mx.pessoas.values()].filter(p => !p.especial && Mx.funcaoEm(p.id, dRef) === 'Vendedor' && (!p.data_saida || p.data_saida >= iniMes));
+    const daEquipe = p => eqM.ids.has(p.id) || Mx.meta(ano, mes, 'pessoa', p.id) != null;
+    const antigos = todosV.filter(p => !daEquipe(p)).length;
+    const vends = todosV.filter(p => vst.metasAntigas || daEquipe(p)).sort((a, b) => a.nome.localeCompare(b.nome));
+    const chkAnt = el('input', {type: 'checkbox', id: 'mtMetasAntigas'}); chkAnt.checked = !!vst.metasAntigas;
+    chkAnt.onchange = () => { vst.metasAntigas = chkAnt.checked; renderMetasVend(box, ano, mes); };
     box.replaceChildren(el('h2', {class: 'mt-h2', text: 'Vendedores'}));
+    if (eqM.aviso) box.append(el('p', {class: 'mt-hint', text: U().mesNome(ano, mes) + ' ainda não tem vendas por pessoa: a lista usa a equipe de ' + rotuloPeriodo(eqM.ini, eqM.fim) + ' e quem está na escala.'}));
+    if (antigos) box.append(el('label', {class: 'chk', for: 'mtMetasAntigas'}, chkAnt, 'Mostrar também ' + antigos + (antigos === 1 ? ' vendedor antigo' : ' vendedores antigos') + ' (fora da equipe deste mês)'));
     if (!vends.length) { box.append(el('p', {class: 'sub', style: 'margin:0', text: 'Nenhuma pessoa com a função Vendedor. Classifique a equipe no painel Vendedores › Gerenciar equipe.'})); return; }
     const ant = C.somaMes(ano, mes, -1);
     const linhas = vends.map(p => {

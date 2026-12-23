@@ -416,6 +416,39 @@ with sync_playwright() as pw:
         verdade(page.evaluate("() => Metas._estado().M.funcaoEm('p:velho antigo', '2026-01-01')") == 'Caixa', 'quem não está na lista mantém a função')
     teste('gerenciar equipe: equipe mais recente, pesquisa, limpar função e lista que não pula', gerenciar_lista)
 
+    def gerenciar_limpar():
+        conta = page.inner_text('#mtGerConta')
+        verdade('pessoas em dezembro de 2026, 1 antiga oculta' in conta, conta)
+        verdade('Período anterior: dezembro de 2025' in page.inner_text('#mtGerFiltro'), page.inner_text('#mtGerFiltro'))
+        # Desfazer o "Limpar de todos": todas as funções voltam
+        verdade('Função limpa de' in page.inner_text('#mtVend .mt-desfazer'), 'mostra o Desfazer')
+        page.click('#mtGerDesfazer')
+        page.wait_for_function("() => Metas._estado().M.funcaoEm('p:rita teste', '2026-12-01') === 'Vendedor' && Metas._estado().M.funcaoEm('p:caixa teste', '2026-12-01') === 'Avulso'")
+        # Limpar de uma pessoa: botão na linha, sem pergunta, com Desfazer
+        page.click('#mtVend tr[data-pid="p:rita teste"] .mt-limpar-1')
+        page.wait_for_function("() => !Metas._estado().M.funcoesPorPessoa.has('p:rita teste')")
+        verdade('Função limpa de 1 pessoa' in page.inner_text('#mtVend .mt-desfazer'))
+        page.click('#mtGerDesfazer'); page.wait_for_function("() => Metas._estado().M.funcaoEm('p:rita teste', '2026-12-01') === 'Vendedor'")
+        # Limpar das selecionadas: confirmação com a quantidade
+        verdade(page.is_disabled('#mtGerLimparSel'), 'sem seleção, botão desligado')
+        page.check('#mtVend tr[data-pid="p:rita teste"] .mt-sel'); page.check('#mtVend tr[data-pid="p:caixa teste"] .mt-sel')
+        igual(page.inner_text('#mtGerLimparSel'), 'Limpar das selecionadas (2)')
+        msgs = []
+        page.once('dialog', lambda d: (msgs.append(d.message), d.accept()))
+        page.click('#mtGerLimparSel')
+        page.wait_for_function("() => !Metas._estado().M.funcoesPorPessoa.has('p:rita teste') && !Metas._estado().M.funcoesPorPessoa.has('p:caixa teste')")
+        verdade(msgs and msgs[0].startswith('Limpar a função de 2 pessoas?'), msgs)
+        # Com "incluir as pessoas antigas", o Limpar de todos alcança quem está oculto
+        page.click('#mtGerDesfazer'); page.wait_for_function("() => Metas._estado().M.funcoesPorPessoa.has('p:rita teste')")
+        page.check('#mtGerAntigas')
+        page.once('dialog', lambda d: d.accept())
+        page.click('#mtGerLimpar')
+        page.wait_for_function("() => !Metas._estado().M.funcoesPorPessoa.has('p:velho antigo') && !Metas._estado().M.funcoesPorPessoa.has('p:rita teste')")
+        igual(page.evaluate("() => Metas._estado().M.vendaPessoaDia('p:velho antigo', '2025-12-05')"), 1000, 'a venda da pessoa antiga continua')
+        page.click('#mtVend .mt-desfazer .fechar-p')
+        igual(page.locator('#mtVend .mt-desfazer').count(), 0)
+    teste('gerenciar equipe: contagem, limpar de uma, das selecionadas, de todos com antigas, e desfazer', gerenciar_limpar)
+
     print('\n# Escala e análise (Fase 3)')
 
     def esc_prep():

@@ -93,12 +93,13 @@
     // Nomes desconhecidos: associar
     if (rs.desconhecidos.length) {
       const pessoas = [...Mx.pessoas.values()].filter(p => !p.especial).sort((a, b) => a.nome.localeCompare(b.nome));
-      partes.push(el('div', {class: 'mt-quadro'}, el('h3', {text: 'Nomes que não existem no sistema'}), el('p', {class: 'sub', text: 'Associe cada um a uma pessoa. Sem associar, as linhas desse nome ficam de fora.'}),
+      partes.push(el('div', {class: 'mt-quadro'}, el('h3', {text: 'Nomes que não existem no sistema'}), el('p', {class: 'sub', text: 'Associe cada um a uma pessoa, ou cadastre como pessoa nova (vendedor que ainda não vendeu). Sem associar, as linhas desse nome ficam de fora.'}),
         el('div', {class: 'mt-assoc'}, rs.desconhecidos.map(n => {
           const it = est.itens.find(i => i.nome === n), sug = (it && it.sugestoes) || [];
           const s = el('select', {'data-nome': n, 'aria-label': 'Pessoa para ' + n}, el('option', {value: '', text: 'Associar "' + n + '" a…'}),
             sug.length ? el('optgroup', {label: 'Parecidos'}, sug.map(id => el('option', {value: id, text: nomeCurto(Mx.pessoas.get(id).nome)}))) : '',
-            el('optgroup', {label: 'Todas as pessoas'}, pessoas.map(p => el('option', {value: p.id, text: nomeCurto(p.nome)}))));
+            el('optgroup', {label: 'Todas as pessoas'}, pessoas.map(p => el('option', {value: p.id, text: nomeCurto(p.nome)}))),
+            el('optgroup', {label: 'Ainda não vendeu'}, el('option', {value: E.NOVA, text: 'Pessoa nova: cadastrar "' + n + '"'})));
           s.onchange = () => { if (s.value) { est.assoc.set(C.nrm(n), s.value); desenharPrevia(); } };
           return el('label', {class: 'mt-assoc-l'}, el('span', {text: n}), s);
         }))));

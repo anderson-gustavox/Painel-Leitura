@@ -616,5 +616,88 @@ teste('conferência: soma dos dias contra a planilha do mês inteiro (loja, vend
   igual(c.itens.find(x => x.tipo === 'pessoas').diferencas, [{nome: 'ZE', planilha: 18000, dias: 18500}]);
 });
 
+// =====================================================================
+secao('Equipe por período e limpar função (próxima fase, Parte A)');
+const aplicar = (H, ops) => ops.forEach(o => { if (o.del) H.dados[o.t] = (H.dados[o.t] || []).filter(r => r.k !== o.del); else H.put(o.t, o.put); });
+const DEZ26 = {ini: '2026-12-01', fim: '2026-12-31'}, DEZ25 = {ini: '2025-12-01', fim: '2025-12-31'}, NOV26 = {ini: '2026-11-01', fim: '2026-11-30'};
+const nomesEq = (M, e) => [...e.ids].map(id => M.pessoas.get(id).nome).sort();
+
+teste('importar 2026 antes de 2025: o período mais recente continua sendo 2026', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-02', {'NOVA DE 2026': 5000, 'FICOU NA LOJA': 5000}]]);
+  equipeDias(H, [['2025-12-03', {'SAIU EM 2025': 4000, 'FICOU NA LOJA': 4000}]]);
+  const M = EM(H);
+  const r = M.equipeFiltro('recente', [DEZ25, DEZ26]), a = M.equipeFiltro('anterior', [DEZ26, DEZ25]);
+  igual(nomesEq(M, r), ['FICOU NA LOJA', 'NOVA DE 2026']);
+  igual(r.ocultos, 1, 'uma antiga oculta');
+  igual(nomesEq(M, a), ['FICOU NA LOJA', 'SAIU EM 2025'], 'período anterior = o comparado');
+  igual(M.equipeFiltro('todos', [DEZ26, DEZ25]).ids.size, 3);
+});
+teste('novembro x dezembro de 2026: mostra a equipe de dezembro', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-05', {'SO DEZEMBRO': 5000}], ['2026-11-05', {'SO NOVEMBRO': 5000}]]);
+  const M = EM(H);
+  igual(nomesEq(M, M.equipeFiltro('recente', [NOV26, DEZ26])), ['SO DEZEMBRO']);
+  igual(nomesEq(M, M.equipeFiltro('recente', [DEZ26, NOV26])), ['SO DEZEMBRO'], 'a ordem não importa');
+});
+teste('pessoa antiga oculta: vendas e histórico continuam iguais', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2025-12-03', {'ANTIGA PESSOA': 4000, 'ATUAL PESSOA': 1000}], ['2026-12-03', {'ATUAL PESSOA': 3000}]]);
+  funcao(H, 'ANTIGA PESSOA', 'Vendedor');
+  const M = EM(H), antes = M.vendedorMes(pid('ANTIGA PESSOA'), 2025, 12).realizado;
+  verdade(!M.equipeFiltro('recente', [DEZ26, DEZ25]).ids.has(pid('ANTIGA PESSOA')), 'oculta no período recente');
+  igual(M.vendedorMes(pid('ANTIGA PESSOA'), 2025, 12).realizado, antes);
+  igual(antes, 4000);
+  igual(M.funcaoEm(pid('ANTIGA PESSOA'), '2025-12-03'), 'Vendedor');
+  igual(M.semFuncao(M.equipeFiltro('recente', [DEZ26]).ids).map(p => p.nome), ['ATUAL PESSOA'], 'aviso de sem função conta só a equipe atual');
+});
+teste('vendedor novo, na escala e sem venda: aparece na lista', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-02', {'VETERANA LOJA': 5000}]]);
+  const txt = CAB + '04/12/2026;NOVATO DA SILVA;Loja;Dia todo;\n05/12/2026;NOVATO DA SILVA;Mezanino;Dia todo;';
+  const sem = escala(H, txt);
+  igual(sem.registros.length, 0, 'sem associar, nome desconhecido fica de fora');
+  const pl = escala(H, txt, {assoc: new Map([[C.nrm('NOVATO DA SILVA'), Es.NOVA]])});
+  igual(pl.registros.length, 2);
+  igual(pl.pessoasNovas.map(p => p.nome), ['NOVATO DA SILVA']);
+  aplicar(H, Es.operacoes(pl, EM(H)));
+  const M = EM(H), e = M.equipeFiltro('recente', [DEZ26, DEZ25]);
+  igual(nomesEq(M, e), ['NOVATO DA SILVA', 'VETERANA LOJA']);
+  verdade(!e.aviso, 'dezembro tem venda: sem aviso');
+});
+teste('período sem venda por pessoa: usa o último que tiver e avisa', () => {
+  const H = historico('2027-01-03');
+  equipeDias(H, [['2026-12-02', {'EQUIPE DEZEMBRO': 5000}], ['2026-11-02', {'EQUIPE NOVEMBRO': 5000}]]);
+  const M = EM(H), jan = {ini: '2027-01-01', fim: '2027-01-31'};
+  const e = M.equipeFiltro('recente', [jan, {ini: '2026-01-02', fim: '2026-02-01'}]);
+  igual(nomesEq(M, e), ['EQUIPE DEZEMBRO']);
+  igual([e.aviso.pedido.ini, e.ini, e.fim], ['2027-01-01', '2026-12-01', '2026-12-31']);
+});
+teste('limpar todos e desfazer: todas as funções voltam (com as datas de início)', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2026-12-02', {'PESSOA UM': 5000, 'PESSOA DOIS': 5000, 'VENDEDOR PONTOCOM': 100}]]);
+  funcao(H, 'PESSOA UM', 'Auxiliar'); funcao(H, 'PESSOA UM', 'Vendedor', '2026-06-01'); funcao(H, 'PESSOA DOIS', 'Caixa');
+  const antes = JSON.stringify(H.dados.funcoes_pessoa.slice().sort((a, b) => a.k < b.k ? -1 : 1));
+  const vendasAntes = JSON.stringify(H.dados.vendas_pessoa_dia || H.dados.pessoa_dia || null);
+  const M = EM(H), pl = M.planejarLimpeza([...M.pessoas.keys()]);
+  igual(pl.pessoas.length, 2, 'conta Online (automática) não é limpa');
+  aplicar(H, pl.ops);
+  const M2 = EM(H);
+  igual([M2.funcaoEm(pid('PESSOA UM'), '2026-12-02'), M2.funcaoEm(pid('PESSOA DOIS'), '2026-12-02'), M2.funcaoEm(pid('VENDEDOR PONTOCOM'), '2026-12-02')], ['Sem função', 'Sem função', 'Online']);
+  igual(M2.vendedorMes(pid('PESSOA UM'), 2026, 12).realizado, 5000, 'vendas não mudam');
+  aplicar(H, pl.desfazer);
+  igual(JSON.stringify(H.dados.funcoes_pessoa.slice().sort((a, b) => a.k < b.k ? -1 : 1)), antes);
+  igual(JSON.stringify(H.dados.vendas_pessoa_dia || H.dados.pessoa_dia || null), vendasAntes);
+});
+teste('limpar todos com filtro ativo: pessoas ocultas não mudam', () => {
+  const H = historico('2026-12-20');
+  equipeDias(H, [['2025-12-03', {'OCULTA ANTIGA': 4000}], ['2026-12-03', {'VISIVEL ATUAL': 3000}]]);
+  funcao(H, 'OCULTA ANTIGA', 'Vendedor'); funcao(H, 'VISIVEL ATUAL', 'Vendedor');
+  const M = EM(H), vis = M.equipeFiltro('recente', [DEZ26, DEZ25]);
+  aplicar(H, M.planejarLimpeza([...vis.ids]).ops);
+  const M2 = EM(H);
+  igual([M2.funcaoEm(pid('VISIVEL ATUAL'), '2026-12-03'), M2.funcaoEm(pid('OCULTA ANTIGA'), '2026-12-03')], ['Sem função', 'Vendedor']);
+});
+
 console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');
 process.exit(falhas ? 1 : 0);

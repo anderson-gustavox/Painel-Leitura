@@ -39,7 +39,8 @@
       for (const x of fs) if (x.data_inicio <= d) f = x.funcao;
       return f;
     };
-    M.semFuncao = () => [...M.pessoas.values()].filter(p => !M.funcoesPorPessoa.has(p.id));
+    // ids (opcional): só quem está nesse conjunto (ex.: a equipe do período mais recente)
+    M.semFuncao = ids => [...M.pessoas.values()].filter(p => !M.funcoesPorPessoa.has(p.id) && (!ids || ids.has(p.id)));
 
     // Equipe do período mais recente: o mês da venda por pessoa mais nova (dia ou total de período).
     // Ex.: com dezembro de 2025 e dezembro de 2026 importados, vale dezembro de 2026.
@@ -53,6 +54,55 @@
       M.periodosPessoa.forEach(p => { if (p.ini <= fim && p.fim >= ini) p.valores.forEach((_, pid) => ids.add(pid)); });
       [...ids].forEach(pid => { const s = M.saida(pid); if (s && s < ini) ids.delete(pid); });
       return {ano, mes, ini, fim, ids};
+    };
+
+    // ----- Equipe por período (Gerenciar equipe, cadastro de metas, avisos de "Sem função") -----
+    // Quem vendeu (planilha de um dia ou de vários dias) ou está na escala entre ini e fim.
+    // Quem saiu antes do período fica de fora. Ocultar não apaga nada.
+    M.idsDoPeriodo = (ini, fim) => {
+      const ids = new Set(); let comVenda = false;
+      M.pessoaDia.forEach(r => { if (r.data >= ini && r.data <= fim) { ids.add(r.pessoa_id); comVenda = true; } });
+      M.periodosPessoa.forEach(p => { if (p.ini <= fim && p.fim >= ini) { p.valores.forEach((_, pid) => ids.add(pid)); comVenda = true; } });
+      M.escala.forEach(e => { if (e.data >= ini && e.data <= fim) ids.add(e.pessoa_id); });
+      [...ids].forEach(pid => { const s = M.saida(pid); if (!M.pessoas.has(pid) || (s && s < ini)) ids.delete(pid); });
+      return {ids, comVenda};
+    };
+    // Última data com venda por pessoa até 'ate' (ou em todo o histórico)
+    M.ultimaVendaPessoa = ate => {
+      let ult = '';
+      M.pessoaDia.forEach(r => { if (r.data > ult && (!ate || r.data <= ate)) ult = r.data; });
+      M.periodosPessoa.forEach(p => { const f = ate && p.fim > ate ? (p.ini <= ate ? ate : '') : p.fim; if (f > ult) ult = f; });
+      return ult;
+    };
+    // periodos: os períodos da comparação aberta, em qualquer ordem ([{ini, fim}, ...]).
+    // O mais recente é o de data final mais nova (a ordem de importação não importa).
+    // qual: 'recente' | 'anterior' | 'todos'. Sem venda por pessoa no período pedido, usa o último mês
+    // que tiver e avisa (quem está na escala do período pedido continua entrando).
+    M.equipeFiltro = (qual, periodos) => {
+      const todos = [...M.pessoas.values()].map(p => p.id);
+      const ord = (periodos || []).filter(p => p && p.ini && p.fim).slice().sort((a, b) => a.fim < b.fim ? 1 : a.fim > b.fim ? -1 : 0);
+      if (qual === 'todos' || !ord.length) return {qual: 'todos', ids: new Set(todos), ocultos: 0, total: todos.length};
+      const pedido = qual === 'anterior' ? (ord[1] || ord[0]) : ord[0];
+      let {ids, comVenda} = M.idsDoPeriodo(pedido.ini, pedido.fim), usado = pedido, aviso = null;
+      if (!comVenda) {
+        const ult = M.ultimaVendaPessoa(pedido.fim) || M.ultimaVendaPessoa();
+        if (ult) {
+          const {ano, mes} = C.mesDe(ult);
+          usado = {ini: isoDe(ano, mes, 1), fim: isoDe(ano, mes, ultimoDia(ano, mes))};
+          const r = M.idsDoPeriodo(usado.ini, usado.fim);
+          ids.forEach(pid => r.ids.add(pid)); ids = r.ids;
+          aviso = {pedido, usado};
+        }
+      }
+      return {qual, ini: usado.ini, fim: usado.fim, pedido, ids, aviso, ocultos: todos.length - ids.size, total: todos.length};
+    };
+
+    // Limpar função: a pessoa volta para "Sem função". Vendas, metas, escala e anotações não mudam.
+    // Devolve as operações e as do "Desfazer" (as funções exatamente como estavam, com as datas de início).
+    M.planejarLimpeza = pids => {
+      const alvo = [...new Set(pids)].filter(pid => M.pessoas.has(pid) && !M.pessoas.get(pid).especial && (M.funcoesPorPessoa.get(pid) || []).length);
+      const recs = alvo.flatMap(pid => M.funcoesPorPessoa.get(pid));
+      return {pessoas: alvo, ops: recs.map(r => ({t: 'funcoes_pessoa', del: r.k})), desfazer: recs.map(r => ({t: 'funcoes_pessoa', put: Object.assign({}, r)}))};
     };
 
     // Entrada: a marcada à mão, ou o primeiro dia com venda diária, ou o início da primeira planilha.

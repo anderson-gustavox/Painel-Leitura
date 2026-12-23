@@ -142,6 +142,17 @@
     return {ini: C.isoDe(st.ano, st.mes, 1), fim: C.isoDe(st.ano, st.mes, C.ultimoDia(st.ano, st.mes)), modo: st.modo, mes: {ano: st.ano, mes: st.mes}};
   }
 
+  // Períodos da comparação aberta: o do calendário e o comparado (ano anterior)
+  function periodos() {
+    const p = periodoAtual();
+    // mês inteiro: a equipe comparada é a do mesmo mês do ano anterior (o mês todo, não os 364 dias)
+    if (p.mes) { const a = p.mes.ano - 1, m = p.mes.mes; return [{ini: p.ini, fim: p.fim}, {ini: C.isoDe(a, m, 1), fim: C.isoDe(a, m, C.ultimoDia(a, m))}]; }
+    return [{ini: p.ini, fim: p.fim}, {ini: C.equivalente(p.ini, p.modo), fim: C.equivalente(p.fim, p.modo)}];
+  }
+  const equipeRecente = () => M.equipeFiltro('recente', periodos());
+  const semFuncaoRecente = () => M.semFuncao(equipeRecente().ids).filter(p => !p.especial).length;
+  const rotuloEquipe = () => { const e = equipeRecente(); return e.ini ? (e.ini.slice(8) === '01' && e.fim === C.isoDe(+e.ini.slice(0, 4), +e.ini.slice(5, 7), C.ultimoDia(+e.ini.slice(0, 4), +e.ini.slice(5, 7))) ? mesNome(+e.ini.slice(0, 4), +e.ini.slice(5, 7)) : C.isoBR(e.ini) + ' a ' + C.isoBR(e.fim)) : 'todo o histórico'; };
+
   function renderCal() {
     erro('');
     $('mtMes').value = mesInput(st.ano, st.mes);
@@ -697,7 +708,7 @@
     r.replaceChildren(el('h2', {class: 'mt-h2', text: 'Resultado da importação'}),
       el('p', {text: ok.length + ' arquivo(s) entraram.' + (falhas.length ? ' ' + falhas.length + ' ficaram de fora.' : '')}),
       falhas.length ? el('ul', {class: 'mt-lista'}, falhas.map(([a, m]) => el('li', null, el('b', {text: a}), ': ' + m))) : '',
-      M.semFuncao().filter(p => !p.especial).length ? el('p', {class: 'err', text: M.semFuncao().filter(p => !p.especial).length + ' pessoa(s) sem função. Classifique em Calendário › Vendedores › Gerenciar equipe (vale para as próximas importações).'}) : '',
+      semFuncaoRecente() ? el('p', {class: 'err', text: semFuncaoRecente() + ' pessoa(s) sem função na equipe de ' + rotuloEquipe() + '. Classifique em Calendário › Vendedores › Gerenciar equipe (vale para as próximas importações).'}) : '',
       meses.size ? el('p', {class: faltam.length ? 'err' : 'hint', text: faltam.length ? 'Dias que ainda faltam nesses meses: ' + C.textoIntervalos(faltam) + '.' : 'Nenhum dia faltando nesses meses até ontem.'}) : '');
     replanejar();
     renderHist();
@@ -941,5 +952,5 @@
   }
 
   window.Metas = {abrir, _estado: () => ({st, M})};
-  window.MetasUI = {el, getM: () => M, gravar, recarregar, semAnim, st, mesNome, renderMetas: () => renderMetas(), renderCal: () => renderCal(), marcarRota, irPara, abrirFiltro};
+  window.MetasUI = {el, getM: () => M, periodos, gravar, recarregar, semAnim, st, mesNome, renderMetas: () => renderMetas(), renderCal: () => renderCal(), marcarRota, irPara, abrirFiltro};
 })();
