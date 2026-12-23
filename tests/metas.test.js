@@ -406,6 +406,9 @@ teste('nomes parecidos: sugere só os prováveis; unir soma o dia repetido e gua
   equipeDias(H, [['2026-12-01', {'PEDRO HENRIQUE SILVA': 10000, 'PEDRO HENRIQUE TAVARES': 2000, 'ANA KARLA SOUZA': 3000, 'ANA KAROLINE LIMA': 4000}]]);
   const M = EM(H);
   igual(M.nomesParecidos().map(([a, b]) => [a.nome, b.nome].sort().join(' + ')), ['PEDRO HENRIQUE SILVA + PEDRO HENRIQUE TAVARES']);
+  const H2 = historico('2026-12-20');
+  equipeDias(H2, [['2026-12-01', {'EXTRA 01': 100, 'EXTRA 02': 100, 'JOSE': 100, 'JOSE CARLOS': 100}]]);
+  igual(EM(H2).nomesParecidos().length, 0, 'só o primeiro nome em comum não basta');
   const ops = M.planejarUniao(pid('PEDRO HENRIQUE TAVARES'), pid('PEDRO HENRIQUE SILVA'), H.dados);
   ops.forEach(o => { if (o.del) H.dados[o.t] = (H.dados[o.t] || []).filter(r => r.k !== o.del); else H.put(o.t, o.put); });
   const M2 = EM(H);

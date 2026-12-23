@@ -382,17 +382,33 @@ with sync_playwright() as pw:
         igual(nomes(), ['Rita Teste'], 'pesquisa filtra na hora')
         page.fill('#mtGerBusca', 'ninguem assim'); verdade(page.is_visible('#mtVend tbody tr:not([data-pid])'), 'aviso de nenhum nome')
         page.fill('#mtGerBusca', '')
-        # trocar a função não leva a lista de volta para o topo nem muda a pessoa de lugar
-        page.set_viewport_size({'width': 1280, 'height': 420})
-        linha = page.locator('#mtVend tr[data-pid="p:caixa teste"]'); linha.scroll_into_view_if_needed()
-        y0 = page.evaluate('scrollY'); t0 = linha.bounding_box()['y']
-        linha.locator('select').first.select_option('')
-        page.wait_for_function("() => !Metas._estado().M.funcoesPorPessoa.has('p:caixa teste')")
+        # trocar a função não leva a lista (que tem rolagem própria) de volta para o topo nem muda a pessoa de lugar
+        page.evaluate("""async () => { const ops = [];
+          for (let i = 0; i < 40; i++) { const id = 'p:extra ' + String(i).padStart(2, '0'), d = '2026-12-0' + (1 + i % 9);
+            ops.push({t: 'pessoas', put: {k: id, id, nome: 'EXTRA ' + String(i).padStart(2, '0'), outros_nomes: [], data_entrada: d, especial: ''}},
+                     {t: 'vendas_pessoa', put: {k: d + '|' + id, data: d, pessoa_id: id, valor: 100, fonte: 'pessoa'}}); }
+          await MetasUI.gravar(ops); MetasVend.render(); }""")
+        page.set_viewport_size({'width': 1280, 'height': 600})
+        wrap = '#mtVend .mt-ger-wrap'
+        verdade(page.eval_on_selector(wrap, 'w => w.scrollHeight > w.clientHeight + 200'), 'a tabela tem rolagem própria')
+        linha = page.locator('#mtVend tr[data-pid="p:extra 30"]')
+        page.eval_on_selector(wrap, "w => { const tr = w.querySelector('tr[data-pid=\\'p:extra 30\\']'); w.scrollTop = tr.offsetTop - 120; }")
+        linha.scroll_into_view_if_needed()
+        y0 = page.evaluate('scrollY'); r0 = page.eval_on_selector(wrap, 'w => w.scrollTop'); t0 = linha.bounding_box()['y']
+        verdade(r0 > 300, 'tabela rolada para baixo: %r' % r0)
+        linha.locator('select').first.select_option('Caixa')
+        page.wait_for_function("() => Metas._estado().M.funcaoEm('p:extra 30', '2026-12-01') === 'Caixa'")
+        page.wait_for_timeout(200)
+        igual(page.eval_on_selector(wrap, 'w => w.scrollTop'), r0, 'a tabela não volta para o topo')
         igual(page.evaluate('scrollY'), y0, 'a página não sai do lugar')
-        igual(round(page.locator('#mtVend tr[data-pid="p:caixa teste"]').bounding_box()['y']), round(t0), 'a pessoa continua no mesmo lugar')
+        igual(round(page.locator('#mtVend tr[data-pid="p:extra 30"]').bounding_box()['y']), round(t0), 'a pessoa continua no mesmo lugar')
+        page.locator('#mtVend tr[data-pid="p:extra 30"] select').first.select_option('')
+        page.wait_for_function("() => !Metas._estado().M.funcoesPorPessoa.has('p:extra 30')")
+        page.wait_for_timeout(200)
+        igual(page.eval_on_selector(wrap, 'w => w.scrollTop'), r0, 'limpar a função também não sobe a lista')
         page.locator('#mtVend tr[data-pid="p:caixa teste"] select').first.select_option('Avulso')
+        page.click('#mtVend tr[data-pid="p:caixa teste"] .mt-muda button:has-text("Confirmar")')
         page.wait_for_function("() => Metas._estado().M.funcaoEm('p:caixa teste', '2026-12-01') === 'Avulso'")
-        igual(page.evaluate('scrollY'), y0, 'continua no lugar depois de escolher a função')
         page.set_viewport_size({'width': 1280, 'height': 900})
         page.once('dialog', lambda d: d.accept())
         page.click('#mtGerLimpar')

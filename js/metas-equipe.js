@@ -279,7 +279,7 @@
       const ps = [...M.pessoas.values()].filter(p => !p.especial), pares = [];
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
         const a = tk(ps[i].nome), b = tk(ps[j].nome);
-        if (!a.length || !b.length || a[0] !== b[0]) continue;
+        if (a.length < 2 || b.length < 2 || a[0] !== b[0]) continue; // só o primeiro nome não basta
         const com = a.filter(t => b.includes(t)).length, menor = Math.min(a.length, b.length);
         if (com === menor || (a[1] && a[1] === b[1])) pares.push([ps[i], ps[j]]);
       }

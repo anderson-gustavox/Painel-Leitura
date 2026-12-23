@@ -428,6 +428,7 @@
   // ===================== Gerenciar equipe =====================
   function renderGerenciar(box) {
     const Mx = M(), y = window.scrollY, foco = document.activeElement && document.activeElement.id === 'mtGerBusca';
+    const w0 = box.querySelector('.mt-ger-wrap'), rolagem = w0 ? [w0.scrollTop, w0.scrollLeft] : null; // a tabela tem rolagem própria
     const rec = Mx.equipeRecente();
     if (!rec && vst.gerFiltro !== 'todos') vst.gerFiltro = 'todos';
     const todas = [...Mx.pessoas.values()];
@@ -461,8 +462,8 @@
       el('div', {class: 'mt-ger-info'}, contagem)));
 
     const pares = Mx.nomesParecidos().filter(([a, b]) => pessoas.includes(a) || pessoas.includes(b));
-    if (pares.length) box.append(el('div', {class: 'mt-quadro'}, el('h3', {text: 'Parecem a mesma pessoa'}), el('ul', null, pares.map(([a, b]) => el('li', null, nomeCurto(a.nome) + ' e ' + nomeCurto(b.nome) + ' ',
-      el('button', {type: 'button', class: 'sec pd-sm', text: 'Unir', onclick: () => unir(b.id, a.id)}))))));
+    if (pares.length) box.append(el('div', {class: 'mt-quadro'}, el('h3', {text: 'Parecem a mesma pessoa'}), el('ul', null, pares.slice(0, 10).map(([a, b]) => el('li', null, nomeCurto(a.nome) + ' e ' + nomeCurto(b.nome) + ' ',
+      el('button', {type: 'button', class: 'sec pd-sm', text: 'Unir', onclick: () => unir(b.id, a.id)})))), pares.length > 10 ? el('p', {class: 'mt-hint', text: 'e mais ' + (pares.length - 10) + ' par(es). Una estes primeiro.'}) : ''));
 
     const tb = el('tbody'), linhas = [];
     pessoas.forEach(p => {
@@ -510,9 +511,11 @@
     };
     busca.oninput = filtrar;
     filtrar();
-    box.append(el('div', {class: 'wrap'}, el('table', {class: 'mt-tab'}, el('thead', null, el('tr', null, ['Pessoa', 'Função', 'Histórico de funções', 'Entrada', 'Saída', 'Unir com'].map((t, i) => el('th', {class: i < 3 || i === 5 ? 'l' : '', text: t})))), tb)));
-    // Depois de gravar, a lista volta exatamente onde estava
+    const wrap = el('div', {class: 'wrap mt-ger-wrap'}, el('table', {class: 'mt-tab'}, el('thead', null, el('tr', null, ['Pessoa', 'Função', 'Histórico de funções', 'Entrada', 'Saída', 'Unir com'].map((t, i) => el('th', {class: i < 3 || i === 5 ? 'l' : '', text: t})))), tb));
+    box.append(wrap);
+    // Depois de gravar, a página e a tabela voltam exatamente onde estavam
     window.scrollTo(0, y);
+    if (rolagem) { wrap.scrollTop = rolagem[0]; wrap.scrollLeft = rolagem[1]; }
     if (foco) { busca.focus(); busca.setSelectionRange(busca.value.length, busca.value.length); }
   }
 
