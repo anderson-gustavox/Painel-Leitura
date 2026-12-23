@@ -5,7 +5,7 @@
   const C = typeof module !== 'undefined' && module.exports ? require('./metas-core.js') : raiz.MetasCore;
   const {nrm, addDias, diasDoMes, diasEntre, equivalente, mesDe, isoDe, pad, compararDia, COMPARAVEL, distribuir, diaSemana} = C;
 
-  const CONFIG_PADRAO = {limiteEmRisco: 0.9, minimoDias: 5, fechadosFixos: ['12-25', '01-01'], animacoes: true};
+  const CONFIG_PADRAO = {limiteEmRisco: 0.9, minimoDias: 5, fechadosFixos: ['12-25', '01-01'], animacoes: true, limiteForaPadrao: 0.4};
   const kMeta = (ano, mes, tipo, item) => ano + '-' + pad(mes) + '|' + tipo + '|' + item;
 
   function criarModelo(dados, opts) {
@@ -121,6 +121,70 @@
       return new Map(dias.map((d, i) => [d, v[i]]));
     };
 
+    // ----- Datas especiais (só informação: o acumulado continua dia da semana com dia da semana) -----
+    M.especiaisPorData = new Map();
+    M.datasEspeciais.forEach(r => { (M.especiaisPorData.get(r.data) || M.especiaisPorData.set(r.data, []).get(r.data)).push(r); });
+    M.especial = d => M.especiaisPorData.get(d) || null;
+    // A mesma data especial (pelo nome) no ano anterior, se estiver cadastrada
+    M.especialAnterior = r => M.datasEspeciais.find(x => nrm(x.nome) === nrm(r.nome) && +x.data.slice(0, 4) === +r.data.slice(0, 4) - 1) || null;
+    M.comparacaoEspecial = (d, f) => {
+      const es = M.especial(d);
+      if (!es) return null;
+      const r = [];
+      es.forEach(x => {
+        const ant = M.especialAnterior(x);
+        if (!ant) { r.push({nome: x.nome, semAnterior: true}); return; }
+        const v = M.valor(d, f), vA = M.valor(ant.data, f);
+        r.push({nome: x.nome, data: ant.data, v, vA, cmp: compararDia({valor: v, estado: M.estado(d)}, {valor: vA, estado: M.estado(ant.data)}, false)});
+      });
+      return r;
+    };
+
+    // ----- Dia fora do padrão: longe da mediana do mesmo dia da semana nas semanas anteriores -----
+    M.foraDoPadrao = (d, f) => {
+      const v = M.valor(d, f);
+      if (v == null || M.estado(d) !== 'normal') return null;
+      const ref = [];
+      for (let k = 1; k <= 8 && ref.length < 6; k++) {
+        const x = addDias(d, -7 * k);
+        if (M.estado(x) !== 'normal') continue;
+        const vx = M.valor(x, f);
+        if (vx != null && vx > 0) ref.push(vx);
+      }
+      if (ref.length < 3) return null;
+      const o = ref.slice().sort((a, b) => a - b), med = o.length % 2 ? o[(o.length - 1) / 2] : (o[o.length / 2 - 1] + o[o.length / 2]) / 2;
+      const variacao = (v - med) / med;
+      if (Math.abs(variacao) < (M.config.limiteForaPadrao || 0.4)) return null;
+      return {ref: Math.round(med), n: ref.length, variacao, acima: variacao > 0};
+    };
+
+    // ----- Conferência: soma dos dias contra o total da planilha do período inteiro -----
+    // Para cada planilha de vários dias da loja toda: a loja (sempre), e vendedores e categorias quando há a venda de todos os dias.
+    M.conferencias = (ini, fim) => {
+      const diasPessoa = new Set();
+      M.pessoaDia.forEach(r => { if ((r.fonte || 'loja') === 'loja') diasPessoa.add(r.data); });
+      const out = [];
+      M.importacoes.filter(i => i.recorte === 'loja' && i.data_inicio < i.data_fim && (!ini || (i.data_inicio <= fim && i.data_fim >= ini))).forEach(imp => {
+        const ds = diasEntre(imp.data_inicio, imp.data_fim).filter(d => M.estado(d) !== 'fechada');
+        const c = {imp, ini: imp.data_inicio, fim: imp.data_fim, itens: []};
+        const somaLoja = ds.reduce((s, d) => s + (M.valor(d, {tipo: 'loja'}) || 0), 0), faltam = ds.filter(d => !M.loja.has(d));
+        if (imp.total != null) c.itens.push({tipo: 'loja', nome: 'Venda da loja', planilha: imp.total, dias: somaLoja, completo: !faltam.length, faltam});
+        const tot = tipo => [...M.totais.values()].filter(r => r.tipo === tipo && r.data_inicio === imp.data_inicio && r.data_fim === imp.data_fim);
+        if (ds.every(d => diasPessoa.has(d))) {
+          const difs = tot('pessoa').map(r => { let s = 0; ds.forEach(d => { const x = M.pessoaDia.get(d + '|' + r.item_id); if (x) s += x.valor; }); return {nome: (M.pessoas.get(r.item_id) || {nome: r.item_id}).nome, planilha: r.valor, dias: s}; });
+          c.itens.push({tipo: 'pessoas', nome: 'Vendedores', conferidos: difs.length, diferencas: difs.filter(x => x.planilha !== x.dias)});
+        } else c.itens.push({tipo: 'pessoas', nome: 'Vendedores', semDiario: ds.filter(d => !diasPessoa.has(d)).length});
+        if (ds.every(d => M.catPorData.has(d))) {
+          const difs = tot('categoria').map(r => { let s = 0; ds.forEach(d => { const x = M.catDia.get(d + '|' + r.item_id); if (x) s += x.valor; }); return {nome: (M.categorias.get(r.item_id) || {nome: r.item_id}).nome, planilha: r.valor, dias: s}; });
+          c.itens.push({tipo: 'categorias', nome: 'Categorias', conferidos: difs.length, diferencas: difs.filter(x => x.planilha !== x.dias)});
+        } else c.itens.push({tipo: 'categorias', nome: 'Categorias', semDiario: ds.filter(d => !M.catPorData.has(d)).length});
+        c.ok = c.itens.every(x => x.tipo === 'loja' ? x.completo && x.planilha === x.dias : x.semDiario != null || !x.diferencas.length);
+        c.conferivel = c.itens.some(x => x.tipo !== 'loja' && x.semDiario == null) || c.itens.some(x => x.tipo === 'loja' && x.planilha !== x.dias);
+        out.push(c);
+      });
+      return out;
+    };
+
     // ----- Análise de um período -----
     // p: {ini, fim, f, modo: 'semana'|'data'|número de dias, mes: {ano, mes} (modo mês) ou null}
     M.analisar = p => {
@@ -134,7 +198,8 @@
         const loja = M.valor(d, {tipo: 'loja'}), cs = M.catPorData.get(d);
         const somaCat = cs ? cs.reduce((s, r) => s + r.valor, 0) : null;
         return {d, e, est, estE, v, vE, cmp, foraDoMes: !dentro(e), anot: M.anotacoes.get(d) || null,
-          divergeCategorias: somaCat != null && loja != null && somaCat !== loja ? {categorias: somaCat, loja} : null};
+          divergeCategorias: somaCat != null && loja != null && somaCat !== loja ? {categorias: somaCat, loja} : null,
+          esp: M.especial(d), espE: M.especial(e), espComp: M.comparacaoEspecial(d, f), fora: M.foraDoPadrao(d, f)};
       });
 
       // Acumulado: só dias já importados (e fechados) contra os dias equivalentes.

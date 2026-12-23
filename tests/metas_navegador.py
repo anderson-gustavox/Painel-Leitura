@@ -416,6 +416,190 @@ with sync_playwright() as pw:
         verdade(page.evaluate("() => Metas._estado().M.funcaoEm('p:velho antigo', '2026-01-01')") == 'Caixa', 'quem não está na lista mantém a função')
     teste('gerenciar equipe: equipe mais recente, pesquisa, limpar função e lista que não pula', gerenciar_lista)
 
+    print('\n# Escala e análise (Fase 3)')
+
+    def esc_prep():
+        page.evaluate("""async () => { const f = (n, x) => ({t: 'funcoes_pessoa', put: {k: 'p:' + n + '|0000-00-00', pessoa_id: 'p:' + n, funcao: x, data_inicio: '0000-00-00'}});
+          await MetasUI.gravar([f('pedro henrique silva', 'Vendedor'), f('rita teste', 'Vendedor')]); }""")
+        page.click('.mt-abas button[data-aba=imp]'); page.click('#mtImpEscala'); page.wait_for_selector('#mtEscModelo')
+        igual(page.evaluate('location.hash'), '#metas/importar/escala', 'endereço da aba')
+        with page.expect_download() as dl: page.click('#mtEscModelo')
+        caminho = dl.value.path(); igual(dl.value.suggested_filename, 'escala-mezanino-2026-12.xlsx')
+        b64 = base64.b64encode(open(caminho, 'rb').read()).decode()
+        info = page.evaluate("""b64 => { const wb = XLSX.read(b64, {type: 'base64'}); const l = XLSX.utils.sheet_to_json(wb.Sheets.Escala, {header: 1}); return [wb.SheetNames, l.length, l[0], [...new Set(l.slice(1).map(x => x[1]))]]; }""", b64)
+        igual(info[0], ['Escala', 'Instruções', 'Listas'])
+        igual(info[2], ['data', 'vendedor', 'situacao', 'turno', 'observacao'])
+        igual(sorted(info[3]), ['PEDRO HENRIQUE SILVA', 'RITA TESTE'], 'modelo com os vendedores da equipe')
+        igual(info[1], 1 + 31 * 2)
+        ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+        page.click('#mtEscCopiar'); page.wait_for_function("() => document.getElementById('mtEscCopiar').textContent.includes('Copiado')")
+        txt = page.evaluate('navigator.clipboard.readText()')
+        verdade('PEDRO HENRIQUE SILVA, RITA TESTE' in txt and 'CONFERIR' in txt and '[NOMES' not in txt, txt[:200])
+    teste('escala: modelo .xlsx baixado com os vendedores e instrução para IA copiada', esc_prep)
+
+    def esc_importar():
+        linhas = ['data;vendedor;situacao;turno;observacao']
+        for d in range(1, 13):
+            linhas.append('%02d/12/2026;RITA TESTE;%s;Dia todo;' % (d, 'Mezanino' if d in (3, 6, 9) else 'Loja'))
+        linhas += ['05/12/2026;RITA T;Loja;Dia todo;', '04/12/2026;PEDRO HENRIQUE SILVA;Loja;Dia todo;', '04/12/2026;PEDRO HENRIQUE SILVA;Mezanino;Dia todo;', '07/12/2026;PEDRO HENRIQUE SILVA;;;CONFERIR']
+        page.fill('#mtEscTexto', '\n'.join(linhas)); page.click('#mtEscConferir'); page.wait_for_selector('#mtEscSalvar')
+        res = page.inner_text('#mtEscPrev .mt-eq-resumo')
+        verdade('1\nnomes desconhecidos' in res and '2\nconflitos' in res and '1\nCONFERIR' in res, res)
+        verdade(page.locator('#mtEscPrev .mt-esc-tab td.mt-ec.erro').count() >= 1, 'conflito marcado no calendário da prévia')
+        page.select_option('#mtEscPrev select[data-nome="RITA T"]', 'p:rita teste'); page.wait_for_timeout(200)
+        verdade('repetida' in page.inner_text('#mtEscPrev'), 'RITA T no dia 05 vira linha repetida depois de associar')
+        verdade('(12 dias)' in page.inner_text('#mtEscSalvar'), page.inner_text('#mtEscSalvar'))
+        verdade('já tem 1 dia(s) de escala' in page.inner_text('#mtEscPrev'), 'avisa que já existe escala marcada à mão no mês')
+        page.once('dialog', lambda d: d.accept())
+        page.click('#mtEscSalvar'); page.wait_for_selector('#mtEscPrev .ok-msg')
+        igual(page.evaluate("() => MetasEscala.temEscalaNoMes(Metas._estado().M, 2026, 12)"), 12)
+        v = page.evaluate("() => { const v = Metas._estado().M.vendedorMes('p:rita teste', 2026, 12); return [v.diasLoja, v.diasMezanino, v.origemRestantes]; }")
+        igual(v[:2], [9, 3])
+        # reenviar pede confirmação e substitui
+        page.fill('#mtEscTexto', 'data;vendedor;situacao\n01/12/2026;RITA TESTE;Folga'); page.click('#mtEscConferir'); page.wait_for_selector('#mtEscSalvar')
+        msgs = []
+        page.once('dialog', lambda d: (msgs.append(d.message), d.accept()))
+        page.click('#mtEscSalvar'); page.wait_for_selector('#mtEscPrev .ok-msg')
+        verdade(msgs and 'Substituir a escala de dezembro de 2026' in msgs[0], msgs)
+        igual(page.evaluate("() => MetasEscala.temEscalaNoMes(Metas._estado().M, 2026, 12)"), 1)
+    teste('escala: prévia com nome desconhecido, conflito e CONFERIR; associar, salvar e reenviar substitui', esc_importar)
+
+    def esc_mezanino_tela():
+        page.evaluate("""async () => { const ops = []; ['03','06','09'].forEach(d => ops.push({t: 'escala', put: {k: '2026-12-' + d + '|p:rita teste', data: '2026-12-' + d, pessoa_id: 'p:rita teste', situacao: 'Mezanino', turno: 'Dia todo'}})); await MetasUI.gravar(ops); }""")
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=vend]'); page.wait_for_selector('#mtVend .mt-pc')
+        card = page.inner_text('#mtVend .mt-pc[data-pid="p:rita teste"]')
+        verdade('Mezanino' in card and '3 dia(s)' in card, card)
+        page.click('#mtFiltros button[data-f=loja]'); page.click('#mtGrade .mt-dia[data-d="2026-12-06"]'); page.wait_for_selector('dialog[open]')
+        verdade('No mezanino: Rita Teste' in page.inner_text('dialog[open]'), 'detalhe do dia mostra quem estava no mezanino')
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+    teste('mezanino no ranking e no detalhe do dia', esc_mezanino_tela)
+
+    def especiais():
+        page.click('.mt-abas button[data-aba=cfg]'); page.wait_for_selector('#mtEspNome')
+        page.fill('#mtEspNome', 'Evento da loja'); page.fill('#mtEspData', '2026-12-05'); page.click('#mtEspAdd')
+        page.wait_for_selector('#mtEspeciais td:has-text("Evento da loja")')
+        page.click('#mtEspeciais button:has-text("+ 2027")'); page.wait_for_timeout(300)
+        igual(page.evaluate("() => Metas._estado().M.datasEspeciais.map(x => x.data).sort()"), ['2026-12-05', '2027-12-05'])
+        page.fill('#mtEspNome', 'Evento da loja'); page.fill('#mtEspData', '2026-12-05'); page.click('#mtEspAdd')
+        verdade('já está na lista' in page.inner_text('#mtEspMsg'), 'não duplica')
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=loja]'); page.wait_for_timeout(300)
+        verdade('★' in page.inner_text('#mtGrade .mt-dia[data-d="2026-12-05"] .mt-marcas'), 'estrela no card')
+        verdade('05/12/2026 é Evento da loja' in page.inner_text('#mtAvisos'), page.inner_text('#mtAvisos')[:300])
+        page.click('#mtGrade .mt-dia[data-d="2026-12-05"]'); page.wait_for_selector('dialog[open]')
+        verdade('Data especial' in page.inner_text('dialog[open]'))
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+    teste('datas especiais: cadastro, repetir no ano seguinte, estrela, aviso e detalhe do dia', especiais)
+
+    def setores_conf():
+        page.evaluate("""async () => { await MetasUI.gravar([{t: 'metas', put: {k: '2026-12|setor|Papelaria', ano: 2026, mes: 12, tipo: 'setor', item_id: 'Papelaria', valor: 10000000}}]); }""")
+        page.click('#mtFiltros button[data-f=loja]'); page.wait_for_selector('#mtSetores:not([hidden])')
+        txt = page.inner_text('#mtSetores')
+        verdade('Livraria' in txt and 'Papelaria' in txt and 'Informática e Games' in txt and '50,0%' in txt, txt)
+        page.click('#mtSetores tr[data-g="Papelaria"]'); page.wait_for_timeout(300)
+        igual([page.evaluate('location.hash'), page.inner_text('#mtFaixaNome')], ['#metas/papelaria', 'Papelaria'])
+        verdade(page.is_hidden('#mtSetores'), 'o resumo dos setores fica só na Venda loja')
+        page.click('.mt-abas button[data-aba=imp]'); page.click('#mtImpVendas')
+        igual(page.is_visible('#mtConferencias'), False, 'sem planilha de vários dias, sem conferência')
+    teste('resumo dos setores com participação; clique abre o setor', setores_conf)
+
+    print('\n# Navegação')
+
+    def nav_rotas():
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=loja]')
+        passos = [('.mt-abas button[data-aba=imp]', '#metas/importar'), ('.mt-abas button[data-aba=met]', '#metas/metas'), ('.mt-abas button[data-aba=cfg]', '#metas/config'), ('.mt-abas button[data-aba=cal]', '#metas')]
+        for sel, h in passos:
+            page.click(sel); igual(page.evaluate('location.hash'), h)
+        page.click('#mtFiltros button[data-f=vend]'); page.wait_for_selector('#mtVend .mt-pc')
+        igual(page.evaluate('location.hash'), '#metas/vendedores')
+        page.evaluate('window.scrollTo(0, 900)'); page.wait_for_timeout(100)
+        y0 = page.evaluate('scrollY')
+        page.locator('#mtVend .mt-pc', has_text='Rita').click(); page.wait_for_selector('#mtVend .mt-pnome')
+        igual(page.evaluate('location.hash'), '#metas/vendedores/p%3Arita%20teste')
+        verdade(page.title().startswith('Metas · Rita Teste'), page.title())
+        verdade('Vendedores › Rita Teste' in page.inner_text('#mtFaixaNome'), 'faixa mostra onde a pessoa está')
+        igual(page.evaluate("document.activeElement.tagName"), 'H2', 'foco vai para o título da pessoa')
+        page.go_back(); page.wait_for_selector('#mtVend .mt-pc')
+        igual(page.evaluate('location.hash'), '#metas/vendedores')
+        igual(page.evaluate('scrollY'), y0, 'Voltar devolve o ranking na mesma posição')
+        page.go_back(); page.wait_for_selector('#mtGrade .mt-dia:not(.vazio)')
+        igual(page.evaluate('location.hash'), '#metas')
+        page.go_back(); igual(page.evaluate('location.hash'), '#metas/config')
+        verdade(page.is_visible('#mt-cfg'), 'o Voltar reabre a aba anterior')
+        page.go_forward(); page.wait_for_timeout(200); igual(page.evaluate('location.hash'), '#metas')
+    teste('cada tela tem endereço; Voltar e Avançar do navegador andam entre as telas do módulo', nav_rotas)
+
+    def nav_link_direto():
+        p2 = ctx.new_page(); p2.clock.set_fixed_time('2026-12-23T15:00:00-03:00')
+        p2.goto(URL + '/vendedores/p%3Arita%20teste'); p2.wait_for_selector('#mtVend .mt-pnome')
+        igual(p2.inner_text('#mtVend .mt-pnome'), 'Rita Teste')
+        p2.goto(URL.replace('#metas', '#metas/importar/escala')); p2.wait_for_selector('#mtEscModelo')
+        verdade(p2.is_visible('#mtImpEscalaBox'), 'link direto para a aba da escala')
+        p2.goto(URL.replace('#metas', '#estoque')); p2.wait_for_timeout(300)
+        igual([p2.is_visible('#v-est'), p2.is_visible('#v-metas'), p2.title()], [True, False, 'Painel Leitura'])
+        p2.close()
+    teste('link direto abre a tela certa (e as outras páginas continuam iguais)', nav_link_direto)
+
+    def nav_teclado():
+        page.click('.mt-abas button[data-aba=cal]'); page.click('#mtFiltros button[data-f=loja]')
+        page.focus('.mt-abas button[data-aba=cal]'); page.keyboard.press('ArrowRight')
+        igual([page.evaluate('location.hash'), page.evaluate('document.activeElement.dataset.aba')], ['#metas/importar', 'imp'])
+        page.keyboard.press('End'); igual(page.evaluate('location.hash'), '#metas/config')
+        page.keyboard.press('Home'); igual(page.evaluate('location.hash'), '#metas')
+        page.focus('#mtGrade .mt-dia[data-d="2026-12-10"]')
+        page.keyboard.press('ArrowRight'); igual(page.evaluate('document.activeElement.dataset.d'), '2026-12-11')
+        page.keyboard.press('ArrowDown'); igual(page.evaluate('document.activeElement.dataset.d'), '2026-12-18')
+        page.keyboard.press('ArrowUp'); page.keyboard.press('ArrowLeft'); igual(page.evaluate('document.activeElement.dataset.d'), '2026-12-10')
+        page.keyboard.press('Enter'); page.wait_for_selector('dialog[open]')
+        verdade('10/12/2026' in page.inner_text('#mtDiaTit'))
+        page.keyboard.press('ArrowRight'); verdade('11/12/2026' in page.inner_text('#mtDiaTit'), 'seta troca o dia no detalhe')
+        page.keyboard.press('Escape'); page.wait_for_function("() => !document.querySelector('dialog[open]')")
+        page.wait_for_timeout(300)
+        igual(page.evaluate('document.activeElement.dataset.d'), '2026-12-11', 'ao fechar, o foco volta para o dia')
+        ok_foco = page.evaluate("() => { const e = document.activeElement; return getComputedStyle(e).outlineStyle !== 'none' || getComputedStyle(e).boxShadow !== 'none'; }")
+        verdade(ok_foco, 'foco visível')
+    teste('teclado: setas nas abas, no calendário e no detalhe do dia; Esc devolve o foco', nav_teclado)
+
+    def nav_rapida():
+        tempos = page.evaluate("""async () => {
+          const t = async fn => { const t0 = performance.now(); fn(); await new Promise(r => requestAnimationFrame(() => setTimeout(r))); return performance.now() - t0; };
+          const q = s => document.querySelector(s), r = {};
+          r.abaImportar = await t(() => q('.mt-abas button[data-aba=imp]').click());
+          r.abaMetas = await t(() => q('.mt-abas button[data-aba=met]').click());
+          r.abaCalendario = await t(() => q('.mt-abas button[data-aba=cal]').click());
+          r.filtroPapelaria = await t(() => q('#mtFiltros button[data-f=Papelaria]').click());
+          r.filtroVendedores = await t(() => q('#mtFiltros button[data-f=vend]').click());
+          r.paginaPessoa = await t(() => q('#mtVend .mt-pc').click());
+          r.voltarEquipe = await t(() => history.back());
+          r.mesAnterior = await t(() => { q('#mtFiltros button[data-f=loja]').click(); q('#mtAnt').click(); });
+          q('#mtProx').click();
+          return r; }""")
+        lentos = {k: round(v) for k, v in tempos.items() if v > 250}
+        igual(lentos, {}, 'telas que demoraram mais de 250 ms: %r' % {k: round(v) for k, v in tempos.items()})
+    teste('navegação rápida: cada troca de tela abaixo de 250 ms', nav_rapida)
+
+    def nav_celular():
+        page.set_viewport_size({'width': 390, 'height': 844})
+        for aba in ['cal', 'imp', 'met', 'cfg']:
+            page.click('.mt-abas button[data-aba=%s]' % aba); page.wait_for_timeout(250)
+            larg = page.evaluate("() => [document.documentElement.scrollWidth, innerWidth]")
+            verdade(larg[0] <= larg[1], 'rolagem lateral na aba %s: %r' % (aba, larg))
+        alt = page.evaluate("() => document.querySelector('header.top').getBoundingClientRect().height")
+        verdade(alt < 130, 'cabeçalho fixo ocupa %d px no celular' % alt)
+        vis = page.evaluate("() => { const a = document.querySelector('nav a.on').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(); return a.left >= n.left - 1 && a.right <= n.right + 1; }")
+        verdade(vis, 'a página aberta fica à vista no menu')
+        igual(page.get_attribute('#nMet', 'aria-current'), 'page')
+        page.set_viewport_size({'width': 1280, 'height': 900})
+    teste('celular: menu numa linha só, página aberta à vista e nada cortado nas abas', nav_celular)
+
+    def comece():
+        page.evaluate("() => MetasDB.apagarTudo()")
+        page.reload(); page.wait_for_selector('.mt-abas button[data-aba=cal]')
+        igual(page.evaluate('location.hash'), '#metas/config', 'recarregar mantém a tela aberta')
+        page.click('.mt-abas button[data-aba=cal]'); page.wait_for_selector('#mtComece', state='attached')
+        verdade(page.is_visible('#mtComece'), 'sem dados: mostra por onde começar')
+        page.click('#mtComeceImp'); igual(page.evaluate('location.hash'), '#metas/importar')
+    teste('sem nenhum dado: "Comece por aqui" leva para a importação', comece)
+
     teste('nenhum erro no console', lambda: igual(erros, []))
     page.evaluate("() => MetasDB.apagarTudo()")
     nav.close()

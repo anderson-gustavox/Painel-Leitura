@@ -377,7 +377,7 @@ button.pd-plat.on{box-shadow:0 0 0 2px var(--pc)}
 .mt-rot{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .mt-mesnav{display:flex;align-items:center;gap:6px}
 .mt-mesnav.apagado{opacity:.45;pointer-events:none}
-.mt-mesnav input,.mt-livre input,#mtMetaMes{padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface);color:var(--text);font:inherit;font-size:15px;font-weight:600}
+.mt-mesnav input,.mt-livre input,#mtMetaMes,.mt-mesin{padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface);color:var(--text);font:inherit;font-size:15px;font-weight:600}
 .mt-seta{padding:6px 12px;font-size:18px;line-height:1}
 .mt-livre{display:flex;flex-wrap:wrap;gap:10px}
 .mt-livre[hidden]{display:none}
@@ -671,3 +671,58 @@ td.mt-prod{white-space:normal;min-width:160px}
 .mt-lupa::after{content:"";position:absolute;left:23px;top:50%;width:6px;height:2px;margin-top:4px;background:var(--muted);transform:rotate(45deg);pointer-events:none}
 .mt-ger-info{margin-left:auto;align-self:center}
 @media (max-width:640px){.mt-ger-busca{max-width:none}.mt-ger-info{margin-left:0}}
+/* ===== Metas, Fase 3: setores, datas especiais, fora do padrão, escala e conferência ===== */
+.mt-setores{padding:16px 18px}
+.mt-set-tab tbody tr{cursor:pointer;transition:background .15s}
+.mt-set-tab tbody tr:hover,.mt-set-tab tbody tr:focus-visible{background:var(--surface-2);outline:none}
+.mt-set-tab tbody tr:focus-visible td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.mt-set-cor{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px;background:var(--muted)}
+.mt-set-cor.g-livraria{background:var(--s1)}.mt-set-cor.g-papelaria{background:var(--s2)}.mt-set-cor.g-informatica{background:var(--s3)}
+td.ganhou-t{color:var(--ok);font-weight:700}td.perdeu-t{color:var(--no);font-weight:700}
+.mk.e{background:color-mix(in srgb,#e3b505 22%,var(--surface));color:var(--text);border-color:transparent}
+.mk.o{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent-t,var(--accent));border-color:transparent}
+.lg.esp::before,.lg.fora::before{display:none}
+.mt-aviso.esp{background:color-mix(in srgb,#e3b505 14%,var(--surface));border-color:transparent}
+.mt-aviso.ok{background:color-mix(in srgb,var(--ok) 12%,var(--surface));border-color:transparent}
+.mt-aviso.i{background:var(--surface-2)}
+.mt-mez-dia{margin:0 0 8px;font-size:13.5px;padding:6px 10px;border-radius:var(--radius-s);background:color-mix(in srgb,var(--s2) 12%,var(--surface))}
+.mt-pc dd.mt-pouco{color:var(--warn)}
+.mt-instr{white-space:pre-wrap;font-size:12.5px;background:var(--surface-2);border-radius:var(--radius-s);padding:10px 12px;margin:8px 0 0;max-height:260px;overflow:auto}
+.mt-esc-drop{cursor:pointer}
+.mt-esc-drop.over{outline:2px dashed var(--accent);outline-offset:-6px}
+.mt-esc-tab{font-size:12px;min-width:0}
+.mt-esc-tab th,.mt-esc-tab td{padding:4px 5px;text-align:center}
+.mt-esc-tab td.mt-nome,.mt-esc-tab th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;text-align:left}
+.mt-esc-tab th.fech{color:var(--muted);text-decoration:line-through}
+td.mt-ec{min-width:26px;font-weight:700;border-radius:4px}
+td.mt-ec.vazio{background:var(--surface-2)}
+td.mt-ec.s-loja{background:color-mix(in srgb,var(--s1) 16%,var(--surface))}
+td.mt-ec.s-mezanino{background:color-mix(in srgb,var(--s2) 24%,var(--surface))}
+td.mt-ec.s-folga,td.mt-ec.s-ferias{background:var(--surface-2);color:var(--muted)}
+td.mt-ec.s-falta{background:var(--surface-2);color:var(--no)}
+td.mt-ec.parc{background-image:linear-gradient(135deg,transparent 50%,var(--surface) 50%)}
+td.mt-ec.erro{background:var(--warn-soft);color:var(--warn)}
+.mt-assoc{display:flex;flex-direction:column;gap:8px}
+.mt-assoc-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13.5px}
+.mt-assoc-l span{min-width:200px;font-weight:600}
+.ok-msg{color:var(--ok);font-weight:600;margin:10px 0 0}
+/* Navegação: foco sempre visível no módulo */
+#v-metas button:focus-visible,#v-metas [tabindex]:focus-visible,#v-metas select:focus-visible,#v-metas input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#v-metas h2[tabindex="-1"]:focus{outline:none}
+/* Botões "desenhados" do módulo: o realce verde de button:hover não vale para eles */
+#v-metas button.mt-pc:hover{background:var(--surface);border-color:var(--line)}
+#v-metas button.nlink:hover{background:none;border-color:transparent}
+#v-metas button.mt-esc-d:hover{border-color:var(--accent)}
+#v-metas button.mt-esc-d.s-nada:hover{background:var(--surface)}
+#v-metas button.mt-dia:not(.ganhou):not(.perdeu):not(.parcial):not(.fechada):hover{background:var(--surface);border-color:var(--line)}
+#v-metas button.mt-dia.ganhou:hover,#v-metas button.mt-dia.perdeu:hover{border-color:currentColor}
+/* ===== Navegação no celular: menu numa linha só, que rola para o lado (o cabeçalho fixo não come a tela) ===== */
+@media (max-width:640px){
+  .top-in{padding:8px 14px;gap:8px}
+  .brand{font-size:15px}
+  nav{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+  nav::-webkit-scrollbar{display:none}
+  nav a{white-space:nowrap;padding:7px 12px;flex:0 0 auto;scroll-snap-align:center}
+}
+.mt-comece{border-left:4px solid var(--accent)}
+.mt-comece ol{margin:6px 0 0;padding-left:20px;line-height:1.7}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css?v=202612235">
+<link rel="stylesheet" href="css/style.css?v=202612238">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -309,12 +309,13 @@
 <div id="mtCorpo">
 <div class="mt-resumo" id="mtResumo"></div>
 <div class="mt-prog" id="mtProgBox" hidden><div class="prog" title="Quanto da meta do mês já foi vendido"><i id="mtProg"></i></div><span id="mtProgTxt"></span></div>
+<div id="mtSetores" class="card mt-setores" hidden></div>
 <div id="mtAvisos" class="mt-avisos"></div>
 <div class="mt-cal">
 <div class="mt-semana" aria-hidden="true"><span>dom</span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span></div>
 <div class="mt-grade" id="mtGrade"></div>
 </div>
-<div class="mt-legenda"><span class="lg ganhou">Ganhou do ano anterior</span><span class="lg perdeu">Perdeu</span><span class="lg empate">Empate</span><span class="lg parcial">Parcial</span><span class="lg fechada">Loja fechada</span><span class="lg semdados">Sem dados</span><span class="lg meta">✓ meta do dia batida</span></div>
+<div class="mt-legenda"><span class="lg ganhou">Ganhou do ano anterior</span><span class="lg perdeu">Perdeu</span><span class="lg empate">Empate</span><span class="lg parcial">Parcial</span><span class="lg fechada">Loja fechada</span><span class="lg semdados">Sem dados</span><span class="lg meta">✓ meta do dia batida</span><span class="lg esp">★ data especial</span><span class="lg fora">⚡ fora do padrão</span></div>
 </div>
 </div>
 
@@ -323,10 +324,10 @@
 <div class="modo" role="group" aria-label="Tipo de importação">
 <button type="button" class="on" id="mtImpVendas" title="Planilhas de faturamento do sistema base">Vendas</button>
 <button type="button" id="mtImpContorno" title="Quanto cada vendedor vendeu de cada categoria: colar da tela do sistema ou CSV preenchido por IA">Vendedor × categoria</button>
-<button type="button" id="mtImpEscala" title="Escala do mezanino (chega na Fase 3)">Escala do mezanino</button>
+<button type="button" id="mtImpEscala" title="Quem esteve na loja, no mezanino, de folga, férias ou falta em cada dia: modelo .xlsx, instrução para IA e importação">Escala do mezanino</button>
 </div>
 <div id="mtImpContornoBox" hidden></div>
-<div id="mtImpEscalaBox" class="card" hidden><p class="sub" style="margin:0">A importação da escala do mezanino entra na Fase 3.</p></div>
+<div id="mtImpEscalaBox" hidden></div>
 <div id="mtImpVendasBox">
 <div class="card ajuda">
 <h2>Como importar</h2>
@@ -355,6 +356,7 @@
 </div>
 </div>
 <div class="card" id="mtResultado" hidden></div>
+<div class="card" id="mtConferencias" hidden></div>
 
 <div class="card">
 <h2 class="mt-h2">Importações feitas</h2>
@@ -393,11 +395,13 @@
 <div><label for="mtCfgRisco" title="Abaixo deste percentual da meta, a projeção fica &quot;Abaixo&quot;; entre ele e 100% fica &quot;Em risco&quot;">Limite de "Em risco" (%)</label><input type="number" id="mtCfgRisco" min="1" max="99" step="1"></div>
 <div><label for="mtCfgDias" title="Com menos dias com dados que isso, a tela mostra &quot;Cedo para projetar&quot;">Mínimo de dias para projetar</label><input type="number" id="mtCfgDias" min="1" max="31" step="1"></div>
 <div><label for="mtCfgFech" title="Dias em que a loja não abre todo ano (DD/MM, separados por vírgula). Dá para marcar outros dias fechados clicando no dia do calendário">Loja fechada todo ano</label><input class="tx" id="mtCfgFech" placeholder="25/12, 01/01"></div>
+<div><label for="mtCfgFora" title="Um dia fica marcado como fora do padrão quando se afasta mais que isso da mediana do mesmo dia da semana nas semanas anteriores">"Fora do padrão" a partir de (%)</label><input type="number" id="mtCfgFora" min="5" max="300" step="5"></div>
 <label class="chk" title="Desliga as animações do módulo Metas"><input type="checkbox" id="mtCfgAnim"> Animações</label>
 <button type="button" id="mtCfgSalvar">Salvar</button>
 </div>
 <div class="msg" id="mtCfgMsg"></div>
 </div>
+<div class="card" id="mtEspeciais"></div>
 <div class="card">
 <h2 class="mt-h2">Grupos das categorias</h2>
 <p class="sub">Livraria: categorias que começam com "L." e Quadrinhos / Revistas. Informática e Games: informática, games e mídias. Papelaria: todo o resto. Categoria nova que caiu em Papelaria por eliminação fica marcada para conferir.</p>
@@ -436,24 +440,26 @@
 </main>
 
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="js/comum.js?v=202612235"></script>
-<script src="js/cfop-dados.js?v=202612235"></script>
-<script src="js/cfop.js?v=202612235"></script>
-<script src="js/capas.js?v=202612235"></script>
-<script src="js/nfe.js?v=202612235"></script>
-<script src="js/precificacao.js?v=202612235"></script>
-<script src="js/lote.js?v=202612235"></script>
-<script src="js/conferencia.js?v=202612235"></script>
-<script src="js/pedidos.js?v=202612235"></script>
-<script src="js/estoque-parse.js?v=202612235"></script>
-<script src="js/estoque.js?v=202612235"></script>
-<script src="js/metas-core.js?v=202612235"></script>
-<script src="js/metas-planilha.js?v=202612235"></script>
-<script src="js/metas-modelo.js?v=202612235"></script>
-<script src="js/metas-db.js?v=202612235"></script>
-<script src="js/metas-equipe.js?v=202612235"></script>
-<script src="js/metas-vendedores.js?v=202612235"></script>
-<script src="js/metas.js?v=202612235"></script>
-<script src="js/app.js?v=202612235"></script>
+<script src="js/comum.js?v=202612238"></script>
+<script src="js/cfop-dados.js?v=202612238"></script>
+<script src="js/cfop.js?v=202612238"></script>
+<script src="js/capas.js?v=202612238"></script>
+<script src="js/nfe.js?v=202612238"></script>
+<script src="js/precificacao.js?v=202612238"></script>
+<script src="js/lote.js?v=202612238"></script>
+<script src="js/conferencia.js?v=202612238"></script>
+<script src="js/pedidos.js?v=202612238"></script>
+<script src="js/estoque-parse.js?v=202612238"></script>
+<script src="js/estoque.js?v=202612238"></script>
+<script src="js/metas-core.js?v=202612238"></script>
+<script src="js/metas-planilha.js?v=202612238"></script>
+<script src="js/metas-modelo.js?v=202612238"></script>
+<script src="js/metas-db.js?v=202612238"></script>
+<script src="js/metas-equipe.js?v=202612238"></script>
+<script src="js/metas-vendedores.js?v=202612238"></script>
+<script src="js/metas-escala.js?v=202612238"></script>
+<script src="js/metas-analise.js?v=202612238"></script>
+<script src="js/metas.js?v=202612238"></script>
+<script src="js/app.js?v=202612238"></script>
 </body>
 </html>

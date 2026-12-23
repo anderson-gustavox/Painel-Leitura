@@ -493,5 +493,128 @@ teste('função Avulso existe e fica fora do ranking dos vendedores', () => {
   igual(eq.totalPessoas, 8000, 'a venda do avulso continua no total');
 });
 
+// =====================================================================
+secao('Escala e análise (Fase 3)');
+const Es = require(path.join(__dirname, '..', 'js', 'metas-escala.js'));
+const escala = (H, txt, opts) => Es.planejar(Es.interpretar(Es.linhasDeTexto(txt)).itens, EM(H), opts);
+const CAB = 'data;vendedor;situacao;turno;observacao\n';
+function equipeBase(hoje) {
+  const H = historico(hoje || '2026-12-20');
+  equipeDias(H, [['2026-12-01', {'MARIA TESTE': 1000, 'JOAO TESTE': 1000}]]);
+  return H;
+}
+
+teste('escala: datas em DD/MM/AAAA, AAAA-MM-DD e número do Excel; situações com ou sem acento', () => {
+  igual([Es.lerData('22/12/2026'), Es.lerData('2026-12-22'), Es.lerData((Date.UTC(2026, 11, 22) - Date.UTC(1899, 11, 30)) / 864e5), Es.lerData('31/02/2026')], ['2026-12-22', '2026-12-22', '2026-12-22', null]);
+  igual([Es.lerSituacao('mezanino'), Es.lerSituacao('Ferias'), Es.lerSituacao('LOJA'), Es.lerSituacao(''), Es.lerSituacao('praia')], ['Mezanino', 'Férias', 'Loja', '', null]);
+  igual([Es.lerTurno(''), Es.lerTurno('manha'), Es.lerTurno('madrugada')], ['Dia todo', 'Manhã', null]);
+});
+teste('escala: nome que não existe no sistema pede para associar a uma pessoa', () => {
+  const H = equipeBase();
+  const pl = escala(H, CAB + '02/12/2026;MARIA TESTE;Loja;Dia todo;\n03/12/2026;MARIA T.;Mezanino;Dia todo;');
+  igual(pl.resumo.desconhecidos, ['MARIA T.']);
+  verdade(pl.itens[1].problemas[0].startsWith('nome desconhecido'), pl.itens[1].problemas.join());
+  verdade(pl.itens[1].sugestoes.includes(pid('MARIA TESTE')), 'sugere a pessoa parecida');
+  igual(pl.registros.length, 1, 'sem associar, a linha fica de fora');
+  const pl2 = escala(H, CAB + '02/12/2026;MARIA TESTE;Loja;Dia todo;\n03/12/2026;MARIA T.;Mezanino;Dia todo;', {assoc: new Map([['maria t.', pid('MARIA TESTE')]])});
+  igual(pl2.registros.map(r => [r.data, r.situacao]), [['2026-12-02', 'Loja'], ['2026-12-03', 'Mezanino']]);
+});
+teste('escala: mesma pessoa em Loja e Mezanino no mesmo turno avisa o conflito', () => {
+  const H = equipeBase();
+  const pl = escala(H, CAB + '02/12/2026;MARIA TESTE;Loja;Dia todo;\n02/12/2026;MARIA TESTE;Mezanino;Dia todo;\n04/12/2026;MARIA TESTE;Loja;Tarde;\n04/12/2026;MARIA TESTE;Mezanino;Tarde;');
+  igual(pl.resumo.conflitos, 4);
+  verdade(pl.itens[0].problemas.some(p => p.startsWith('conflito')));
+  igual(pl.registros.length, 0, 'conflito não é gravado');
+});
+teste('escala: turnos diferentes no mesmo dia viram um dia com mezanino parcial; linha repetida só avisa', () => {
+  const H = equipeBase();
+  const pl = escala(H, CAB + '02/12/2026;MARIA TESTE;Mezanino;Manhã;\n02/12/2026;MARIA TESTE;Loja;Tarde;\n03/12/2026;JOAO TESTE;Folga;;\n03/12/2026;JOAO TESTE;Folga;Dia todo;');
+  igual(pl.registros.map(r => [r.data, r.pessoa_id, r.situacao, r.turno]), [['2026-12-02', pid('MARIA TESTE'), 'Mezanino', 'Manhã'], ['2026-12-03', pid('JOAO TESTE'), 'Folga', 'Dia todo']]);
+  verdade(pl.registros[0].observacao.includes('Loja (Tarde)'), pl.registros[0].observacao);
+  igual(pl.resumo.repetidas, 1);
+});
+teste('escala: CONFERIR, data fora do mês e linha em branco do modelo', () => {
+  const H = equipeBase();
+  const r = Es.interpretar(Es.linhasDeTexto(CAB + '02/12/2026;MARIA TESTE;;;CONFERIR\n03/12/2026;MARIA TESTE;Loja;;\n04/12/2026;MARIA TESTE;Loja;;\n30/11/2026;MARIA TESTE;Loja;;\n05/12/2026;JOAO TESTE;;Dia todo;'));
+  igual(r.emBranco, 1, 'linha do modelo sem situação e sem observação é ignorada');
+  const pl = Es.planejar(r.itens, EM(H));
+  igual([pl.ano, pl.mes, pl.resumo.conferir, pl.resumo.foraDoMes, pl.registros.length], [2026, 12, 1, 1, 2]);
+});
+teste('escala: reenviar o mês substitui a anterior (inclusive o marcado à mão), sem mexer em outros meses', () => {
+  const H = equipeBase();
+  H.put('escala', {k: '2026-12-10|' + pid('MARIA TESTE'), data: '2026-12-10', pessoa_id: pid('MARIA TESTE'), situacao: 'Folga', manual: true});
+  H.put('escala', {k: '2026-11-10|' + pid('MARIA TESTE'), data: '2026-11-10', pessoa_id: pid('MARIA TESTE'), situacao: 'Loja'});
+  const M0 = EM(H), pl = escala(H, CAB + '02/12/2026;MARIA TESTE;Mezanino;;');
+  igual(Es.temEscalaNoMes(M0, 2026, 12), 1);
+  const ops = Es.operacoes(pl, M0);
+  igual(ops.filter(o => o.del).map(o => o.del), ['2026-12-10|' + pid('MARIA TESTE')]);
+  igual(ops.filter(o => o.put).map(o => o.put.k), ['2026-12-02|' + pid('MARIA TESTE')]);
+});
+teste('escala no vendedor: médias de loja e de mezanino separadas, parcial fora das duas, projeção pelos dias da escala', () => {
+  const H = historico('2026-12-11');
+  equipeDias(H, diasDez(1, 10).map(d => [d, {'MARIA TESTE': ['2026-12-03', '2026-12-06', '2026-12-09'].includes(d) ? 4000 : d === '2026-12-05' ? 7000 : 10000, 'JOAO TESTE': 1000}]));
+  const linhas = diasDez(1, 31).map(d => C.isoBR(d) + ';MARIA TESTE;' + (['2026-12-03', '2026-12-06', '2026-12-09', '2026-12-20', '2026-12-21'].includes(d) ? 'Mezanino;Dia todo' : d === '2026-12-05' ? 'Mezanino;Manhã' : d === '2026-12-25' ? 'Folga;Dia todo' : 'Loja;Dia todo') + ';').join('\n');
+  const pl = escala(H, CAB + linhas);
+  Es.operacoes(pl, EM(H)).forEach(o => o.put && H.put('escala', o.put));
+  const v = EM(H).vendedorMes(pid('MARIA TESTE'), 2026, 12);
+  igual([v.diasLoja, v.diasMezanino, v.diasMezParcial], [6, 3, 1]);
+  igual([v.mediaLoja, v.mediaMezanino, v.mediaMezParcial], [10000, 4000, 7000]);
+  igual([v.origemRestantes, v.restLoja, v.restMezanino], ['escala', 18, 2], '11 a 31 sem o 25 (folga): 18 de loja e 2 de mezanino');
+  igual(v.proj.valor, v.realizado + 18 * 10000 + 2 * 4000);
+  igual(v.poucosParaComparar, false);
+});
+teste('modelo da escala: uma linha por pessoa e dia, listas de escolha e aba de instruções', () => {
+  const u8 = Es.modeloXlsx(X, {ano: 2027, mes: 2, nomes: ['ANA', 'BIA']});
+  const wb = X.read(u8, {type: 'array'});
+  igual(wb.SheetNames, ['Escala', 'Instruções', 'Listas']);
+  const l = X.utils.sheet_to_json(wb.Sheets.Escala, {header: 1});
+  igual([l.length, l[0], l[1][0], l[l.length - 1][0]], [1 + 28 * 2, ['data', 'vendedor', 'situacao', 'turno', 'observacao'], '01/02/2027', '28/02/2027']);
+  const z = X.CFB.read(u8, {type: 'array'}), i = z.FullPaths.findIndex(p => /sheet1\.xml$/.test(p)), xml = new TextDecoder().decode(z.FileIndex[i].content);
+  verdade(/<dataValidations count="3">/.test(xml) && xml.indexOf('<dataValidations') < (xml.indexOf('<ignoredErrors') < 0 ? Infinity : xml.indexOf('<ignoredErrors')), 'validação de dados no lugar certo do XML');
+  const t = Es.instrucaoIA(['ANA', 'BIA']);
+  verdade(t.includes('ANA, BIA') && !t.includes('[NOMES DO SISTEMA]') && t.includes('CONFERIR'));
+});
+teste('datas especiais: aviso no dia e no equivalente, comparação com a mesma data do ano anterior; o acumulado não muda', () => {
+  const H = historico('2027-01-10');
+  H.importar([{dados: ler({dias: dezembro(2025).filter(d => d[0] !== '2025-12-25')})}, {dados: ler({dias: dezembro(2026).filter(d => d[0] !== '2026-12-25')})}]);
+  const antes = H.M().analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  H.put('datas_especiais', {k: '2025-12-13|evento', data: '2025-12-13', nome: 'Evento da loja'});
+  H.put('datas_especiais', {k: '2026-12-12|evento', data: '2026-12-12', nome: 'Evento da loja'});
+  H.put('datas_especiais', {k: '2026-12-24|vespera', data: '2026-12-24', nome: 'Véspera de Natal'});
+  const a = H.M().analisar({ini: '2026-12-01', fim: '2026-12-31', f: {tipo: 'loja'}, modo: 'semana', mes: {ano: 2026, mes: 12}});
+  const d12 = a.dias.find(x => x.d === '2026-12-12'), d24 = a.dias.find(x => x.d === '2026-12-24');
+  igual([d12.esp[0].nome, d12.espE[0].nome], ['Evento da loja', 'Evento da loja']);
+  const c = d12.espComp[0];
+  igual([c.data, c.v, c.vA, c.cmp.tipo], ['2025-12-13', 111000, 112000, 'perdeu']);
+  igual(d24.espComp, [{nome: 'Véspera de Natal', semAnterior: true}]);
+  igual(a.acum, antes.acum, 'o acumulado continua dia da semana com dia da semana');
+});
+teste('dia fora do padrão: longe da mediana do mesmo dia da semana; precisa de 3 semanas', () => {
+  const H = historico('2027-02-01');
+  const dias = C.diasEntre('2026-11-01', '2026-12-31').map(d => [d, d === '2026-12-26' ? 210000 : d === '2026-12-19' ? 120000 : 100000]);
+  H.importar([{dados: ler({dias})}]);
+  const M = H.M();
+  const f = M.foraDoPadrao('2026-12-26', {tipo: 'loja'});
+  igual([f.ref, f.n, f.acima, Math.round(f.variacao * 100)], [100000, 6, true, 110]);
+  igual(M.foraDoPadrao('2026-12-19', {tipo: 'loja'}), null, '+20% fica dentro do padrão (limite de 40%)');
+  igual(M.foraDoPadrao('2026-11-08', {tipo: 'loja'}), null, 'menos de 3 semanas antes: sem conta');
+  H.put('configuracoes', {k: 'limiteForaPadrao', valor: 0.15});
+  verdade(H.M().foraDoPadrao('2026-12-19', {tipo: 'loja'}), 'o limite muda nas configurações');
+});
+teste('conferência: soma dos dias contra a planilha do mês inteiro (loja, vendedores e categorias)', () => {
+  const H = historico('2026-12-20');
+  const ds = diasDez(1, 3), dia = d => ({'ZE': 6000, 'LU': 4000});
+  equipeDias(H, ds.map(d => [d, dia(d)]));
+  ds.forEach(d => H.put('vendas_categoria', {k: d + '|060000', data: d, categoria_id: '060000', valor: 10000}));
+  H.importar([{dados: ler({dias: ds.map(d => [d, 10000]), vendedores: [['ZE', 18000], ['LU', 12000]], categorias: [['060000 - PAPELARIA', 30000]]}), recorte: {tipo: 'loja'}}], {todos: 'manter'});
+  H.dados.importacoes = [{k: 'i1', id: 'i1', recorte: 'loja', data_inicio: '2026-12-01', data_fim: '2026-12-03', total: 30000, importado_em: '2030-01-01'}];
+  let c = H.M().conferencias()[0];
+  igual([c.ok, c.itens.map(x => x.tipo === 'loja' ? x.dias : x.diferencas.length)], [true, [30000, 0, 0]]);
+  H.put('vendas_pessoa', Object.assign({}, H.dados.vendas_pessoa.find(r => r.k === '2026-12-02|' + pid('ZE')), {valor: 6500}));
+  c = H.M().conferencias()[0];
+  igual(c.ok, false);
+  igual(c.itens.find(x => x.tipo === 'pessoas').diferencas, [{nome: 'ZE', planilha: 18000, dias: 18500}]);
+});
+
 console.log('\n' + ok + ' testes passaram, ' + falhas + ' falharam.');
 process.exit(falhas ? 1 : 0);

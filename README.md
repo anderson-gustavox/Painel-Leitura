@@ -9,6 +9,8 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 - **Metas** (Fase 1): importa em lote as planilhas de faturamento do sistema base (.xlsx ou .zip) para um histórico único por data e mostra o calendário do mês, ou de um período livre, contra o ano anterior, dia da semana com dia da semana (data menos 364 dias). Tem filtros de loja, Livraria, Papelaria e Informática e Games, cadastro de metas da loja e dos setores, acumulado, projeção e situação da meta, dia parcial, loja fechada (25/12 e 01/01 todo ano), anotações e backup em JSON. Os dados ficam no IndexedDB do navegador.
   - **Vendedores** (Fase 2): painel da equipe com ranking por função (padrão: Vendedor), quem precisa de atenção e destaques sempre com o motivo em números, venda por função e mapa pessoa × dia; página de cada pessoa com projeção pelos dias restantes (da escala ou informados), gráficos do dia e do acumulado contra o ritmo da meta, comparação com outra pessoa ou outro mês, escala marcada à mão, histórico, acompanhamento e resumo para imprimir; gerenciar equipe (funções com data de início, entrada, saída, unir nomes parecidos); metas dos vendedores; importação de vendedor × categoria colada da tela ou em CSV. A venda diária de uma pessoa só existe com planilhas de um dia: o total do mês nunca é dividido pelos dias.
+  - **Escala e análise** (Fase 3): importação da escala do mezanino (modelo .xlsx com listas, instrução pronta para colar na IA, prévia em calendário com nomes desconhecidos, conflitos e CONFERIR; reenviar substitui o mês), mezanino no ranking, no detalhe do dia e na projeção; datas especiais com comparação com a mesma data especial do ano anterior; dias fora do padrão (⚡) contra a mediana dos mesmos dias da semana; conferência da soma dos dias com a planilha do mês inteiro; resumo dos setores com participação, meta, projeção e situação.
+  - **Navegação**: cada tela tem endereço próprio (`#metas/vendedores`, `#metas/papelaria`, `#metas/importar/escala` etc.), então o Voltar do navegador e os links diretos funcionam; faixa "onde estou" (Vendedores › Nome); setas do teclado nas abas, no calendário e no detalhe do dia; "Comece por aqui" quando ainda não há dados; menu numa linha só no celular.
 
 ## Como usar
 
@@ -43,6 +45,8 @@ js/metas-modelo.js      Metas: histórico na memória, contas do calendário e p
 js/metas-db.js          Metas: banco no navegador (IndexedDB), desfazer importação e backup
 js/metas-equipe.js      Metas: contas da equipe (funções, venda por pessoa, projeção do vendedor, unir nomes)
 js/metas-vendedores.js  Metas: telas dos vendedores (painel, página da pessoa, gerenciar equipe, metas, vendedor × categoria)
+js/metas-escala.js      Metas: leitura e conferência da escala do mezanino, modelo .xlsx e instrução para IA
+js/metas-analise.js     Metas: telas da escala, datas especiais, resumo dos setores e conferência com o mês inteiro
 js/metas.js             Metas: telas
 tests/metas.test.js     testes de cálculo e importação: node tests/metas.test.js
 tests/metas_navegador.py testes no navegador (Playwright): python tests/metas_navegador.py

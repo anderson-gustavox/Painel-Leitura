@@ -13,7 +13,19 @@
   const tagSit = s => el('span', {class: 'pd-tag mt-sit-' + s + ' ' + (SIT_CLASSE[s] || ''), text: C.SITUACAO[s] || s});
 
   // ===================== Painel da equipe =====================
+  // Cada tela tem endereço próprio (#metas/vendedores, #metas/vendedores/equipe, #metas/vendedores/<pessoa>):
+  // o botão Voltar do navegador volta para a tela anterior.
   function render() {
+    const naEquipe = !vst.pessoa && !vst.gerenciar;
+    renderTela();
+    // Voltando da página de uma pessoa (ou do Gerenciar): o ranking volta para onde estava
+    if (U().marcarRota) U().marcarRota();
+    // (de novo no quadro seguinte: o resto da tela ainda pode mudar de altura depois deste render)
+    if (naEquipe && vst.yEquipe != null) { const y = vst.yEquipe; vst.yEquipe = null; window.scrollTo(0, y); requestAnimationFrame(() => window.scrollTo(0, y)); }
+    if (vst.focar) { vst.focar = false; const h = $('mtVend').querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); } }
+  }
+  function irPara(o) { vst.pessoa = o.pessoa || null; vst.gerenciar = !!o.gerenciar; if (o.pessoa) vst.comparar = ''; }
+  function renderTela() {
     const box = $('mtVend');
     if (vst.pessoa && !M().pessoas.has(vst.pessoa)) vst.pessoa = null;
     if (vst.gerenciar) return renderGerenciar(box);
@@ -45,10 +57,10 @@
       el('div', {class: 'mt-eq-ctrl'},
         el('div', null, el('label', {text: 'Função'}), selF), el('div', null, el('label', {text: 'Ordenar por'}), selO),
         el('div', null, el('label', {text: 'Dias de trabalho restantes (sem escala)'}), el('div', {class: 'mt-linha'}, rT, usar)),
-        el('button', {type: 'button', class: 'sec', text: 'Gerenciar equipe', onclick: () => { vst.gerenciar = true; render(); }}))));
+        el('button', {type: 'button', class: 'sec', text: 'Gerenciar equipe', onclick: () => { vst.yEquipe = window.scrollY; vst.gerenciar = true; vst.focar = true; render(); }}))));
 
     const semF = Mx.semFuncao();
-    if (semF.length) box.append(el('div', {class: 'mt-aviso w'}, semF.length + ' pessoa(s) sem função. Classifique uma vez e vale para as próximas importações: ', el('button', {type: 'button', class: 'nlink', text: 'Gerenciar equipe', onclick: () => { vst.gerenciar = true; render(); }})));
+    if (semF.length) box.append(el('div', {class: 'mt-aviso w'}, semF.length + ' pessoa(s) sem função. Classifique uma vez e vale para as próximas importações: ', el('button', {type: 'button', class: 'nlink', text: 'Gerenciar equipe', onclick: () => { vst.yEquipe = window.scrollY; vst.gerenciar = true; vst.focar = true; render(); }})));
     if (!eq.pessoas.length) { box.append(el('p', {class: 'sub', text: 'Nenhuma venda por pessoa neste mês. Importe as planilhas de faturamento na aba Importar.'})); return; }
     if (U().st.livre) box.append(el('div', {class: 'mt-aviso', text: 'O painel da equipe é mensal: mostra ' + U().mesNome(ano, mes) + '.'}));
     if (doFiltro.some(p => p.avisoIrregular)) box.append(el('div', {class: 'mt-aviso', text: 'Mês com semanas muito diferentes (como dezembro): a projeção dos vendedores é menos precisa.'}));
@@ -100,7 +112,8 @@
       el('dl', null,
         el('dt', {text: 'Projeção'}), el('dd', {text: proj}),
         el('dt', {text: 'Precisa'}), el('dd', {text: nec}),
-        el('dt', {text: 'Média/dia'}), el('dd', {text: (p.mediaLoja != null ? C.reais(Math.round(p.mediaLoja)) + ' em dias de loja' : p.mediaDia != null ? C.reais(Math.round(p.mediaDia)) : '—') + (p.diasMezanino ? ' · ' + p.diasMezanino + ' de mezanino' : '')})));
+        el('dt', {text: 'Média/dia'}), el('dd', {text: (p.mediaLoja != null ? C.reais(Math.round(p.mediaLoja)) + ' em dias de loja' : p.mediaDia != null ? C.reais(Math.round(p.mediaDia)) : '—')}),
+        p.diasMezanino || p.diasMezParcial ? [el('dt', {text: 'Mezanino'}), el('dd', {class: p.poucosParaComparar ? 'mt-pouco' : '', title: p.poucosParaComparar ? 'Poucos dias para comparar mezanino com loja (menos de 3 em um dos lados)' : 'Média por dia de mezanino (dia todo). Mezanino em parte do dia fica separado', text: (p.mediaMezanino != null ? C.reais(Math.round(p.mediaMezanino)) + '/dia em ' : '') + p.diasMezanino + ' dia(s)' + (p.diasMezParcial ? ' + ' + p.diasMezParcial + ' parcial(is)' : '') + (p.poucosParaComparar ? ' · poucos dias' : '')})] : ''));
     if (p.funcao !== vst.funcao) b.querySelector('.mt-pc-cab').append(el('span', {class: 'mt-func', text: p.funcao}));
     return b;
   }
@@ -139,7 +152,7 @@
   }
 
   // ===================== Página do vendedor =====================
-  function abrirPessoa(pid) { vst.pessoa = pid; vst.comparar = ''; render(); $('mtVend').scrollIntoView({block: 'start', behavior: U().semAnim() ? 'auto' : 'smooth'}); }
+  function abrirPessoa(pid) { if (!vst.pessoa && !vst.gerenciar) vst.yEquipe = window.scrollY; vst.pessoa = pid; vst.gerenciar = false; vst.comparar = ''; vst.focar = true; render(); $('mtVend').scrollIntoView({block: 'start', behavior: U().semAnim() ? 'auto' : 'smooth'}); }
 
   function renderPessoa(box) {
     const Mx = M(), {ano, mes} = U().st, p = Mx.vendedorMes(vst.pessoa, ano, mes), pes = Mx.pessoas.get(vst.pessoa);
@@ -683,5 +696,5 @@
       }})));
   }
 
-  window.MetasVend = {render, abrirPessoa, renderMetasVend, renderContorno, estado: vst, nomeCurto};
+  window.MetasVend = {render, abrirPessoa, irPara, renderMetasVend, renderContorno, estado: vst, nomeCurto};
 })();

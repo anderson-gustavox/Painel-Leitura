@@ -4,7 +4,7 @@
   const C = MetasCore, Mo = MetasModelo, DB = MetasDB, PL = MetasPlanilha;
   let M = null, aberto = false;
   const hoje0 = C.mesDe(C.hojeLocal());
-  const st = {aba: 'cal', ano: hoje0.ano, mes: hoje0.mes, livre: false, ini: '', fim: '', compIni: '', modo: 'semana', base: 'loja', cat: '', diaAberto: null, metaAno: hoje0.ano, metaMes: hoje0.mes};
+  const st = {aba: 'cal', ano: hoje0.ano, mes: hoje0.mes, livre: false, ini: '', fim: '', compIni: '', modo: 'semana', base: 'loja', cat: '', diaAberto: null, metaAno: hoje0.ano, metaMes: hoje0.mes, impTab: 'mtImpVendas'};
   const ROT_SIT = C.SITUACAO;
 
   // ----- Pequenos utilitários de tela -----
@@ -50,21 +50,79 @@
   async function gravar(ops) { await DB.gravar(ops); await recarregar(); }
 
   // ===================== Abertura e abas =====================
-  async function abrir() {
+  async function abrir(hash) {
     if (!aberto) {
       aberto = true;
       try { await recarregar(); } catch (e) { erro('Não consegui abrir o banco do navegador: ' + (e.message || e)); return; }
       ligar();
     }
+    if (hash) aplicarRota(hash);
     trocarAba(st.aba);
   }
+
+  // ===================== Endereços (o Voltar do navegador volta para a tela anterior) =====================
+  // #metas | #metas/livraria | #metas/papelaria | #metas/informatica | #metas/vendedores[/equipe|/<pessoa>]
+  // #metas/importar[/contorno|/escala] | #metas/metas | #metas/config
+  const SLUG = {Livraria: 'livraria', Papelaria: 'papelaria', 'Informática e Games': 'informatica'};
+  const ABA_SLUG = {imp: 'importar', met: 'metas', cfg: 'config'};
+  function rotaAtual() {
+    if (st.aba !== 'cal') return '#metas/' + ABA_SLUG[st.aba] + (st.aba === 'imp' && st.impTab !== 'mtImpVendas' ? (st.impTab === 'mtImpEscala' ? '/escala' : '/contorno') : '');
+    if (st.base === 'vend') { const v = MetasVend.estado; return '#metas/vendedores' + (v.gerenciar ? '/equipe' : v.pessoa ? '/' + encodeURIComponent(v.pessoa) : ''); }
+    return st.base === 'loja' ? '#metas' : '#metas/' + SLUG[st.base];
+  }
+  function tituloRota() {
+    const aba = {cal: '', imp: 'Importar', met: 'Cadastro de metas', cfg: 'Configurações'}[st.aba];
+    let t = aba;
+    if (st.aba === 'cal') {
+      if (st.base !== 'vend') t = st.base === 'loja' ? 'Calendário' : st.base;
+      else { const v = MetasVend.estado, p = v.pessoa && M.pessoas.get(v.pessoa); t = v.gerenciar ? 'Gerenciar equipe' : p ? MetasVend.nomeCurto(p.nome) : 'Vendedores'; }
+    }
+    return 'Metas · ' + t + ' — Painel Leitura';
+  }
+  function marcarRota() {
+    if (location.hash !== '#metas' && !location.hash.startsWith('#metas/')) return;
+    const h = rotaAtual();
+    if (location.hash !== h) history.pushState(null, '', h);
+    document.title = tituloRota();
+    // Faixa "Mostrando": onde a pessoa está dentro de Vendedores
+    if (st.aba === 'cal' && st.base === 'vend') {
+      const v = MetasVend.estado, p = v.pessoa && M.pessoas.get(v.pessoa);
+      $('mtFaixaNome').textContent = 'Vendedores' + (v.gerenciar ? ' › Gerenciar equipe' : p ? ' › ' + MetasVend.nomeCurto(p.nome) : '');
+    }
+  }
+  function aplicarRota(h) {
+    const partes = h.replace(/^#metas\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+    const [a, b] = partes;
+    const abaDe = {importar: 'imp', metas: 'met', config: 'cfg'};
+    if (abaDe[a]) { st.aba = abaDe[a]; if (a === 'importar') st.impTab = b === 'escala' ? 'mtImpEscala' : b === 'contorno' ? 'mtImpContorno' : 'mtImpVendas'; return; }
+    st.aba = 'cal';
+    if (a === 'vendedores') { st.base = 'vend'; MetasVend.irPara({gerenciar: b === 'equipe', pessoa: b && b !== 'equipe' ? b : null}); return; }
+    const g = Object.keys(SLUG).find(k => SLUG[k] === a);
+    st.base = g || 'loja'; st.cat = '';
+  }
+  // Atalhos usados pelas outras telas do módulo
+  function irPara(rota) { aplicarRota('#metas/' + rota); trocarAba(st.aba); window.scrollTo({top: 0}); }
+  function abrirFiltro(g) { st.base = g; st.cat = ''; renderCal(); $('mtFiltros').scrollIntoView({block: 'nearest', behavior: semAnim() ? 'auto' : 'smooth'}); }
 
   function trocarAba(a) {
     st.aba = a;
     document.querySelectorAll('.mt-abas button').forEach(b => { const on = b.dataset.aba === a; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     ['cal', 'imp', 'met', 'cfg'].forEach(x => { $('mt-' + x).hidden = x !== a; });
     avisoSemMeta();
-    if (a === 'cal') renderCal(); else if (a === 'imp') renderHist(); else if (a === 'met') renderMetas(); else renderCfg();
+    if (a === 'cal') renderCal(); else if (a === 'imp') renderImp(); else if (a === 'met') renderMetas(); else renderCfg();
+    marcarRota();
+  }
+  function renderImp() {
+    impTab(st.impTab || 'mtImpVendas');
+    renderHist();
+    MetasAnalise.renderConferencias($('mtConferencias'));
+  }
+  function impTab(q) {
+    st.impTab = q;
+    [['mtImpVendas', 'mtImpVendasBox'], ['mtImpContorno', 'mtImpContornoBox'], ['mtImpEscala', 'mtImpEscalaBox']].forEach(([b, x]) => { $(b).classList.toggle('on', b === q); $(b).setAttribute('aria-pressed', b === q); $(x).hidden = b !== q; });
+    if (q === 'mtImpContorno') MetasVend.renderContorno();
+    if (q === 'mtImpEscala') MetasAnalise.renderEscala();
+    marcarRota();
   }
 
   function avisoSemMeta() {
@@ -107,14 +165,32 @@
       sel.value = st.cat;
     }
     $('mtFaixaNome').textContent = vend ? 'Vendedores' : nomeFiltro(filtro());
-    if (vend) { MetasVend.render(); return; }
+    if (vend) { $('mtSetores').hidden = true; MetasVend.render(); return; }
 
     const p = periodoAtual(), f = filtro();
     if (st.livre && p.mes) erro('Escolha as duas datas do período livre (a inicial antes da final).');
     if (st.livre && !st.compIni && st.ini) $('mtCompIni').value = C.equivalente(st.ini, st.modo);
     const a = M.analisar(Object.assign({f}, p));
+    comecePorAqui();
     renderResumo(a);
+    if (f.tipo === 'loja') MetasAnalise.renderSetores($('mtSetores'), a); else $('mtSetores').hidden = true;
     renderGrade(a);
+    marcarRota();
+  }
+
+  // Sem nenhum dado ainda: diz por onde começar
+  function comecePorAqui() {
+    let box = $('mtComece');
+    const vazio = !M.loja.size && !M.importacoes.length;
+    if (!vazio) { if (box) box.remove(); return; }
+    if (box) return;
+    box = el('div', {class: 'card mt-comece', id: 'mtComece'}, el('h2', {class: 'mt-h2', text: 'Comece por aqui'}),
+      el('ol', null, el('li', null, el('b', {text: 'Importe as planilhas de faturamento'}), ' do sistema base: do mês atual e do mesmo mês do ano anterior (para comparar).'),
+        el('li', null, el('b', {text: 'Cadastre as metas'}), ' do mês: loja, setores e vendedores.'),
+        el('li', null, 'Volte aqui: cada dia fica verde ou vermelho contra o mesmo dia da semana do ano anterior.')),
+      el('div', {class: 'acts', style: 'margin-top:8px'}, el('button', {type: 'button', id: 'mtComeceImp', text: 'Importar planilhas', onclick: () => trocarAba('imp')}),
+        el('button', {type: 'button', class: 'sec', text: 'Cadastrar metas', onclick: () => trocarAba('met')})));
+    $('mtCorpo').prepend(box);
   }
 
   function stat(id, rotulo, dica) {
@@ -215,6 +291,17 @@
     const div = a.dias.filter(x => x.divergeCategorias);
     if (div.length) it.push(['Em ' + div.length + ' dia(s) a soma de Livraria + Papelaria + Informática e Games é diferente da venda da loja: ' + div.map(x => C.isoBRc(x.d) + ' (' + C.reaisSinal(x.divergeCategorias.categorias - x.divergeCategorias.loja) + ')').join(', ') + '.', 'w']);
     if (a.meta && a.meta.proj && a.meta.proj.simples) it.push(['Projeção simples: sem o ano anterior completo deste ' + (a.f.tipo === 'loja' ? 'período' : 'grupo') + ', a conta usa a média por dia aberto.', 'i']);
+    // Datas especiais: a comparação pode estar distorcida
+    // dia fechado: sem aviso; dia que ainda não chegou: só se ele mesmo for especial
+    a.dias.filter(x => x.est !== 'fechada' && (x.esp || (x.espE && !x.foraDoMes && x.est !== 'futuro'))).forEach(x => {
+      const nomes = (x.esp || []).map(r => r.nome), nomesE = (x.espE || []).map(r => r.nome);
+      let t = C.isoBR(x.d) + (nomes.length ? ' é ' + nomes.join(' e ') : '') + (nomesE.length ? (nomes.length ? ', e o' : ': o') + ' dia equivalente (' + C.isoBR(x.e) + ') foi ' + nomesE.join(' e ') : '') + ': a comparação com o ano anterior pode estar distorcida.';
+      (x.espComp || []).forEach(c => { t += c.semAnterior ? ' ' + c.nome + ' do ano anterior não está cadastrado.' : ' ' + c.nome + ' no ano anterior (' + C.isoBR(c.data) + '): ' + (c.vA != null ? C.reais(c.vA) : 'sem dados') + (C.fraseDia(c.cmp) ? ' — ' + C.fraseDia(c.cmp).toLowerCase() : '') + '.'; });
+      it.push([t, 'esp']);
+    });
+    const fora = a.dias.filter(x => x.fora);
+    if (fora.length) it.push(['Fora do padrão: ' + fora.map(x => C.isoBRc(x.d) + ' (' + C.pctSinal(x.fora.variacao) + ' contra a mediana de ' + C.reais(x.fora.ref) + ' nas ' + x.fora.n + ' ' + C.SEMANA[C.diaSemana(x.d)] + 's anteriores)').join(', ') + '. Vale uma anotação no dia explicando o motivo.', 'i']);
+    if (a.p.mes || a.f.tipo === 'loja') MetasAnalise.avisosConferencia(a.p.ini, a.p.fim).forEach(x => it.push(x));
     const semEq = a.dias.filter(x => x.cmp.tipo === 'semequiv');
     if (semEq.length) it.push([exp(semEq.map(x => x.d)) + ': o dia equivalente cai em outro mês, então fica fora do acumulado comparado (a venda continua contando para a meta).', 'i']);
     box.replaceChildren(...it.map(([t, c]) => el('div', {class: 'mt-aviso ' + c, text: t})));
@@ -247,6 +334,9 @@
     if (x.est === 'fechada') marca('fechada', 'Loja fechada neste dia', 'f');
     if (x.estE === 'fechada' && x.est !== 'fechada' && !x.foraDoMes) marca('ant. fechado', 'A loja estava fechada no dia equivalente do ano anterior: sem vitória nem derrota', 'f');
     if (x.anot) marca('✎', 'Anotação: ' + x.anot.texto, 'a');
+    if (x.esp) marca('★', x.esp.map(r => r.nome).join(', ') + ': data especial. A comparação pode estar distorcida', 'e');
+    else if (x.espE && !x.foraDoMes && x.est !== 'futuro') marca('★ ant.', 'O dia equivalente do ano anterior foi ' + x.espE.map(r => r.nome).join(', ') + ': a comparação pode estar distorcida', 'e');
+    if (x.fora) marca(x.fora.acima ? '⚡▲' : '⚡▼', 'Fora do padrão: ' + C.pctSinal(x.fora.variacao) + ' contra a mediana de ' + C.reais(x.fora.ref) + ' nas ' + x.fora.n + ' semanas anteriores (mesmo dia da semana)', 'o');
     if (x.ausente) marca('?', 'Este dia não aparece na planilha importada. A loja estava fechada?', 'w');
     const corpo = [
       el('div', {class: 'mt-dia-cab'}, el('b', {text: x.d.slice(8)}), el('span', {class: 'mt-ds', text: C.SEM[C.diaSemana(x.d)]}), marcas),
@@ -292,10 +382,11 @@
   function fecharDia() {
     const dlg = $('mtDia');
     const card = [...document.querySelectorAll('#mtGrade .mt-dia')].find(c => c.dataset.d === st.diaAberto) || origemDia;
-    if (!card || !card.isConnected || semAnim()) { dlg.close(); return; }
+    const devolver = () => { const c = [...document.querySelectorAll('#mtGrade .mt-dia')].find(x => x.dataset.d === st.diaAberto); if (c) c.focus({preventScroll: true}); };
+    if (!card || !card.isConnected || semAnim()) { dlg.close(); devolver(); return; }
     const a = card.getBoundingClientRect(), b = dlg.getBoundingClientRect();
     const an = dlg.animate([{transform: 'none', opacity: 1}, {transform: 'translate(' + (a.left + a.width / 2 - b.left - b.width / 2) + 'px,' + (a.top + a.height / 2 - b.top - b.height / 2) + 'px) scale(' + Math.max(0.1, a.width / b.width) + ',' + Math.max(0.1, a.height / b.height) + ')', opacity: 0.2}], {duration: 200, easing: 'ease-in'});
-    an.onfinish = () => dlg.close();
+    an.onfinish = () => { dlg.close(); devolver(); };
   }
   const filtroDia = () => st.diaFiltro || filtro();
   function renderDia() {
@@ -319,6 +410,9 @@
     else if (x.cmp.tipo === 'semequiv') linhas.push(['Resultado', 'Sem equivalente no mês']);
     else if (x.cmp.tipo === 'parcial') linhas.push(['Resultado', 'Dia parcial: sem verde nem vermelho']);
     if (x.metaDia != null) linhas.push(['Meta do dia', C.reais(x.metaDia) + (x.metaOk === true ? ' · batida' : x.metaOk === false ? ' · não batida' : '')]);
+    (x.espComp || []).forEach(c => linhas.push(['Data especial', c.nome + (c.semAnterior ? ' (sem o do ano anterior cadastrado)' : ' · ano anterior em ' + C.isoBR(c.data) + ': ' + (c.vA != null ? C.reais(c.vA) : 'sem dados') + (C.fraseDia(c.cmp) ? ' · ' + C.fraseDia(c.cmp) : ''))]));
+    if (x.espE && !x.esp) linhas.push(['Equivalente especial', 'O dia equivalente foi ' + x.espE.map(r => r.nome).join(', ') + ': a comparação pode estar distorcida']);
+    if (x.fora) linhas.push(['Fora do padrão', C.pctSinal(x.fora.variacao) + ' contra a mediana de ' + C.reais(x.fora.ref) + ' nas ' + x.fora.n + ' ' + C.SEMANA[C.diaSemana(d)] + 's anteriores']);
     const r = M.dias.get(d);
     linhas.push(['Situação do dia', x.est === 'fechada' ? 'Loja fechada' + (M.fechadoFixo(d) && !(r && r.situacao === 'fechada') ? ' (todo ano)' : '') : x.est === 'parcial' ? 'Parcial' : x.est === 'futuro' ? 'Ainda não chegou' : 'Completo']);
     const resCls = x.cmp.tipo === 'ganhou' ? 'ganhou' : x.cmp.tipo === 'perdeu' ? 'perdeu' : '';
@@ -337,6 +431,8 @@
   function blocoVendedoresDia(d, f) {
     const box = el('div', {class: 'mt-dsec'}, el('h4', {text: 'Vendedores'}));
     const recs = [...M.pessoaDia.values()].filter(r => r.data === d);
+    const mez = [...M.escala.values()].filter(e => e.data === d && e.situacao === 'Mezanino');
+    if (mez.length) box.append(el('p', {class: 'mt-mez-dia'}, el('b', {text: 'No mezanino: '}), mez.map(e => MetasVend.nomeCurto((M.pessoas.get(e.pessoa_id) || {nome: e.pessoa_id}).nome) + (e.turno && e.turno !== 'Dia todo' ? ' (' + e.turno.toLowerCase() + ')' : '')).join(', ')));
     if (!recs.length) { box.append(el('p', {class: 'mt-hint', text: 'Sem venda por pessoa neste dia: só a planilha de um dia separa os vendedores por dia.'})); return box; }
     let porGrupo = null;
     if (f.tipo !== 'loja') {
@@ -350,7 +446,7 @@
     linhas.forEach(l => {
       const p = M.pessoas.get(l.pid) || {nome: l.pid}, e = M.escala.get(d + '|' + l.pid), fn = M.funcaoEm(l.pid, d);
       tb.append(el('tr', null, el('td', {class: 'l'}, el('button', {type: 'button', class: 'nlink', text: window.MetasVend ? MetasVend.nomeCurto(p.nome) : p.nome, onclick: () => { $('mtDia').close(); st.base = 'vend'; renderCal(); MetasVend.abrirPessoa(l.pid); }}),
-        e && e.situacao === 'Mezanino' ? el('span', {class: 'pd-tag', text: 'mezanino'}) : ''), el('td', {class: 'l mt-hint', text: fn}), el('td', {text: C.reais(l.v) + (porGrupo || f.tipo === 'loja' ? '' : ' (todas as categorias)')})));
+        e && e.situacao === 'Mezanino' ? el('span', {class: 'pd-tag', text: 'mezanino' + (e.turno && e.turno !== 'Dia todo' ? ' (' + e.turno.toLowerCase() + ')' : '')}) : e && /Folga|Férias|Falta/.test(e.situacao) ? el('span', {class: 'pd-tag w', title: 'Venda em dia marcado na escala como ' + e.situacao + '. Nada foi mudado: confira a escala', text: e.situacao.toLowerCase()}) : ''), el('td', {class: 'l mt-hint', text: fn}), el('td', {text: C.reais(l.v) + (porGrupo || f.tipo === 'loja' ? '' : ' (todas as categorias)')})));
     });
     box.append(el('div', {class: 'mt-dscroll'}, el('table', {class: 'mt-tab mt-tab-p'}, tb)));
     return box;
@@ -723,6 +819,8 @@
     $('mtCfgDias').value = M.config.minimoDias;
     $('mtCfgFech').value = (M.config.fechadosFixos || []).map(x => x.slice(3) + '/' + x.slice(0, 2)).join(', ');
     $('mtCfgAnim').checked = M.config.animacoes !== false;
+    $('mtCfgFora').value = Math.round((M.config.limiteForaPadrao || 0.4) * 100);
+    MetasAnalise.renderEspeciais();
     $('mtCfgMsg').textContent = '';
     const tb = $('mtCats');
     const cats = [...M.categorias.values()].sort((a, b) => a.id.localeCompare(b.id));
@@ -736,8 +834,8 @@
     }) : [el('tr', null, el('td', {colspan: 4, class: 'l mt-vazio', text: 'As categorias aparecem depois da primeira importação.'}))]));
   }
   async function salvarCfg() {
-    const r = +$('mtCfgRisco').value, d = +$('mtCfgDias').value;
-    if (!(r >= 1 && r <= 99) || !(d >= 1 && d <= 31)) { $('mtCfgMsg').textContent = 'Limite entre 1 e 99% e mínimo de dias entre 1 e 31.'; return; }
+    const r = +$('mtCfgRisco').value, d = +$('mtCfgDias').value, fp = +$('mtCfgFora').value;
+    if (!(r >= 1 && r <= 99) || !(d >= 1 && d <= 31) || !(fp >= 5 && fp <= 300)) { $('mtCfgMsg').textContent = 'Limite entre 1 e 99%, mínimo de dias entre 1 e 31 e "fora do padrão" entre 5 e 300%.'; return; }
     const fech = [], ruins = [];
     $('mtCfgFech').value.split(/[,;\s]+/).filter(Boolean).forEach(t => {
       const m = t.match(/^(\d{1,2})\/(\d{1,2})$/);
@@ -746,7 +844,7 @@
     if (ruins.length) { $('mtCfgMsg').textContent = 'Data ilegível: ' + ruins.join(', ') + '. Use DD/MM.'; return; }
     await gravar([
       {t: 'configuracoes', put: {k: 'limiteEmRisco', valor: r / 100}}, {t: 'configuracoes', put: {k: 'minimoDias', valor: d}},
-      {t: 'configuracoes', put: {k: 'fechadosFixos', valor: fech}}, {t: 'configuracoes', put: {k: 'animacoes', valor: $('mtCfgAnim').checked}}]);
+      {t: 'configuracoes', put: {k: 'fechadosFixos', valor: fech}}, {t: 'configuracoes', put: {k: 'animacoes', valor: $('mtCfgAnim').checked}}, {t: 'configuracoes', put: {k: 'limiteForaPadrao', valor: fp / 100}}]);
     renderCfg();
     $('mtCfgMsg').textContent = 'Configurações salvas.';
   }
@@ -765,9 +863,37 @@
     renderCfg(); avisoSemMeta();
   }
 
+  function setasGrupo(g, ativar) {
+    if (!g) return;
+    g.addEventListener('keydown', e => {
+      const bs = [...g.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+      if (i < 0) return;
+      const j = e.key === 'ArrowRight' ? (i + 1) % bs.length : e.key === 'ArrowLeft' ? (i - 1 + bs.length) % bs.length : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
+      if (j < 0) return;
+      e.preventDefault(); bs[j].focus(); ativar(bs[j]);
+    });
+  }
+
   // ===================== Eventos =====================
   function ligar() {
     document.querySelectorAll('.mt-abas button').forEach(b => b.addEventListener('click', () => trocarAba(b.dataset.aba)));
+    // Setas trocam de aba (padrão de abas), Home/End vão para a primeira/última
+    setasGrupo(document.querySelector('.mt-abas'), b => trocarAba(b.dataset.aba));
+    setasGrupo(document.querySelector('#mt-imp > .modo'), b => impTab(b.id));
+    // Calendário: setas andam entre os dias (← → um dia, ↑ ↓ uma semana)
+    $('mtGrade').addEventListener('keydown', e => {
+      const passo = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key];
+      const atual = e.target.closest && e.target.closest('.mt-dia[data-d]');
+      if (!passo || !atual) return;
+      const alvo = $('mtGrade').querySelector('.mt-dia[data-d="' + C.addDias(atual.dataset.d, passo) + '"]');
+      if (alvo) { e.preventDefault(); alvo.focus(); }
+    });
+    // Detalhe do dia: ← → trocam o dia (fora dos campos de texto)
+    $('mtDia').addEventListener('keydown', e => {
+      if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); $('mtDiaAnt').click(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); $('mtDiaProx').click(); }
+    });
     // Calendário
     const mudaMes = k => { const x = C.somaMes(st.ano, st.mes, k); st.ano = x.ano; st.mes = x.mes; renderCal(); };
     $('mtAnt').onclick = () => mudaMes(-1); $('mtProx').onclick = () => mudaMes(1);
@@ -781,7 +907,7 @@
     $('mtFim').onchange = () => { st.fim = $('mtFim').value; renderCal(); };
     $('mtCompIni').onchange = () => { st.compIni = $('mtCompIni').value; renderCal(); };
     document.querySelectorAll('.mt-modo button').forEach(b => b.addEventListener('click', () => { st.modo = b.dataset.modo; st.compIni = ''; renderCal(); }));
-    document.querySelectorAll('#mtFiltros button').forEach(b => b.addEventListener('click', () => { st.base = b.dataset.f; st.cat = ''; renderCal(); }));
+    document.querySelectorAll('#mtFiltros button').forEach(b => b.addEventListener('click', () => { st.base = b.dataset.f; st.cat = ''; if (st.base === 'vend') MetasVend.irPara({}); renderCal(); }));
     $('mtCat').onchange = () => { st.cat = $('mtCat').value; renderCal(); };
     // Detalhe do dia
     $('mtDiaX').onclick = fecharDia;
@@ -801,7 +927,6 @@
     $('mtImportar').onclick = () => importarTodos().catch(e => { msgImp('Erro: ' + (e.message || e)); $('mtImportar').disabled = false; });
     $('mtLimpar').onclick = () => { lote = []; decisaoGeral = null; renderLote(); };
     $('mtAplicarTodos').onchange = () => { if (!$('mtAplicarTodos').checked) decisaoGeral = null; replanejar(); };
-    const impTab = q => { [['mtImpVendas', 'mtImpVendasBox'], ['mtImpContorno', 'mtImpContornoBox'], ['mtImpEscala', 'mtImpEscalaBox']].forEach(([b, x]) => { $(b).classList.toggle('on', b === q); $(x).hidden = b !== q; }); if (q === 'mtImpContorno') MetasVend.renderContorno(); };
     ['mtImpVendas', 'mtImpContorno', 'mtImpEscala'].forEach(b => { $(b).onclick = () => impTab(b); });
     // Metas
     $('mtMetaMes').onchange = () => { const v = $('mtMetaMes').value; if (/^\d{4}-\d{2}$/.test(v)) { st.metaAno = +v.slice(0, 4); st.metaMes = +v.slice(5); renderMetas(); } };
@@ -816,5 +941,5 @@
   }
 
   window.Metas = {abrir, _estado: () => ({st, M})};
-  window.MetasUI = {el, getM: () => M, gravar, recarregar, semAnim, st, mesNome, renderMetas: () => renderMetas(), renderCal: () => renderCal()};
+  window.MetasUI = {el, getM: () => M, gravar, recarregar, semAnim, st, mesNome, renderMetas: () => renderMetas(), renderCal: () => renderCal(), marcarRota, irPara, abrirFiltro};
 })();
