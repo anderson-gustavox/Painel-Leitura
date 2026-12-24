@@ -54,5 +54,5 @@ js/app.js               navegação entre as telas
 tools/gerar-unrar.py    gera vendor/unrar.js a partir do pacote node-unrar-js
 vendor/unrar.js         node-unrar-js 2.0.2 (MIT) com o WASM embutido, para abrir .rar no navegador
 vendor/jsQR.js          jsQR 1.4.0 (Apache-2.0), lê QR Code da foto quando o navegador não tem leitor próprio
-vendor/xlsx.full.min.js biblioteca SheetJS 0.18.5 (Excel), guardada no projeto para não depender de CDN
+vendor/xlsx.full.min.js biblioteca SheetJS 0.20.3 (Excel), guardada no projeto para não depender de CDN
 ```
