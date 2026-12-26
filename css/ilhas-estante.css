@@ -67,17 +67,16 @@
 .ile-modo button{min-height:36px}
 .ile-autor{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
 .ile-autor .chips{margin:0}
-.ile-filtros{margin-top:12px}
-.ile-filtros .chips{margin:0;align-items:center}
+.ile-local,.ile-filtros,.ile-situ{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:baseline;gap:4px 8px;margin-top:12px}
+.ile-ctrl .chips{margin:0;align-items:center;gap:6px}
+.ile-tipos{margin:12px 0 0}
 .ile-div{width:1px;height:26px;background:var(--line);margin:0 4px}
 .ile .ile-mostra{margin-top:10px;font-weight:600;font-size:14px}
-.ile-pular{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
-.ile-pular button{padding:7px 14px}
-.ile-pular b{margin-left:8px;color:var(--accent);font-variant-numeric:tabular-nums}
 
 .ile-parte{margin-bottom:26px;scroll-margin-top:var(--ile-topo,60px)}
 .ile-parte-cab{position:sticky;top:var(--ile-topo,60px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:10px 0;margin-bottom:6px;background:var(--bg);border-bottom:2px solid var(--text)}
 .ile-parte-cab h3{margin:0;font-size:20px;letter-spacing:-.01em}
+.ile-parte-cab h3 small{display:block;font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted)}
 .ile-parte-n{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ile-sem-t{margin:20px 0 10px;font-size:15px}
 
@@ -141,10 +140,18 @@
   .ile-grupos{grid-template-columns:1fr}
   .ile-grupo{min-height:76px}
   .ile-h{font-size:28px}
-  .ile-ctrl{padding:12px}
+  .ile-ctrl{display:flex;flex-direction:column;padding:12px}
+  .ile-ctrl .ile-local,.ile-ctrl .ile-filtros,.ile-ctrl .ile-situ{order:-1}
+  .ile-ctrl .ile-local{margin-top:0}
+  .ile-ctrl-l{margin-top:12px}
+  .ile-ctrl .ile-busca{flex-basis:100%}
   .ile-modo{display:flex;width:100%}
   .ile-modo button{flex:1;padding:6px 8px}
   .ile-div{display:none}
+  .ile-local,.ile-filtros,.ile-situ{grid-template-columns:1fr;gap:4px;margin-top:10px}
+  .ile-ctrl .chip{padding:6px 12px}
+  .ile-tema-ilha{flex-wrap:nowrap;width:100%;justify-content:space-between}
+  .ile-tema-ilha button{flex:none}
   .ile-livros{grid-template-columns:minmax(0,1fr);gap:10px}
   .ile-parte-cab{gap:2px 10px;padding:6px 0}
   .ile-parte-cab h3{flex:1}

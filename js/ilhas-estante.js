@@ -18,6 +18,7 @@ window.IlhasEstante = (() => {
   }
   const FORMA = {
     aviso: 'M12 3 2.5 20h19L12 3zm0 6v5m0 3v.01', certo: 'M5 12.5l4.5 4.5L19 7.5', novo: 'M12 5v14M5 12h14',
+    ordem: 'M4 6h9M4 12h9M4 18h9M18 5v14M15 16l3 3 3-3',
     falta: 'M12 7v5l3 2M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z', volta: 'M15 5l-7 7 7 7', lapis: 'M4 20l1-4L16.5 4.5l3 3L8 19l-4 1z',
   };
   function ico(nome) {
@@ -103,13 +104,14 @@ window.IlhasEstante = (() => {
   }
 
   /* ---------- lista de ilhas e estantes ---------- */
-  const lista = {busca: '', resumo: new Map(), rodada: 0, vaziasAbertas: new Set()};
+  const lista = {busca: '', tipo: '', resumo: new Map(), rodada: 0, vaziasAbertas: new Set()};
   let L = null;
 
   function montarLista() {
     const inp = h('input', {type: 'search', class: 'tx', id: 'ileBuscaIlha', autocomplete: 'off', inputmode: 'search', placeholder: 'Ex.: 26 ou filosofia'});
     L = {el: h('div', {class: 'ile-lista'},
       h('div', {class: 'ile-busca'}, h('label', {for: 'ileBuscaIlha'}, 'Buscar ilha, estante ou tema'), inp),
+      h('div', {class: 'chips ile-tipos', role: 'group', 'aria-label': 'Mostrar'}, [['', 'Tudo'], ['ilha', 'Ilhas'], ['estante', 'Estantes']].map(([t, n]) => h('button', {type: 'button', class: 'chip', 'data-tipo': t, clique() { lista.tipo = t; pintarLista(); }}, n))),
       h('p', {class: 'ile-conta', role: 'status'})), corpo: h('div'), inp};
     L.conta = L.el.querySelector('.ile-conta'); L.el.append(L.corpo);
     inp.addEventListener('input', () => { lista.busca = inp.value; pintarLista(); });
@@ -137,7 +139,7 @@ window.IlhasEstante = (() => {
   }
 
   function achaGrupos() {
-    const q = C.sem(lista.busca), gs = Ilhas.grupos;
+    const q = C.sem(lista.busca), gs = lista.tipo ? Ilhas.grupos.filter(g => g.tipo === lista.tipo) : Ilhas.grupos;
     if (!q) return gs;
     const ps = q.split(/\s+/), so = /^\d+$/.test(q);
     const nota = g => {
@@ -161,11 +163,12 @@ window.IlhasEstante = (() => {
 
   function pintarLista() {
     const achados = achaGrupos(), q = lista.busca.trim(), tem = g => (lista.resumo.get(g.id) || {}).total > 0;
+    L.el.querySelectorAll('[data-tipo]').forEach(b => { const on = b.dataset.tipo === lista.tipo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     if (!lista.resumo.size) { L.conta.textContent = 'Contando os livros…'; L.corpo.replaceChildren(); return; }
     if (q) {
       L.conta.textContent = achados.length ? pl(achados.length, 'lugar encontrado', 'lugares encontrados') : '';
       L.corpo.replaceChildren(achados.length ? h('ul', {class: 'ile-grupos'}, achados.map(cartaoGrupo))
-        : h('div', {class: 'ile-vazio'}, h('p', null, 'Nenhuma ilha, estante ou tema com "' + q + '".'), h('button', {type: 'button', class: 'sec', clique() { L.inp.value = lista.busca = ''; pintarLista(); L.inp.focus(); }}, 'Mostrar todas')));
+        : h('div', {class: 'ile-vazio'}, h('p', null, 'Nenhuma ilha, estante ou tema com "' + q + '".'), h('button', {type: 'button', class: 'sec', clique() { L.inp.value = lista.busca = lista.tipo = ''; pintarLista(); L.inp.focus(); }}, 'Mostrar todas')));
       return;
     }
     const cheias = achados.filter(tem), fora = cheias.filter(g => lista.resumo.get(g.id).fora);
@@ -180,7 +183,7 @@ window.IlhasEstante = (() => {
   }
 
   /* ---------- uma ilha aberta ---------- */
-  const f = {temas: [], busca: '', so: '', outros: false, movTodos: new Set()};
+  const f = {local: '', temas: [], busca: '', so: '', outros: false, movTodos: new Set()};
   let modo = 'livros'; // ou 'ordem'
   let V = null, dados = null, cartoes = new Map();
   const chaveDe = l => l.loc + '|' + l.isbn;
@@ -188,31 +191,34 @@ window.IlhasEstante = (() => {
 
   function montarGrupo(g) {
     cartoes = new Map();
-    Object.assign(f, {temas: [], busca: '', so: '', outros: false, movTodos: new Set()});
+    const comOrdem = g.partes.filter(p => C.temOrdem(p.nome));
+    if (!comOrdem.length) modo = 'livros';
+    Object.assign(f, {local: '', temas: [], busca: '', so: '', outros: false, movTodos: new Set()});
     const inp = h('input', {type: 'search', class: 'tx', id: 'ileBusca', autocomplete: 'off', placeholder: 'Título, autor ou ISBN'});
     inp.addEventListener('input', debounce(() => { f.busca = inp.value; pintar(); }, 120));
-    const bt = (m, nome) => h('button', {type: 'button', 'data-modo': m, clique() { modo = m; recarregar(); }}, nome);
+    const bt = (m, nome) => h('button', {type: 'button', 'data-modo': m, clique() { modo = m; if (m === 'ordem' && f.local && !comOrdem.some(p => p.id === f.local)) f.local = ''; recarregar(); }}, nome);
     V = {
       inp, titulo: h('h2', {class: 'ile-h', tabindex: '-1'}, nomeGrupo(g)), temas: h('div', {class: 'ile-tema-ilha'}), resumo: h('p', {class: 'ile-resumo'}),
-      busca: h('span', {class: 'ile-buscando', role: 'status'}), alerta: h('div', {class: 'ile-alertas'}), modos: h('div', {class: 'modo ile-modo', role: 'group', 'aria-label': 'O que mostrar'}, bt('livros', 'Livros'), bt('ordem', 'Organizar por autor')),
-      autor: h('div', {class: 'ile-autor'}), filtros: h('div', {class: 'ile-filtros', role: 'group', 'aria-label': 'Filtrar por tema'}), mostra: h('p', {class: 'ile-mostra', role: 'status'}),
-      pular: h('div', {class: 'ile-pular', role: 'group', 'aria-label': 'Ir para a parte'}), partes: h('div'),
+      busca: h('span', {class: 'ile-buscando', role: 'status'}), alerta: h('div', {class: 'ile-alertas'}), neutro: h('div'), modos: h('div', {class: 'modo ile-modo', role: 'group', 'aria-label': 'O que mostrar'}, bt('livros', 'Ver livros'), bt('ordem', 'Ordem alfabética')),
+      autor: h('div', {class: 'ile-autor'}), filtros: h('div', {class: 'ile-filtros', role: 'group', 'aria-label': 'Filtrar por tema'}), situ: h('div', {class: 'ile-situ', role: 'group', 'aria-label': 'Filtrar por leitura'}), mostra: h('p', {class: 'ile-mostra', role: 'status'}),
+      local: h('div', {class: 'ile-local', role: 'group', 'aria-label': 'Filtrar por local'}), partes: h('div'),
     };
     V.porParte = new Map(g.partes.map(p => {
       const x = {conta: h('span', {class: 'ile-parte-n'}), mov: h('div'), vazio: h('div'), ol: h('ol', {class: 'ile-livros'}), semT: h('h4', {class: 'ile-sem-t'}), sem: h('ol', {class: 'ile-livros'})};
       x.el = h('section', {class: 'ile-parte', 'aria-label': p.rotulo},
-        h('div', {class: 'ile-parte-cab'}, h('h3', null, p.rotulo), x.conta, h('button', {type: 'button', class: 'sec ile-ler', 'aria-label': 'Ler livros aqui: ' + p.nome.trim(), clique: () => lerAqui(p.id)}, 'Ler livros aqui')),
+        h('div', {class: 'ile-parte-cab'}, h('h3', null, p.rotulo, p.parte === 'saia' && h('small', null, 'estante na lateral da ilha')), x.conta, h('button', {type: 'button', class: 'sec ile-ler', 'aria-label': 'Ler livros aqui: ' + p.nome.trim(), clique: () => lerAqui(p.id)}, 'Ler livros aqui')),
         x.mov, x.vazio, x.ol, x.semT, x.sem);
       return [p.id, x];
     }));
     V.partes.append(...[...V.porParte.values()].map(x => x.el));
-    if (g.partes.length > 1) V.pular.append(...g.partes.map(p => h('button', {type: 'button', class: 'sec', 'data-parte': p.id, clique: () => V.porParte.get(p.id).el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'})}, p.rotulo, h('b'))));
+    V.modos.hidden = !comOrdem.length;
     raiz.replaceChildren(h('div', {class: 'ile-ilha'},
       h('a', {class: 'ile-volta', href: LISTA}, ico('volta'), 'Todas as ilhas e estantes'),
       h('div', {class: 'ile-cab'}, V.titulo, V.temas), V.resumo, V.alerta,
       h('div', {class: 'card ile-ctrl'},
-        h('div', {class: 'ile-ctrl-l'}, h('div', {class: 'ile-busca'}, h('label', {for: 'ileBusca'}, 'Buscar livro ' + daCoisa(g).replace(/^d/, 'n')), inp), V.modos), V.autor, V.filtros, V.mostra),
-      V.pular, V.partes));
+        h('div', {class: 'ile-ctrl-l'}, h('div', {class: 'ile-busca'}, h('label', {for: 'ileBusca'}, 'Buscar livro ' + daCoisa(g).replace(/^d/, 'n')), inp), V.modos), V.autor, V.local, V.filtros, V.situ, V.mostra),
+      V.neutro,
+      V.partes));
   }
   function lerAqui(locId) { Ilhas.escolher(locId); location.hash = '#ilhas'; }
 
@@ -224,7 +230,7 @@ window.IlhasEstante = (() => {
     const g = grupoAberto();
     if (!g || !V) return;
     dados = g.partes.map(p => {
-      if (modo !== 'ordem') return {p, livros: Ilhas.livros(p.id)};
+      if (modo !== 'ordem' || !C.temOrdem(p.nome)) return {p, livros: Ilhas.livros(p.id)};
       const o = Ilhas.organizar(p.id);
       return {p, livros: o.ordem, mover: o.mover, leu: o.ordem.some(l => l.vezes)};
     });
@@ -245,17 +251,21 @@ window.IlhasEstante = (() => {
 
   function desenharGrupo() {
     const g = grupoAberto(), ti = Ilhas.temasDe(g.id), todos = dados.flatMap(d => d.livros);
-    const n = fn => todos.filter(fn).length, fora = n(l => l.situacao === 'fora'), indef = n(l => l.situacao === 'indef' && !l.buscando), busc = n(l => l.buscando);
-    if (f.so && !(f.so === 'fora' ? fora : indef)) f.so = '';
+    // partes à vista: a escolhida no filtro Local; em ordem alfabética, só saia e estantes
+    const ordemOn = modo === 'ordem', cabe = p => !ordemOn || C.temOrdem(p.nome), aVista = p => cabe(p) && (!f.local || f.local === p.id);
+    const perto = new Set(dados.filter(d => aVista(d.p)).map(d => d.p.id));
+    const n = fn => todos.filter(l => perto.has(l.loc) && fn(l)).length, fora = n(l => l.situacao === 'fora'), indef = n(l => l.situacao === 'indef' && !l.buscando), busc = n(l => l.buscando);
+    const nLidos = n(l => l.vezes > 0), nFalta = n(l => !l.vezes);
+    if (f.so && !{fora, indef, lidos: nLidos, falta: nFalta}[f.so]) f.so = '';
     const q = C.sem(f.busca), bate = l => !q || C.sem(l.desc + ' ' + l.autor + ' ' + l.isbn).includes(q) || (/^[\d\s-]+$/.test(q) && l.isbn.includes(q.replace(/\D/g, '') || '?'));
-    const base = l => bate(l) && (!f.so || (l.situacao === f.so && !(f.so === 'indef' && l.buscando)));
+    const semLocal = l => bate(l) && (!f.so || (f.so === 'lidos' ? l.vezes > 0 : f.so === 'falta' ? !l.vezes : l.situacao === f.so && !(f.so === 'indef' && l.buscando))), base = l => perto.has(l.loc) && semLocal(l);
 
     // temas da ilha
     V.temas.replaceChildren(h('p', null, ti.length ? [h('span', {class: 'ile-rot2'}, ti.length > 1 ? 'Temas ' : 'Tema '), h('b', null, juntar(ti.map(C.nomeTema)))] : 'Sem tema definido: nenhum livro é acusado de estar fora do lugar.'),
       h('button', {type: 'button', class: 'sec', 'data-foco': 'temas', clique: () => editarTemas(g)}, ico('lapis'), ti.length ? 'Editar temas' : 'Definir temas'));
 
     // resumo
-    const lidos = n(l => l.origem === 'lido'), novos = n(l => l.origem === 'novo'), falta = n(l => l.origem === 'planilha');
+    const nt = o => todos.filter(l => l.origem === o).length, lidos = nt('lido'), novos = nt('novo'), falta = nt('planilha');
     V.resumo.replaceChildren(h('b', null, livrosTxt(todos.length)), todos.length ? ': ' + juntar([lidos && pl(lidos, 'lido agora', 'lidos agora'), novos && pl(novos, 'novo', 'novos'), falta && pl(falta, 'ainda não lido', 'ainda não lidos')].filter(Boolean)) + '. ' : '', V.busca);
     const tb = busc ? 'Buscando o tema de ' + livrosTxt(busc) + '…' : ''; if (V.busca.textContent !== tb) V.busca.textContent = tb;
 
@@ -263,6 +273,8 @@ window.IlhasEstante = (() => {
     const so = (id, txt) => h('button', {type: 'button', class: 'sec', 'data-foco': 'so:' + id, 'aria-pressed': String(f.so === id), clique() { f.so = f.so === id ? '' : id; pintar(); }}, f.so === id ? 'Mostrar todos' : txt);
     V.alerta.replaceChildren(...[
       fora && h('div', {class: 'ile-alerta'}, ico('aviso'), h('strong', null, livrosTxt(fora) + ' fora do tema'), so('fora', fora > 1 ? 'Ver só eles' : 'Ver só ele')),
+    ].filter(Boolean));
+    V.neutro.replaceChildren(...[
       indef && ti.length && h('div', {class: 'ile-neutro'}, h('span', null, livrosTxt(indef) + ' com tema não identificado'), so('indef', 'Ver'), h('button', {type: 'button', class: 'ile-link', 'data-foco': 'denovo', clique: () => { Ilhas.consultarGrupo(gid); recarregar(); }}, 'Buscar de novo')),
     ].filter(Boolean));
 
@@ -274,28 +286,43 @@ window.IlhasEstante = (() => {
       V.autor.replaceChildren(h('span', {class: 'ile-rot'}, 'Três primeiras letras do'), h('div', {class: 'chips', role: 'group', 'aria-label': 'Ordenar pelo'}, op('sobrenome', 'Sobrenome'), op('nome', 'Primeiro nome')), h('span', {class: 'ile-nota'}, Ilhas.modoAutor === 'nome' ? 'Jessé Souza fica em JES.' : 'Jessé Souza fica em SOU.'));
     }
 
+    // filtro por local: mostra só a parte escolhida
+    const fila = (nome, itens) => [h('span', {class: 'ile-rot'}, nome), h('div', {class: 'chips'}, itens)];
+    const opcao = (foco, on, txt, conta, clique, rot) => h('button', {type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-foco': foco, 'aria-label': rot, clique}, txt, h('b', null, String(conta)));
+    const nLocal = d => C.filtrarTemas(d.livros.filter(semLocal), f.temas).length, partes = dados.filter(d => cabe(d.p));
+    V.local.hidden = partes.length < 2;
+    V.local.replaceChildren(...fila(g.tipo === 'estante' ? 'Prateleira' : 'Local', [
+      opcao('local:', !f.local, g.tipo === 'estante' ? 'Todas' : 'Tudo', partes.reduce((s, d) => s + nLocal(d), 0), () => { f.local = ''; pintar(); }),
+      ...partes.map(d => { const letra = g.tipo === 'estante' && d.p.parte, c = nLocal(d), x = opcao('local:' + d.p.id, f.local === d.p.id, letra || d.p.rotulo, c, () => { f.local = f.local === d.p.id ? '' : d.p.id; pintar(); }, letra ? d.p.rotulo + ', ' + livrosTxt(c) : null); x.dataset.parte = d.p.id; return x; })]));
+
+    // filtro por leitura
+    V.situ.hidden = !(nLidos && nFalta) && f.so !== 'lidos' && f.so !== 'falta';
+    V.situ.replaceChildren(...fila('Leitura', [['lidos', 'Já lidos', nLidos], ['falta', 'Ainda não lidos', nFalta]].map(([id, t, c]) => opcao('situ:' + id, f.so === id, t, c, () => { f.so = f.so === id ? '' : id; pintar(); }))));
+
     // filtro por tema: os da ilha primeiro, depois os outros que apareceram
     const total = {}, agora = {};
     todos.forEach(l => { const b = base(l); (l.temas || []).forEach(t => { total[t] = (total[t] || 0) + 1; if (b) agora[t] = (agora[t] || 0) + 1; }); });
     f.temas = f.temas.filter(t => total[t] || ti.includes(t));
     const outros = Object.keys(total).filter(t => !ti.includes(t)).sort((a, b) => total[b] - total[a] || C.nomeTema(a).localeCompare(C.nomeTema(b), 'pt-BR'));
     const chip = t => h('button', {type: 'button', class: 'chip' + (f.temas.includes(t) ? ' on' : ''), 'aria-pressed': String(f.temas.includes(t)), 'data-tema': t, 'data-foco': 'tema:' + t, clique() { f.temas = f.temas.includes(t) ? f.temas.filter(x => x !== t) : [...f.temas, t]; pintar(); }}, C.nomeTema(t), h('b', null, String(agora[t] || 0)));
-    const MAX = 4, corta = outros.length > MAX + 1 && !f.outros, vis = corta ? outros.filter((t, i) => i < MAX || f.temas.includes(t)) : outros;
+    const MAX = ti.length ? 2 : 5, corta = outros.length > MAX + 1 && !f.outros, vis = corta ? outros.filter((t, i) => i < MAX || f.temas.includes(t)) : outros;
     V.filtros.hidden = !todos.length;
-    V.filtros.replaceChildren(h('div', {class: 'chips'}, ti.map(chip), ti.length && outros.length ? h('span', {class: 'ile-div', 'aria-hidden': 'true'}) : '', vis.map(chip),
-      outros.length > MAX + 1 && h('button', {type: 'button', class: 'ile-link', 'data-foco': 'outros', 'aria-expanded': String(!corta), clique() { f.outros = !f.outros; pintar(); }}, corta ? 'Mais ' + (outros.length - vis.length) + ' temas' : 'Menos temas')));
+    V.filtros.replaceChildren(h('span', {class: 'ile-rot'}, 'Tema'), h('div', {class: 'chips'}, ti.map(chip), ti.length && outros.length ? h('span', {class: 'ile-div', 'aria-hidden': 'true'}) : '', vis.map(chip),
+      outros.length > MAX + 1 && h('button', {type: 'button', class: 'ile-link', 'data-foco': 'outros', 'aria-expanded': String(!corta), clique() { f.outros = !f.outros; pintar(); }}, corta ? 'Outros ' + (outros.length - vis.length) + ' temas' : 'Menos temas')));
 
     // livros das partes
-    const filtrando = !!(f.temas.length || q || f.so), limpar = (foco) => h('button', {type: 'button', class: 'ile-link', 'data-foco': foco, clique: limparFiltros}, 'Limpar filtros');
+    const filtrando = !!(f.local || f.temas.length || q || f.so), limpar = (foco) => h('button', {type: 'button', class: 'ile-link', 'data-foco': foco, clique: limparFiltros}, 'Limpar filtros');
     const onde = new Map(); todos.forEach(l => onde.set(l.isbn, [...(onde.get(l.isbn) || []), l.loc]));
     const rotulo = Object.fromEntries(dados.map(d => [d.p.id, d.p.rotulo])), vivos = new Set();
     let mostrados = 0;
     dados.forEach(d => {
-      const x = V.porParte.get(d.p.id), ordem = modo === 'ordem';
+      const x = V.porParte.get(d.p.id), ordem = ordemOn;
+      x.el.hidden = !perto.has(d.p.id);
+      if (x.el.hidden) return;
       d.livros.forEach((l, i) => { l.pos = ordem && l.chave ? i + 1 : 0; });
       const ver = C.filtrarTemas(d.livros.filter(base), f.temas), nf2 = d.livros.filter(l => l.situacao === 'fora').length;
       mostrados += ver.length;
-      const cs = ver.map(l => { const k = chaveDe(l); vivos.add(k); return [l, cartao(l, ti, onde.get(l.isbn).filter(o => o !== l.loc).map(o => rotulo[o]))]; });
+      const cs = ver.map(l => { const k = chaveDe(l); vivos.add(k); return [l, cartao(l, ti, C.temOrdem(d.p.nome), onde.get(l.isbn).filter(o => o !== l.loc).map(o => rotulo[o]))]; });
       const com = ordem ? cs.filter(c => c[0].chave) : cs, sem = ordem ? cs.filter(c => !c[0].chave) : [];
       alinhar(x.ol, com.map(c => c[1])); alinhar(x.sem, sem.map(c => c[1]));
       x.ol.hidden = !com.length; x.sem.hidden = x.semT.hidden = !sem.length;
@@ -305,13 +332,12 @@ window.IlhasEstante = (() => {
         : !ver.length ? [h('p', {class: 'ile-vazio ile-vazio-f'}, 'Nenhum livro desta parte com esse filtro. ', limpar('limpar:' + d.p.id))] : []));
       x.el.querySelector('.ile-ler').hidden = !d.livros.length;
       x.mov.replaceChildren(...(ordem && d.livros.length ? [mudancas(d)] : []));
-      const b = V.pular.querySelector('[data-parte="' + CSS.escape(d.p.id) + '"] b'); if (b) b.textContent = String(ver.length);
     });
-    const txt = filtrando ? 'Mostrando ' + mostrados + ' de ' + livrosTxt(todos.length) + (f.temas.length ? ' em ' + juntar(f.temas.map(C.nomeTema)) : '') + '. ' : '';
+    const txt = filtrando ? 'Mostrando ' + mostrados + ' de ' + livrosTxt(todos.length) + (f.temas.length ? ' de ' + juntar(f.temas.map(C.nomeTema)) : '') + '. ' : '';
     V.mostra.replaceChildren(txt, filtrando ? limpar('limpar') : '');
     V.mostra.hidden = !filtrando;
   }
-  function limparFiltros() { Object.assign(f, {temas: [], busca: '', so: ''}); V.inp.value = ''; pintar(); if (document.activeElement === document.body) V.inp.focus({preventScroll: true}); }
+  function limparFiltros() { Object.assign(f, {local: '', temas: [], busca: '', so: ''}); V.inp.value = ''; pintar(); if (document.activeElement === document.body) V.inp.focus({preventScroll: true}); }
 
   // Deixa em ol exatamente estes nós, nesta ordem, mexendo o mínimo.
   function alinhar(ol, nos) {
@@ -325,7 +351,7 @@ window.IlhasEstante = (() => {
 
   /* mudanças sugeridas: usa a ordem em que os livros foram lidos */
   function mudancas(d) {
-    if (!d.leu) return h('div', {class: 'ile-mov'}, h('p', null, 'Leia os livros desta parte na ordem em que estão, da esquerda para a direita. Depois, a lista do que mudar de lugar aparece aqui.'));
+    if (!d.leu) return h('div', {class: 'ile-mov'}, h('p', null, 'Leia os livros desta estante na ordem em que estão, da esquerda para a direita. Depois, a lista do que mudar de lugar aparece aqui.'));
     if (!d.mover.length) return h('div', {class: 'ile-mov ok'}, h('p', null, ico('certo'), 'Os livros lidos com autor já estão em ordem.'));
     const MAX = 8, tudo = f.movTodos.has(d.p.id), m = tudo ? d.mover : d.mover.slice(0, MAX), alvo = l => [etiqueta(l), ' ', h('b', null, tituloDe(l))];
     return h('div', {class: 'ile-mov'}, h('h4', null, 'Mova ' + (d.mover.length === 1 ? 'este livro' : 'estes ' + livrosTxt(d.mover.length))),
@@ -336,7 +362,7 @@ window.IlhasEstante = (() => {
 
   /* cartão do livro */
   const SIT = {lido: ['certo', 'Lido agora'], novo: ['novo', 'Novo: não estava na planilha'], planilha: ['falta', 'Ainda não lido']};
-  function cartao(l, ti, tambem) {
+  function cartao(l, ti, comEtq, tambem) {
     const k = chaveDe(l);
     let c = cartoes.get(k);
     if (!c) {
@@ -352,7 +378,7 @@ window.IlhasEstante = (() => {
     c.li.dataset.sit = l.situacao; c.li.dataset.isbn = l.isbn;
     c.li.replaceChildren(...[
       fora && h('p', {class: 'ile-fora'}, ico('aviso'), h('span', null, h('strong', null, 'Fora do tema'), ': é de ' + juntar(nomes))),
-      h('div', {class: 'ile-lombada'}, c.capa, etiqueta(l)),
+      h('div', {class: 'ile-lombada'}, c.capa, comEtq && etiqueta(l)),
       h('div', {class: 'ile-corpo'},
         h('h4', null, l.pos ? h('span', {class: 'ile-pos'}, l.pos + 'º ') : '', tit),
         l.autor ? h('p', {class: 'ile-quem'}, l.autor) : l.buscando ? h('p', {class: 'ile-quem'}, 'Buscando autor…') : h('button', {type: 'button', class: 'ile-link', 'data-foco': k + ':autor', 'aria-label': 'Informar autor de ' + tit, clique: () => corrigirLivro(c.l, 'autor')}, 'Informar autor'),

@@ -149,6 +149,8 @@ const IlhasCore = (() => {
   }
 
   /* ---------- autor e ordem ---------- */
+  // Só saia (estante na lateral da ilha) e estantes seguem ordem alfabética; a parte de cima da ilha, não.
+  const temOrdem = nome => { const p = lerNome(nome); return p.tipo === 'estante' || p.parte === 'saia'; };
   const SUFIXO = new Set(['filho', 'junior', 'jr', 'neto', 'sobrinho', 'segundo']);
   // Três letras para a etiqueta: 'sobrenome' (padrão) 'Clóvis de Barros Filho' -> BAR; 'nome' -> CLO.
   function chaveAutor(autor, modo) {
@@ -224,6 +226,6 @@ const IlhasCore = (() => {
   // Mostra os livros que tenham qualquer um dos temas escolhidos; sem escolha, mostra todos.
   const filtrarTemas = (livros, escolhidos) => !escolhidos.length ? livros : livros.filter(l => (l.temas || []).some(t => escolhidos.includes(t)));
 
-  return {isbnValido, TEMAS, nomeTema, classificar, situacao, lerNome, lerLocalizacoes, agrupar, chaveAutor, ordenar, movimentos, avaliarLeitura, livrosDaParte, filtrarTemas, sem};
+  return {temOrdem, isbnValido, TEMAS, nomeTema, classificar, situacao, lerNome, lerLocalizacoes, agrupar, chaveAutor, ordenar, movimentos, avaliarLeitura, livrosDaParte, filtrarTemas, sem};
 })();
 if (typeof module !== 'undefined') module.exports = IlhasCore;

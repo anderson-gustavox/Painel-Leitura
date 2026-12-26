@@ -37,7 +37,7 @@ with sync_playwright() as p:
     g.goto(BASE + '#ilhas'); g.wait_for_selector('#ilDrop'); foto('c0-inicio')
     g.evaluate("""async i => { await Ilhas.pronto; const ws = XLSX.utils.aoa_to_sheet([['ID Localização','Nome Localização','Tipo Localização','ISBN','Descrição','Data da última localização'],['1','ILHA 26','A',i,'CONGO','31/10/2026 15:01'],['2','ILHA 26 SAIA','A','','','']]);
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Localizacoes'); await Ilhas.importar(new File([XLSX.write(wb, {type:'array'})], 'f.xlsx')); Ilhas.escolher('1'); }""", SO_PLAN)
-    foto('c1-pronto')
+    t = g.inner_text('#ilLeitura'); ok('passo a passo e significado das cores à vista', all(x in t for x in ['Diga onde você está', 'Ligue a câmera e passe os livros', 'Amarelo:', 'Vermelho:'])); foto('c1-pronto')
     g.get_by_role('button', name='câmera').first.click(); g.wait_for_function('aberturas === 1'); g.wait_for_timeout(1500)
     lidos = lambda loc='1': g.evaluate("l => Ilhas.leituras(l).map(x => x.isbn).reverse()", loc)
     def passa(isbn, loc='1'):
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     passa(FILO); g.wait_for_timeout(300); ok('passar de novo avisa repetido', 'repetido' in g.inner_text('#ilLeitura').lower() and len(lidos()) == 4); foto('c3-repetido')
     g.evaluate("livro = ''"); g.get_by_role('button', name='Saia', exact=True).first.click(); g.wait_for_timeout(1800); passa(HIST, '2')
     ok('troca para a saia sem reabrir a câmera', lidos('2') == [HIST] and g.evaluate('aberturas') == 1)
-    g.evaluate("livro = ''; location.hash = '#ilhas/estante/' + encodeURIComponent('ILHA 26')"); g.wait_for_timeout(1500)
+    g.evaluate("livro = ''"); g.click('.ill-parar'); foto('c3b-depois'); g.click('.ill-ver'); g.wait_for_timeout(1500)
     t = g.inner_text('#ilEstante'); ok('ilha 26 mostra tudo e o alerta', all(x in t.lower() for x in ['congo', 'diário estoico', 'saia', 'fora do tema'])); foto('c4-ilha')
     g.get_by_role('button', name='História').first.click(); g.wait_for_timeout(300); t = g.inner_text('#ilEstante').lower()
     ok('filtro só História', 'congo' in t and 'diário estoico' not in t); foto('c5-filtro')

@@ -52,6 +52,7 @@ window.IlhasLeitura = (() => {
   // 'ILHA 26' -> ['Ilha', '26']; 'AUTOAJUDA 26' -> ['AUTOAJUDA', '26']; sem número, só o nome
   function nomeGrupo(g) { const m = g.id.match(/^(.*?)\s*(\d+)$/); return m ? [g.tipo === 'ilha' ? 'Ilha' : m[1], m[2]] : [g.id, '']; }
   const nomeParte = p => p.rotulo;
+  const SAIA = 'Saia é a estante que fica na lateral da ilha.';
 
   /* ---------- som e vibração ---------- */
   function acordarSom() {
@@ -74,7 +75,7 @@ window.IlhasLeitura = (() => {
   /* ---------- placa: onde estou trabalhando ---------- */
   function desenharPlaca() {
     const a = Ilhas.atual;
-    q.placa.classList.toggle('vazia', !a);
+    q.placa.classList.toggle('vazia', !a); if (estado !== 'erro') q.ligT.textContent = a ? 'Ligar câmera' : 'Escolher o local e ligar';
     q.local.replaceChildren(); q.partes.replaceChildren(); q.temas.replaceChildren();
     q.partes.hidden = !a || a.grupo.partes.length < 2; q.temas.hidden = !a;
     if (!a) {
@@ -223,10 +224,12 @@ window.IlhasLeitura = (() => {
   function renumerar() { for (let i = 0; i < vistos && i < itens.length; i++) { const s = itens[i].el.firstElementChild, v = String(itens.length - i); if (s.textContent !== v) s.textContent = v; } }
   function contar() {
     const f = itens.filter(i => i.situacao === 'fora').length, r = itens.filter(i => i.rep).length;
-    q.conta.replaceChildren(no('b', '', itens.length ? plural(itens.length, 'lido', 'lidos') : 'Nenhum livro lido aqui'));
+    q.conta.replaceChildren(no('b', '', itens.length ? plural(itens.length, 'lido', 'lidos') : 'Nenhum livro lido ainda'));
     if (f) q.conta.append(no('span', 'ill-tag fora', f + ' fora do tema'));
     if (r) q.conta.append(no('span', 'ill-tag rep', plural(r, 'repetido', 'repetidos')));
-    q.vazio.hidden = itens.length > 0; q.desfazer.disabled = !itens.length; q.mais.hidden = vistos >= itens.length;
+    const a = Ilhas.atual; q.ver.hidden = !a;
+    if (a) { q.ver.href = '#ilhas/estante/' + encodeURIComponent(a.grupo.id); q.ver.textContent = 'Ver os livros ' + ({ilha: 'da ilha ' + a.grupo.num, estante: 'desta estante'}[a.grupo.tipo] || 'deste local'); if (a.grupo.tipo === 'ilha' && !isFinite(a.grupo.num)) q.ver.textContent = 'Ver os livros desta ilha'; }
+    raiz.classList.toggle('nada-lido', !itens.length); q.vazio.hidden = itens.length > 0; q.desfazer.disabled = !itens.length; q.mais.hidden = vistos >= itens.length;
     if (!q.mais.hidden) q.mais.textContent = 'Mostrar mais ' + Math.min(PAGINA, itens.length - vistos);
   }
   function mostrarMais() {
@@ -298,7 +301,7 @@ window.IlhasLeitura = (() => {
       const [nome, num] = nomeGrupo(g); f.h.textContent = (nome + ' ' + num).trim(); f.h.focus();
       const lp = no('div', 'ill-partes-g' + (g.tipo === 'estante' ? ' letras' : ''));
       g.partes.forEach(p => { const b = botao('ill-op', g.tipo === 'estante' && p.parte ? p.parte : nomeParte(p), null, () => escolher(p)); if (g.tipo === 'estante' && p.parte) b.setAttribute('aria-label', nomeParte(p)); lp.append(b); });
-      f.corpo.replaceChildren(no('p', 'ill-dica', g.tipo === 'estante' ? 'Em qual prateleira?' : 'Em qual parte?'), lp, botao('sec ill-voltar', 'Ver outros locais', null, () => { f.h.textContent = 'Onde você está?'; f.corpo.replaceChildren(busca, res); }));
+      f.corpo.replaceChildren(no('p', 'ill-dica', g.tipo === 'estante' ? 'Em qual prateleira?' : 'Em qual parte?' + (g.partes.some(p => p.parte === 'saia') ? ' ' + SAIA : '')), lp, botao('sec ill-voltar', 'Ver outros locais', null, () => { f.h.textContent = 'Onde você está?'; f.corpo.replaceChildren(busca, res); }));
     };
     const listar = () => {
       const ts = C.sem(busca.value).split(/\s+/).filter(Boolean), num = ts.find(t => /^\d+$/.test(t));
@@ -354,7 +357,7 @@ window.IlhasLeitura = (() => {
   function foco(on) {
     if (raiz.classList.contains('foco') === on) return;
     raiz.classList.toggle('foco', on); raiz.classList.remove('digita'); q.digitar.setAttribute('aria-expanded', false); document.documentElement.classList.toggle('ill-trava', on);
-    document.querySelectorAll('header.top, #ilTopo').forEach(e => { e.inert = on; });
+    document.querySelectorAll('header.top, #ilTopo, #ilPe').forEach(e => { e.inert = on; });
     if (on) { if (!ultimo) cartaoPronto(); q.rola.scrollTop = 0; }
   }
   function aoEstado(e, msg) {
@@ -423,20 +426,22 @@ window.IlhasLeitura = (() => {
   return {
     montar(el) {
       raiz = el; el.classList.add('ill'); el.dataset.camera = 'parado';
-      el.innerHTML = `<div class="ill-placa"><button type="button" class="ill-local"></button><div class="ill-partes" role="group" aria-label="Parte em trabalho"></div><button type="button" class="ill-temas"></button></div>
-<div class="ill-lig"><div class="ill-erro-cam" role="alert" hidden></div><button type="button" class="ill-ligar">${ICO.camera}<span>Ligar câmera</span></button><p class="ill-dica ill-sem-cam" hidden>Este navegador não abre a câmera. Digite o ISBN abaixo ou use um leitor de código de barras.</p></div>
+      el.innerHTML = `<p class="ill-passo"><b>1</b>Diga onde você está</p><div class="ill-placa"><button type="button" class="ill-local"></button><div class="ill-partes" role="group" aria-label="Parte em trabalho"></div><button type="button" class="ill-temas"></button></div>
+<div class="ill-lig"><p class="ill-passo"><b>2</b>Ligue a câmera e passe os livros</p><div class="ill-erro-cam" role="alert" hidden></div><button type="button" class="ill-ligar">${ICO.camera}<span>Ligar câmera</span></button><p class="ill-dica ill-sem-cam" hidden>Este navegador não abre a câmera. Digite o ISBN abaixo ou use um leitor de código de barras.</p><a class="ill-ver" hidden></a></div>
 <div class="ill-cam"><video playsinline muted autoplay aria-label="Imagem da câmera"></video><i class="ill-mira"></i><div class="ill-cam-msg" hidden><p></p><button type="button">Continuar lendo</button></div></div>
 <div class="ill-result espera"><div class="ill-faixa"></div><div class="ill-livro"></div></div>
 <div class="ill-aviso" role="alert" hidden></div>
 <div class="ill-rola"><p class="ill-erro" role="alert" hidden></p><p class="ill-rede" hidden>Sem internet. As leituras continuam sendo salvas; o tema aparece quando a internet voltar.</p>
-<form class="ill-form" id="illForm"><label for="illCod">Digitar o ISBN ou usar leitor de código de barras</label><div><input id="illCod" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="978…"><button type="submit">Ler</button></div></form>
-<div class="ill-conta-l"><div class="ill-conta"></div><button type="button" class="ill-digitar" aria-expanded="false" aria-controls="illForm">Digitar ISBN</button></div><p class="ill-dica ill-vazio" hidden>Os livros que você ler aparecem aqui, do mais novo para o mais antigo.</p>
+<form class="ill-form" id="illForm"><label for="illCod">Sem câmera? Digite o ISBN ou use um leitor de código de barras</label><div><input id="illCod" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="978…"><button type="submit">Ler</button></div></form>
+<div class="ill-conta-l"><div class="ill-conta"></div><button type="button" class="ill-digitar" aria-expanded="false" aria-controls="illForm">Digitar ISBN</button></div><div class="ill-vazio" hidden><p class="ill-passo"><b>3</b>O app avisa na hora, com cor, som e vibração</p><ul class="ill-legenda">
+<li data-c="ok">${ICO.ok}<span><b>Verde:</b> certo, pode seguir</span></li><li data-c="repetido">${ICO.repetido}<span><b>Amarelo:</b> repetido, você já leu este livro aqui</span></li><li data-c="fora">${ICO.fora}<span><b>Vermelho:</b> fora do tema, não é desta ilha</span></li><li data-c="outra">${ICO.outra}<span><b>Azul:</b> consta também em outro lugar</span></li></ul>
+<p class="ill-dica">Não precisa apertar nada entre um livro e outro. O que você ler fica salvo sozinho.</p></div>
 <ul class="ill-lista"></ul><button type="button" class="sec ill-mais" hidden></button></div>
 <div class="ill-toast" role="status" hidden><span></span><button type="button">Desfazer</button></div>
 <div class="ill-barra"><button type="button" class="ill-b ill-desfazer">${ICO.desfazer}<span>Desfazer última</span></button><button type="button" class="ill-b ill-luz" hidden>${ICO.luz}<span>Lanterna</span></button><button type="button" class="ill-b ill-som"></button><button type="button" class="ill-b ill-parar">${ICO.parar}<span>Parar</span></button></div>
 <div class="ill-fala" aria-live="polite" role="status"></div>`;
       const s = c => el.querySelector(c);
-      q = {placa: s('.ill-placa'), local: s('.ill-local'), partes: s('.ill-partes'), temas: s('.ill-temas'), lig: s('.ill-lig'), ligB: s('.ill-ligar'), ligT: s('.ill-ligar span'), erroCam: s('.ill-erro-cam'), video: s('video'), camMsg: s('.ill-cam-msg'), camT: s('.ill-cam-msg p'), camB: s('.ill-cam-msg button'), result: s('.ill-result'), faixa: s('.ill-faixa'), livro: s('.ill-livro'), aviso: s('.ill-aviso'), rola: s('.ill-rola'), erro: s('.ill-erro'), rede: s('.ill-rede'), form: s('.ill-form'), digitar: s('.ill-digitar'), cod: s('#illCod'), conta: s('.ill-conta'), vazio: s('.ill-vazio'), lista: s('.ill-lista'), mais: s('.ill-mais'), toast: s('.ill-toast'), toastT: s('.ill-toast span'), toastB: s('.ill-toast button'), desfazer: s('.ill-desfazer'), luz: s('.ill-luz'), som: s('.ill-som'), parar: s('.ill-parar'), fala: s('.ill-fala')};
+      q = {placa: s('.ill-placa'), local: s('.ill-local'), partes: s('.ill-partes'), temas: s('.ill-temas'), lig: s('.ill-lig'), ver: s('.ill-ver'), ligB: s('.ill-ligar'), ligT: s('.ill-ligar span'), erroCam: s('.ill-erro-cam'), video: s('video'), camMsg: s('.ill-cam-msg'), camT: s('.ill-cam-msg p'), camB: s('.ill-cam-msg button'), result: s('.ill-result'), faixa: s('.ill-faixa'), livro: s('.ill-livro'), aviso: s('.ill-aviso'), rola: s('.ill-rola'), erro: s('.ill-erro'), rede: s('.ill-rede'), form: s('.ill-form'), digitar: s('.ill-digitar'), cod: s('#illCod'), conta: s('.ill-conta'), vazio: s('.ill-vazio'), lista: s('.ill-lista'), mais: s('.ill-mais'), toast: s('.ill-toast'), toastT: s('.ill-toast span'), toastB: s('.ill-toast button'), desfazer: s('.ill-desfazer'), luz: s('.ill-luz'), som: s('.ill-som'), parar: s('.ill-parar'), fala: s('.ill-fala')};
       q.local.addEventListener('click', abrirLocais); q.temas.addEventListener('click', abrirTemas);
       q.ligB.addEventListener('click', ligar); q.camB.addEventListener('click', ligar); q.parar.addEventListener('click', desligar);
       q.mais.addEventListener('click', mostrarMais);

@@ -2,10 +2,10 @@
 // Ilhas e estantes: junta as telas. Endereços: #ilhas (ler) e #ilhas/estante/<grupo> (ver os livros).
 window.IlhasTela = (() => {
   const topo = $('ilTopo');
-  topo.innerHTML = `<div class="il-abas" role="group" aria-label="O que fazer"><a id="ilAbaLer" href="#ilhas">Ler livros</a><a id="ilAbaVer" href="#ilhas/estante">Ver ilhas</a></div>
+  topo.innerHTML = `<div class="il-abas" role="group" aria-label="O que fazer"><a id="ilAbaLer" href="#ilhas">Ler com a câmera</a><a id="ilAbaVer" href="#ilhas/estante">Ver os livros</a></div>
 <div class="card drop" id="ilDrop"><strong>Envie a planilha de localizações</strong><span class="hint">Arquivo .xlsx exportado do SimpleSet. Ele fica salvo só neste aparelho.</span><input type="file" id="ilXls" accept=".xlsx,.xls" hidden></div>
-<p class="il-arq" id="ilArq" hidden><span></span> <button type="button" class="sec" id="ilTrocar">Trocar planilha</button></p>
 <p class="err" id="ilErro" role="alert"></p>`;
+  $('ilPe').innerHTML = '<p class="il-arq" id="ilArq" hidden><span></span> <button type="button" class="sec" id="ilTrocar">Trocar planilha</button></p>';
   let montou = false, aberta = false, erroArq = '';
 
   function desenhar() {

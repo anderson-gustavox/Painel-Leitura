@@ -68,7 +68,7 @@ for k in ['ideias', 'cozinha', 'estoico']:
     linhas.append(['2', 'ILHA 26 SAIA', 'A', COD[k], LIVROS[k][1], '31/10/2026 15:01'])
 linhas += [['3', 'AUTOAJUDA 26A', 'A', COD['habitos'], LIVROS['habitos'][1], ''], ['4', 'AUTOAJUDA 26B', 'A', '', '', ''], ['5', 'ESTOQUE MEZANINO', 'A', '', '', '']]
 linhas += [['6', 'ILHA 7', 'A', '', '', ''], ['7', 'ILHA 7 SAIA', 'A', '', '', '']]
-linhas += [['8', 'ILHA 30', 'A', c, WEB[c][1], ''] for c in GRANDE] + [['9', 'ILHA 30 SAIA', 'A', '', '', '']]
+linhas += [['8', 'ILHA 30 SAIA', 'A', c, WEB[c][1], ''] for c in GRANDE] + [['9', 'ILHA 30', 'A', '', '', '']]
 linhas += [[str(100 + i), 'FILOSOFIA %d%s' % (i // 3 + 1, 'ABC'[i % 3]), 'A', COD['estoico'] if i % 9 == 0 else '', 'DIÁRIO DE UM ESTOICO' if i % 9 == 0 else '', ''] for i in range(330)]
 
 FALSO = "window.%s = {montar(el) { el.innerHTML = '<p id=\"falso\">Tela de leitura</p>'; }, abrir() {}, sair() {}};"
@@ -131,6 +131,7 @@ with sync_playwright() as pw:
     def lista_():
         verdade(page.locator('.ile-sec >> nth=0 >> .ile-grupos >> nth=0 >> .ile-grupo').count() == 2, 'só as ilhas com livro à vista')
         verdade(page.locator('.ile-vazias').first.get_attribute('open') is None, 'vazias recolhidas')
+        page.click('[data-tipo=estante]'); igual(page.locator('.ile-sec h2').all_inner_texts(), ['Estantes']); page.click('[data-tipo=""]')
         page.fill('#ileBuscaIlha', '26')
         igual(page.locator('.ile-grupo').first.get_attribute('href'), '#ilhas/estante/ILHA%2026')
         verdade('AUTOAJUDA 26' in page.inner_text('.ile-lista'))
@@ -170,11 +171,21 @@ with sync_playwright() as pw:
         chip('historia').click(); igual([visiveis('Parte de cima'), visiveis('Saia')], [2, 1])
         chip('politica').click(); igual([visiveis('Parte de cima'), visiveis('Saia')], [3, 1])
         igual(page.evaluate('document.activeElement.dataset.tema'), 'politica', 'foco continua no botão')
-        verdade('4 de 9 livros em Política e História' in page.inner_text('.ile-mostra') or '4 de 9 livros em História e Política' in page.inner_text('.ile-mostra'), page.inner_text('.ile-mostra'))
+        verdade('4 de 9 livros de Política e História' in page.inner_text('.ile-mostra') or '4 de 9 livros de História e Política' in page.inner_text('.ile-mostra'), page.inner_text('.ile-mostra'))
         page.click('.ile-mostra button'); igual(visiveis(), 9); igual(page.locator('.ile-filtros .chip.on').count(), 0)
         chip('gastronomia').click(); igual([visiveis('Parte de cima'), visiveis('Saia')], [0, 1])
         page.click('.ile-vazio-f button'); igual(visiveis(), 9)
     teste('filtro com 1 e com 2 temas nas duas partes, contagem e limpar', filtro)
+
+    def local():
+        b = lambda i: page.locator('.ile-local [data-parte="%s"]' % i)
+        igual(page.locator('.ile-local .chip').all_inner_texts(), ['Tudo9', 'Parte de cima6', 'Saia3'])
+        b(2).click(); igual([page.is_visible('.ile-parte[aria-label="Parte de cima"]'), visiveis('Saia')], [False, 3])
+        verdade('1 livro fora do tema' in page.inner_text('.ile-alerta')); igual(chip('historia').locator('b').inner_text(), '1')
+        chip('historia').click(); igual(page.locator('.ile-livro:visible').count(), 1); igual(b(1).locator('b').inner_text(), '2', 'a conta do outro local segue o tema')
+        page.click('.ile-mostra button'); igual(page.locator('.ile-livro:visible').count(), 9)
+        verdade('estante na lateral da ilha' in page.inner_text('.ile-parte[aria-label=Saia] h3'))
+    teste('filtro por local: só a saia, junto com o tema, e limpar', local)
 
     def busca():
         for q, n in [('bastos', 1), (COD['cozinha'], 1), ('imperio', 1), ('nada disso', 0)]:
@@ -197,10 +208,10 @@ with sync_playwright() as pw:
         livro('habitos').locator('.ile-corrigir').click(); page.click('.ile-dlg-acts .ile-link')
         igual(livro('habitos').get_attribute('data-sit'), 'fora', 'voltar ao automático')
         livro('misterio').get_by_text('Informar autor').click(); page.fill('#ileAutor', 'Rui Queiroz'); page.keyboard.press('Enter')
-        verdade('Rui Queiroz' in livro('misterio').inner_text()); igual(livro('misterio').locator('.ile-etq').inner_text(), 'QUE')
+        verdade('Rui Queiroz' in livro('misterio').inner_text())
         livro('misterio').locator('.ile-corrigir').click(); page.click('.ile-dlg-acts .ile-link')
-        igual(livro('misterio').locator('.ile-etq').inner_text(), '?')
-    teste('corrigir tema tira o alerta; informar autor cria a etiqueta; dá para voltar', corrigir)
+        verdade('Informar autor' in livro('misterio').inner_text())
+    teste('corrigir tema tira o alerta; informar autor; dá para voltar', corrigir)
 
     def temas():
         page.click('.ile-tema-ilha button'); page.click('.ile-dlg [data-tema=autoajuda]'); page.click('.ile-dlg [type=submit]')
@@ -216,20 +227,24 @@ with sync_playwright() as pw:
 
     def organizar():
         page.click('[data-modo=ordem]')
-        verdade('Leia os livros desta parte na ordem' in page.inner_text('.ile-parte >> nth=0'))
+        igual(page.locator('.ile-parte:visible').evaluate_all('x => x.map(e => e.getAttribute("aria-label"))'), ['Saia'], 'parte de cima não tem ordem alfabética')
+        verdade('Leia os livros desta estante na ordem' in page.inner_text('.ile-parte[aria-label=Saia]'))
         # na prateleira: PRA, SOU, BAS, ZAN; só o BAS está fora de lugar
-        page.evaluate("""cs => { Ilhas.escolher('1'); cs.forEach(c => Ilhas.ler(c)); }""", [COD[k] for k in ['estoico', 'republica', 'imperio', 'novo', 'novo']])
+        page.evaluate("""cs => { Ilhas.escolher('2'); cs.forEach(c => Ilhas.ler(c)); }""", [COD[k] for k in ['estoico', 'republica', 'imperio', 'novo', 'novo', 'misterio']])
         page.wait_for_selector('.ile-mov ol li'); page.wait_for_function("() => document.querySelector('.ile-mov ol').textContent.includes('BAS') && [...document.querySelectorAll('.ile-etq')].some(e => e.textContent === 'ZAN')")
         igual(page.locator('.ile-mov ol li').count(), 1)
         t = page.inner_text('.ile-mov ol li'); verdade('IMPÉRIO E GUERRA' in t and 'em primeiro lugar' in t, t)
-        igual(page.locator('.ile-parte >> nth=0 >> .ile-livros >> nth=0 >> .ile-etq').all_inner_texts(), ['ABR', 'BAS', 'NUN', 'PRA', 'SOU', 'ZAN'])
-        verdade('Sem autor (1)' in page.inner_text('.ile-parte >> nth=0'))
-        verdade('Lido 2 vezes' in livro('novo').inner_text() and 'não estava na planilha' in livro('novo').inner_text())
-        verdade('Lido agora' in livro('estoico').inner_text())
+        igual(page.locator('.ile-parte[aria-label=Saia] >> .ile-livros >> nth=0 >> .ile-etq').all_inner_texts(), ['BAS', 'DUT', 'LIM', 'PRA', 'SOU', 'ZAN'])
+        verdade('Sem autor (1)' in page.inner_text('.ile-parte[aria-label=Saia]'))
+        verdade('Lido 2 vezes' in livro('novo', 'Saia').inner_text() and 'não estava na planilha' in livro('novo', 'Saia').inner_text())
+        verdade('Lido agora' in livro('estoico', 'Saia').inner_text())
         page.click('.ile-autor .chip:has-text("Primeiro nome")')
-        igual(page.locator('.ile-parte >> nth=0 >> .ile-livros >> nth=0 >> .ile-etq').first.inner_text(), 'CAI')
-        verdade('Pegue' in page.inner_text('.ile-mov'))
+        igual(page.locator('.ile-parte[aria-label=Saia] >> .ile-livros >> nth=0 >> .ile-etq').first.inner_text(), 'ANA')
+        verdade('Pegue' in page.inner_text('.ile-parte[aria-label=Saia] .ile-mov'))
         page.click('.ile-autor .chip:has-text("Sobrenome")')
+        page.click('[data-modo=livros]'); igual(page.locator('.ile-parte[aria-label="Parte de cima"] .ile-etq').count(), 0, 'sem etiqueta na parte de cima')
+        page.click('[data-foco="situ:lidos"]'); igual([visiveis('Parte de cima'), visiveis('Saia')], [0, 5]); page.click('.ile-mostra button')
+        page.click('.ile-local [data-parte="1"]'); page.click('[data-modo=ordem]'); verdade(page.is_visible('.ile-parte[aria-label=Saia]'), 'ordem com a parte de cima filtrada abre a saia')
     teste('etiqueta, ordem sugerida, "mova estes livros", sem autor à parte e modo do nome', organizar)
     if PRINTS: page.evaluate('scrollTo(0,0)'); page.wait_for_timeout(400); page.screenshot(path=PRINTS + '/ile_organizar_1366_claro.png', full_page=True)
 
@@ -241,7 +256,8 @@ with sync_playwright() as pw:
 
     def vazia():
         ir('ILHA 7'); igual(page.locator('.ile-vazio button').count(), 2); verdade('Nenhum livro localizado aqui ainda' in page.inner_text('.ile-parte >> nth=1'))
-        ir('AUTOAJUDA 26'); igual(page.locator('.ile-parte-cab h3').all_inner_texts(), ['Prateleira A', 'Prateleira B'])
+        ir('ESTOQUE MEZANINO'); verdade(not page.is_visible('.ile-modo'), 'sem saia nem estante não há ordem alfabética')
+        ir('AUTOAJUDA 26'); verdade(page.is_visible('.ile-modo')); igual(page.locator('.ile-parte-cab h3').all_inner_texts(), ['Prateleira A', 'Prateleira B'])
         page.evaluate("location.hash = '#ilhas/estante/NAO%20EXISTE'"); page.wait_for_function("() => document.querySelector('.ile').textContent.includes('Não achei')")
     teste('parte vazia mostra o próximo passo; estante por prateleira; ilha que não existe', vazia)
 

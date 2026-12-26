@@ -46,6 +46,10 @@ test('autor: três letras', () => {
   a.equal(C.chaveAutor('Souza, Jessé'), 'SOU'); a.equal(C.chaveAutor('Clarissa Pinkola Estés.'), 'EST');
   a.equal(C.chaveAutor('Jessé Souza', 'nome'), 'JES'); a.equal(C.chaveAutor('Platão'), 'PLA'); a.equal(C.chaveAutor(''), '');
 });
+test('ordem alfabética só na saia e nas estantes', () => {
+  for (const n of ['ILHA 26 SAIA', 'ILHA 8 PROMO -SAIA', 'AUTOAJUDA 26A']) a.ok(C.temOrdem(n), n);
+  for (const n of ['ILHA 26', 'ILHA 26 POCKET', 'ESTOQUE MEZANINO']) a.ok(!C.temOrdem(n), n);
+});
 test('ordem: sem autor no fim e move o mínimo', () => {
   const b = n => ({autor: n, desc: n});
   a.deepEqual(C.ordenar([b(''), b('Zeca Zulu'), b('Ana Alves')]).map(l => l.autor), ['Ana Alves', 'Zeca Zulu', '']);
