@@ -38,7 +38,7 @@ const IlhasCore = (() => {
     ['litestr', 'Literatura estrangeira', 'literatura\u00a0estrangeira literatura\u00a0inglesa literatura\u00a0americana literatura\u00a0norte-americana literatura\u00a0francesa literatura\u00a0russa ficcao\u00a0estrangeira'],
     ['suspense', 'Suspense e terror', 'suspense terror thriller policial misterio horror crime'],
     ['fantasia', 'Fantasia e ficção científica', 'fantasia fantasy ficcao\u00a0cientifica science\u00a0fiction'],
-    ['juvenil', 'Juvenil', 'juvenil juvenile\u00a0fiction infantojuvenil infanto-juvenil young\u00a0adult'],
+    ['juvenil', 'Juvenil', 'juvenil juvenile\u00a0fiction jovem-adulto jovem\u00a0adulto infantojuvenil infanto-juvenil young\u00a0adult'],
     ['infantil', 'Infantil', 'infantil criancas children'],
     ['manga', 'Mangá e quadrinhos', 'manga quadrinhos hq comics graphic\u00a0novel'],
     ['arte', 'Arte e cultura', 'arte artes cinema musica fotografia arquitetura mitologia folclore'],
@@ -81,11 +81,25 @@ const IlhasCore = (() => {
     return {temas, certeza: !temas.length ? '' : peso[temas[0]] >= 2 ? 'alta' : 'baixa'};
   }
 
+  // A ficha pública diz o país ou o gênero ('Literatura brasileira'), não a estante. Nestes lugares, estes temas não provam erro.
+  const CABE = {
+    juvenil: ['litbr', 'litestr', 'fantasia', 'suspense', 'poesia', 'manga', 'infantil'], infantil: ['litbr', 'litestr', 'fantasia', 'suspense', 'poesia', 'manga', 'juvenil'],
+    suspense: ['litbr', 'litestr', 'fantasia'], fantasia: ['litbr', 'litestr', 'suspense'], poesia: ['litbr', 'litestr'],
+    manga: ['litbr', 'litestr', 'fantasia', 'suspense', 'juvenil', 'infantil'], litbr: ['suspense', 'fantasia', 'poesia'], litestr: ['suspense', 'fantasia', 'poesia']};
+  const PUBLICO = ['juvenil', 'infantil'];
+
   // 'ok' = bate com a ilha; 'fora' = tema conhecido e nenhum bate; 'indef' = não dá para afirmar; 'livre' = ilha sem tema.
-  function situacao(livro, temasIlha) {
+  // 'cabe' = pode ser dali, mas a ficha do livro não confirma (romance brasileiro na ilha Juvenil).
+  // planilha: {aqui: a planilha da loja põe o livro neste lugar, temas: temas dos outros lugares em que ela o põe}.
+  function situacao(livro, temasIlha, planilha) {
     if (!temasIlha || !temasIlha.length) return 'livre';
-    const t = (livro && livro.temas) || [];
+    const t = (livro && livro.temas) || [], pl = planilha || {temas: []};
     if (t.some(x => temasIlha.includes(x))) return 'ok';
+    if (livro && livro.certeza === 'manual' && t.length) return 'fora'; // o usuário já disse qual é o tema
+    if (pl.temas.some(x => temasIlha.includes(x))) return 'ok';
+    if (pl.aqui && temasIlha.some(x => PUBLICO.includes(x))) return 'ok'; // juvenil e infantil são para quem é o livro: a loja sabe, a ficha não
+    const pais = ['litbr', 'litestr'].filter(x => temasIlha.includes(x)), trocado = pais.length === 1 && t.includes(pais[0] === 'litbr' ? 'litestr' : 'litbr');
+    if (!trocado && temasIlha.some(x => (CABE[x] || []).some(y => t.includes(y)))) return pl.aqui ? 'ok' : 'cabe';
     if (!t.length || (livro.certeza !== 'alta' && livro.certeza !== 'manual')) return 'indef';
     return 'fora';
   }

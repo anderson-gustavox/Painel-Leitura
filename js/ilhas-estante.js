@@ -276,7 +276,7 @@ window.IlhasEstante = (() => {
       fora && h('div', {class: 'ile-alerta'}, ico('aviso'), h('strong', null, livrosTxt(fora) + ' fora do tema'), so('fora', fora > 1 ? 'Ver só eles' : 'Ver só ele')),
     ].filter(Boolean));
     V.neutro.replaceChildren(...[
-      indef && ti.length && h('div', {class: 'ile-neutro'}, h('span', null, livrosTxt(indef) + ' com tema não identificado'), so('indef', 'Ver'), h('button', {type: 'button', class: 'ile-link', 'data-foco': 'denovo', clique: () => { Ilhas.consultarGrupo(gid); recarregar(); }}, 'Buscar de novo')),
+      indef && ti.length && h('div', {class: 'ile-neutro'}, h('span', null, livrosTxt(indef) + ' com tema para conferir'), so('indef', 'Ver'), h('button', {type: 'button', class: 'ile-link', 'data-foco': 'denovo', clique: () => { Ilhas.consultarGrupo(gid); recarregar(); }}, 'Buscar de novo')),
     ].filter(Boolean));
 
     // modo e autor
@@ -371,7 +371,7 @@ window.IlhasEstante = (() => {
       cartoes.set(k, c); quandoVisivel(c.li, () => porCapa(c));
     }
     c.l = l;
-    const sig = JSON.stringify([l.desc, l.autor, l.temas, l.certeza, l.situacao, l.origem, l.vezes, l.buscando, l.chave, l.pos, tambem, ti]);
+    const sig = JSON.stringify([l.desc, l.autor, l.temas, l.certeza, l.situacao, l.cabe, l.origem, l.vezes, l.buscando, l.chave, l.pos, tambem, ti]);
     if (sig === c.sig) return c.li;
     c.sig = sig;
     const fora = l.situacao === 'fora', palpite = l.certeza === 'baixa', nomes = l.temas.map(C.nomeTema), tit = tituloDe(l), [ic, st] = SIT[l.origem];
@@ -385,7 +385,7 @@ window.IlhasEstante = (() => {
         l.autor ? h('p', {class: 'ile-quem'}, l.autor) : l.buscando ? h('p', {class: 'ile-quem'}, 'Buscando autor…') : h('button', {type: 'button', class: 'ile-link', 'data-foco': k + ':autor', 'aria-label': 'Informar autor de ' + tit, clique: () => corrigirLivro(c.l, 'autor')}, 'Informar autor'),
         l.temas.length ? h('ul', {class: 'ile-tags', 'aria-label': palpite ? 'Tema provável' : 'Temas'}, l.temas.map(t => h('li', {class: ti.includes(t) ? 'da' : ''}, C.nomeTema(t) + (palpite ? '?' : ''))))
           : null,
-        l.buscando ? !l.temas.length && h('p', {class: 'ile-nota ile-pulsa'}, 'Buscando tema…') : (l.situacao === 'indef' || !l.temas.length) && h('p', {class: 'ile-nota'}, 'Tema não identificado'),
+        l.buscando ? !l.temas.length && h('p', {class: 'ile-nota ile-pulsa'}, 'Buscando tema…') : (l.situacao === 'indef' || !l.temas.length) && h('p', {class: 'ile-nota'}, l.cabe ? 'Confira se é ' + juntar(ti.map(C.nomeTema)) : 'Tema não identificado'),
         h('p', {class: 'ile-isbn'}, 'ISBN ' + l.isbn),
         h('p', {class: 'ile-sit ' + l.origem}, ico(ic), st, l.vezes > 1 && h('b', null, 'Lido ' + l.vezes + ' vezes')),
         tambem.length > 0 && h('p', {class: 'ile-nota'}, 'Também em: ' + juntar(tambem))),

@@ -80,7 +80,7 @@ window.IlhasExtras = (() => {
   }
   function textoSugestao(isbn, locId) {
     const s = Ilhas.sugerirLugar(isbn, locId), ns = s.lugares.slice(0, 2).map(x => x.nome);
-    return ns.length ? (s.certo ? 'Leve para ' : 'Talvez combine com ') + ou(ns) + '.' : '';
+    return ns.length ? (s.certo ? 'Leve para ' : 'Talvez combine com ') + ou(ns) + '.' + (s.juvenil ? ' Se for juvenil, o lugar é Juvenil.' : '') : '';
   }
 
   /* ---------- onde está este livro? ---------- */

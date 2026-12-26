@@ -110,13 +110,14 @@ window.IlhasLeitura = (() => {
     if (l.situacao === 'fora') linhas.push((rep ? 'Fora do tema: é ' : 'Este livro é de ') + temasTxt(l.temas) + '.');
     if (l.situacao === 'fora' && !outras.length) { const s = IlhasExtras.textoSugestao(l.isbn, u.loc); if (s) linhas.push(s); }
     if (outras.length) linhas.push('Consta também em ' + outras.slice(0, 3).map(o => o.nome).join(', ') + (outras.length > 3 ? ' e mais ' + (outras.length - 3) : '') + '.');
-    if (!rep && l.situacao === 'indef' && !l.buscando && l.temas.length) linhas.push('Talvez seja de ' + temasTxt(l.temas.slice(0, 2)) + '. Confira.');
+    if (!rep && l.cabe) linhas.push('A ficha diz ' + temasTxt(l.temas.slice(0, 2)) + ', sem dizer se é ' + temasTxt(Ilhas.temasDe(Ilhas.local(u.loc).grupo.id)) + '. Se for, está certo.');
+    else if (!rep && l.situacao === 'indef' && !l.buscando && l.temas.length) linhas.push('Talvez seja de ' + temasTxt(l.temas.slice(0, 2)) + '. Confira.');
     const sit = rep ? 'repetido' : l.situacao === 'fora' ? 'fora' : outras.length ? 'outra' : l.situacao === 'indef' && !l.buscando ? 'indef' : 'ok';
-    const titulo = {repetido: 'Repetido ' + (g ? lugar(g) : ''), fora: 'Fora do tema', outra: 'Consta em outro lugar', indef: 'Lido, tema não identificado', ok: l.situacao === 'ok' ? 'Lido, dentro do tema' : 'Livro lido'}[sit];
+    const titulo = {repetido: 'Repetido ' + (g ? lugar(g) : ''), fora: 'Fora do tema', outra: 'Consta em outro lugar', indef: l.cabe ? 'Lido, pode ser daqui' : 'Lido, tema não identificado', ok: l.situacao === 'ok' ? 'Lido, dentro do tema' : 'Livro lido'}[sit];
     return {sit, titulo, linhas};
   }
   function linhaTema(l) {
-    if (l.temas.length && !(l.situacao === 'indef')) return temasTxt(l.temas.slice(0, 3));
+    if (l.temas.length && (l.cabe || l.situacao !== 'indef')) return temasTxt(l.temas.slice(0, 3));
     if (l.buscando) return 'Procurando o tema…';
     if (l.temas.length) return 'Talvez ' + temasTxt(l.temas.slice(0, 2));
     return navigator.onLine === false ? 'Sem internet para ver o tema' : 'Tema não identificado';

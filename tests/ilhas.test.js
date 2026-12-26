@@ -27,6 +27,18 @@ test('tema: reconhece, e só acusa com certeza', () => {
   a.equal(s(['Hábito de leitura', 'assuntos gerais'], 'VIVER E PERIGOSO'), 'indef');
   a.equal(s([], ''), 'indef'); a.equal(C.situacao({temas: ['saude'], certeza: 'alta'}, []), 'livre');
 });
+test('tema: país e gênero não tiram o livro do Juvenil; a planilha da loja vale mais que a ficha', () => {
+  const fora = {aqui: false, temas: []}, aqui = {aqui: true, temas: []}, s = (as, ti, pl) => C.situacao(C.classificar(as, ''), ti, pl);
+  a.equal(s(['Literatura brasileira', 'romance'], ['juvenil'], fora), 'cabe');
+  a.equal(s(['Literatura brasileira', 'romance'], ['juvenil'], aqui), 'ok');
+  a.equal(s(['Literatura americana'], ['juvenil'], {aqui: false, temas: ['juvenil']}), 'ok');
+  a.equal(s(['Literatura americana', 'jovem-adulto'], ['juvenil'], fora), 'ok');
+  a.equal(s(['Economia'], ['juvenil'], fora), 'fora'); a.equal(s(['Biografias'], ['juvenil'], aqui), 'ok');
+  a.equal(s(['Literatura americana'], ['litbr'], fora), 'fora'); a.equal(s(['Literatura brasileira'], ['litbr'], fora), 'ok');
+  a.equal(s(['Literatura infanto-juvenil'], ['litbr'], fora), 'fora'); a.equal(s(['Literatura brasileira'], ['filosofia', 'politica', 'historia'], fora), 'fora');
+  a.equal(s(['Auto-ajuda'], ['filosofia', 'politica', 'historia'], aqui), 'fora');
+  a.equal(C.situacao({temas: ['litbr'], certeza: 'manual'}, ['juvenil'], aqui), 'fora');
+});
 test('filtro: um ou mais temas', () => {
   const l = [{temas: ['historia']}, {temas: ['politica', 'filosofia']}, {temas: []}];
   a.equal(C.filtrarTemas(l, ['historia']).length, 1); a.equal(C.filtrarTemas(l, ['historia', 'politica']).length, 2); a.equal(C.filtrarTemas(l, []).length, 3);

@@ -4,7 +4,7 @@
 const Ilhas = (() => {
   const C = IlhasCore;
   const st = {arquivo: '', base: '', locs: [], itens: [], leituras: [], temas: {}, manual: {}, livros: {}, atual: '', modoAutor: 'sobrenome'};
-  let grupos = [], porLoc = {}, descDe = new Map();
+  let grupos = [], porLoc = {}, descDe = new Map(), locsDe = new Map();
   const ouvintes = new Set();
   const avisar = motivo => ouvintes.forEach(f => f(motivo));
 
@@ -48,9 +48,9 @@ const Ilhas = (() => {
     if (d.vs) { Object.assign(st, d.vs); indexar(); avisar('dados'); avisar('livros'); } else { aplicar(d.mais, d.menos); avisar('leituras'); }
   };
   function indexar() {
-    grupos = C.agrupar(st.locs); porLoc = {}; descDe = new Map();
+    grupos = C.agrupar(st.locs); porLoc = {}; descDe = new Map(); locsDe = new Map();
     grupos.forEach(g => g.partes.forEach(p => { porLoc[p.id] = {grupo: g, parte: p}; }));
-    st.itens.forEach(i => { if (i.desc && !descDe.has(i.isbn)) descDe.set(i.isbn, i.desc); });
+    st.itens.forEach(i => { if (i.desc && !descDe.has(i.isbn)) descDe.set(i.isbn, i.desc); if (locsDe.has(i.isbn)) locsDe.get(i.isbn).push(i.loc); else locsDe.set(i.isbn, [i.loc]); });
     if (!porLoc[st.atual]) st.atual = '';
   }
   const pronto = banco().then(b => new Promise((ok, no) => {
@@ -143,7 +143,9 @@ const Ilhas = (() => {
     const c = m.temas ? {temas: m.temas, certeza: 'manual'} : d ? C.classificar(d.assuntos, desc + ' ' + d.titulo, d.oficial) : {temas: [], certeza: ''};
     const autor = m.autor || (d && d.autor) || '', p = porLoc[l.loc];
     const x = {...l, desc, autor, ...c, buscando: pedidos.has(l.isbn), chave: C.chaveAutor(autor, st.modoAutor)};
-    x.situacao = C.situacao(x, p ? temasDe(p.grupo.id) : []);
+    const gs = (locsDe.get(l.isbn) || []).map(k => porLoc[k]).filter(Boolean).map(k => k.grupo.id), aqui = !!p && gs.includes(p.grupo.id);
+    const s = C.situacao(x, p ? temasDe(p.grupo.id) : [], {aqui, temas: p ? gs.filter(g => g !== p.grupo.id).flatMap(temasDe) : []});
+    x.situacao = s === 'cabe' ? 'indef' : s; x.cabe = s === 'cabe'; // cabe: não acusa, só pede para olhar
     return x;
   }
   const api = {
@@ -185,7 +187,8 @@ const Ilhas = (() => {
     // Lugares que combinam com o tema do livro: {certo, lugares: [{nome, grupos}]}. certo = false quando o tema é só palpite.
     sugerirLugar(isbn, locId) {
       const l = completar({isbn, desc: ''}), p = porLoc[locId];
-      return {certo: l.certeza === 'alta' || l.certeza === 'manual', lugares: C.lugaresPorTema(l.temas, grupos, temasDe, p && p.grupo.id)};
+      const pais = t => t === 'litbr' || t === 'litestr', juvenil = l.certeza !== 'manual' && l.temas.some(pais) && !l.temas.some(t => t === 'juvenil' || t === 'infantil') && !(p && temasDe(p.grupo.id).includes('juvenil'));
+      return {juvenil, certo: l.certeza === 'alta' || l.certeza === 'manual', lugares: C.lugaresPorTema(l.temas, grupos, temasDe, p && p.grupo.id)};
     },
     // Conferência da parte (ver IlhasCore.fechar), com os livros completos.
     fechar(locId) { const r = C.fechar(locId, st.leituras, st.itens); ['faltam', 'mudaram', 'sobraram', 'semLeitura'].forEach(k => { r[k] = r[k].map(completar); }); return r; },
