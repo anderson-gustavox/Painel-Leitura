@@ -3,7 +3,7 @@
 // É a única ponte entre as telas e as regras: as telas chamam Ilhas.* e escutam Ilhas.aoMudar(fn).
 const Ilhas = (() => {
   const C = IlhasCore;
-  const st = {arquivo: '', locs: [], itens: [], leituras: [], temas: {}, manual: {}, livros: {}, atual: '', modoAutor: 'sobrenome'};
+  const st = {arquivo: '', base: '', locs: [], itens: [], leituras: [], temas: {}, manual: {}, livros: {}, atual: '', modoAutor: 'sobrenome'};
   let grupos = [], porLoc = {}, descDe = new Map();
   const ouvintes = new Set();
   const avisar = motivo => ouvintes.forEach(f => f(motivo));
@@ -73,9 +73,24 @@ const Ilhas = (() => {
     } catch (e) { return {erro: 'Não consegui abrir o arquivo. Envie a planilha de localizações em .xlsx.'}; }
     const r = C.lerLocalizacoes(linhas);
     if (r.erro) return r;
-    st.locs = r.locs; st.itens = r.itens; st.arquivo = file.name;
-    indexar(); await gravar('locs', 'itens', 'arquivo', 'atual'); avisar('dados');
+    st.locs = r.locs; st.itens = r.itens; st.arquivo = file.name; st.base = '';
+    indexar(); await gravar('locs', 'itens', 'arquivo', 'base', 'atual'); avisar('dados');
     return {locs: r.locs.length, itens: r.itens.length, semLocal: st.leituras.filter(l => !porLoc[l.loc]).length};
+  }
+
+  // Planilha que já vem no app (dados/localizacoes-base.json, feita por tools/gerar-base-localizacoes.js).
+  // Entra quando não há planilha, ou para trocar uma base mais antiga. Nunca substitui a que o usuário enviou.
+  let baseP = null;
+  const cabe = v => !st.locs.length || (st.base && st.base < v);
+  function carregarBase() {
+    if (st.locs.length && !st.base) return Promise.resolve();
+    return baseP || (baseP = (async () => {
+      const d = await json('dados/localizacoes-base.json');
+      if (!d || !d.versao || !cabe(d.versao)) return;
+      st.locs = d.locs.map(([id, nome, tipo]) => ({id, nome, tipo})); st.itens = d.itens.map(([isbn, desc, loc, data]) => ({isbn, desc, loc, data}));
+      st.arquivo = d.nome; st.base = d.versao;
+      indexar(); avisar('dados'); await gravar('locs', 'itens', 'arquivo', 'base', 'atual');
+    })().finally(() => { baseP = null; }));
   }
 
   /* ---------- tema e autor (BrasilAPI e, se faltar, Open Library) ---------- */
@@ -132,7 +147,7 @@ const Ilhas = (() => {
     return x;
   }
   const api = {
-    pronto, importar, completar, temasDe, buscar,
+    pronto, importar, carregarBase, completar, temasDe, buscar,
     aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); },
     get erro() { return falhou; }, get arquivo() { return st.arquivo; }, get grupos() { return grupos; },
     get modoAutor() { return st.modoAutor; }, get total() { return st.leituras.length; },

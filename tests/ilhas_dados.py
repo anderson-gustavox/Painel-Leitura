@@ -16,8 +16,10 @@ MONTA = """async (locs) => { await Ilhas.pronto; const ws = XLSX.utils.aoa_to_sh
 LOCS = [['1', 'ILHA 26', 'A', int(X), 'DIARIO', ''], ['2', 'ILHA 26 SAIA', 'A', '', '', '']]
 ISBNS = "Ilhas.leituras('1').map(l => l.isbn)"
 modo = {'br': 200}
+BASE = {}
 def rota(r):
     u = r.request.url
+    if '/dados/' in u: return r.fulfill(json=BASE)
     if u.startswith('http://127.0.0.1'): return r.continue_()
     cab = {'access-control-allow-origin': '*'}
     if 'brasilapi' in u: return r.fulfill(status=modo['br'], headers=cab, json={'title': 'T', 'authors': ['Ana Alves'], 'subjects': ['Filosofia']} if modo['br'] == 200 else {})
@@ -54,5 +56,15 @@ with sync_playwright() as p:
     igual('fonte falhou: sem tema, sem acusar', a.evaluate("Ilhas.livros('1')[0].situacao"), 'indef')
     modo['br'] = 200; a.clock.fast_forward(11 * 60 * 1000); a.evaluate("Ilhas.consultarGrupo('ILHA 26')")
     igual('10 minutos depois consulta de novo', espera("Ilhas.livros('1')[0].situacao === 'ok'"), True)
+    c.close()
+    # planilha que já vem no app
+    BASE.update({'versao': '20261204', 'nome': 'Planilha base de 04/12/2026', 'locs': [['1', 'ILHA 26', 'A']], 'itens': [[X, 'DIARIO', '1', '']]})
+    c = n.new_context(); c.route('**/*', rota); a = c.new_page(); a.goto(URL); a.wait_for_function('Ilhas.grupos.length')
+    igual('sem planilha: usa a base', (a.evaluate('Ilhas.arquivo'), a.evaluate("Ilhas.livros('1')[0].isbn"), a.is_visible('#ilDrop')), ('Planilha base de 04/12/2026', X, False))
+    a.evaluate("i => { Ilhas.escolher('1'); Ilhas.ler(i); }", Y); a.wait_for_timeout(200)
+    BASE.update({'versao': '20270105', 'nome': 'Planilha base de 05/01/2027'}); a.reload(); a.wait_for_function("Ilhas.arquivo.includes('2027')")
+    igual('base mais nova entra e as leituras ficam', a.evaluate(ISBNS), [Y])
+    a.evaluate(MONTA, LOCS); BASE.update({'versao': '20280101'}); a.reload(); a.evaluate('Ilhas.pronto'); a.wait_for_timeout(400)
+    igual('nunca troca a planilha enviada pelo usuário', a.evaluate('Ilhas.arquivo'), 'ficticia.xlsx')
     n.close()
 print('falhas:', falhas); sys.exit(falhas)

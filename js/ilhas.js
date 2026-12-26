@@ -34,7 +34,11 @@ window.IlhasTela = (() => {
   Ilhas.aoMudar(m => { if (aberta && (m === 'dados' || m === 'erro')) desenhar(); });
 
   return {
-    abrir() { aberta = true; document.title = 'Ilhas e estantes · Painel Leitura'; Ilhas.pronto.then(() => { if (aberta) desenhar(); }); },
+    abrir() { aberta = true; document.title = 'Ilhas e estantes · Painel Leitura'; Ilhas.pronto.then(async () => {
+      const base = Ilhas.carregarBase();
+      if (!Ilhas.grupos.length) await base; // primeira vez: espera a planilha que vem no app
+      if (aberta) desenhar();
+    }); },
     sair() { if (!aberta) return; aberta = false; if (montou) { IlhasLeitura.sair(); IlhasEstante.sair(); } },
   };
 })();

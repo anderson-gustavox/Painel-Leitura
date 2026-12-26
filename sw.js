@@ -4,7 +4,7 @@
 // Só cuida dos arquivos do próprio site: capas e consultas de livros passam direto.
 const CACHE = 'painel-v1', RAIZ = new URL('./', self.location).href;
 // Carregados só quando precisa, por isso não aparecem no index.html.
-const EXTRAS = ['vendor/zxing-reader.js', 'vendor/jsQR.js', 'vendor/unrar.js', 'js/estoque-worker.js', 'js/estoque-parse.js', 'manifest.webmanifest', 'icons/icone-192.png'];
+const EXTRAS = ['vendor/zxing-reader.js', 'vendor/jsQR.js', 'vendor/unrar.js', 'js/estoque-worker.js', 'js/estoque-parse.js', 'manifest.webmanifest', 'icons/icone-192.png', 'dados/localizacoes-base.json'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE), r = await fetch(RAIZ, {cache: 'no-cache'});

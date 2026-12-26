@@ -80,6 +80,7 @@ fora_da_rede = []
 def rede(route):
     u = urlparse(route.request.url)
     if u.hostname == '127.0.0.1':
+        if '/dados/' in u.path: return route.fulfill(json={})
         if u.path.endswith('/js/ilhas-leitura.js'): return route.fulfill(content_type='text/javascript', body=FALSO % 'IlhasLeitura')
         if u.path.endswith('/js/ilhas-leitor.js'): return route.fulfill(content_type='text/javascript', body='')
         if u.path.endswith('/css/ilhas-leitura.css'): return route.fulfill(content_type='text/css', body='')

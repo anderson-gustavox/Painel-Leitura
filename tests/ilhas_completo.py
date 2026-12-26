@@ -25,6 +25,7 @@ def ok(nome, v, extra=''):
     falhas += not v; print(('  ok   ' if v else '  FALHA ') + nome, extra)
 def rota(r):
     u = r.request.url; cab = {'access-control-allow-origin': '*'}
+    if '/dados/' in u: return r.fulfill(json={})
     if u.startswith('http://127.0.0.1') or u.startswith('blob:'): return r.continue_()
     if 'brasilapi' in u:
         t, a, s = LIVROS.get(u.rsplit('/', 1)[1], ('', '', '')); return r.fulfill(headers=cab, json={'title': t, 'authors': [a], 'subjects': [s]})

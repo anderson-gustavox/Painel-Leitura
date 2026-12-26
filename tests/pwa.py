@@ -5,7 +5,7 @@ http.server.ThreadingHTTPServer.request_queue_size = 128  # o padrão (5) recusa
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PASTA = sys.argv[1] if len(sys.argv) > 1 else ''
 # cópia numa subpasta, como no GitHub Pages, para poder simular uma versão nova
 TMP = tempfile.mkdtemp(); SITE = os.path.join(TMP, 'Painel-Leitura'); os.mkdir(SITE)
-for x in ['css', 'js', 'vendor', 'icons']: shutil.copytree(os.path.join(RAIZ, x), os.path.join(SITE, x))
+for x in ['css', 'js', 'vendor', 'icons', 'dados']: shutil.copytree(os.path.join(RAIZ, x), os.path.join(SITE, x))
 for x in ['index.html', 'sw.js', 'manifest.webmanifest']: shutil.copy(os.path.join(RAIZ, x), SITE)
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -30,7 +30,8 @@ with sync_playwright() as p:
     if PASTA: g.screenshot(path=os.path.join(PASTA, 'pwa-android.png'))
     ok('sem rolagem lateral', g.evaluate('document.documentElement.scrollWidth <= innerWidth')); g.click('#btInstalar'); ok('e chama a instalação', g.evaluate('window.pediu') == 1)
     g.reload(); c.set_offline(True); g.goto(URL + '#ilhas'); g.reload()
-    ok('abre sem internet, em Ilhas e estantes', g.is_visible('#ilDrop') and g.evaluate("typeof XLSX === 'object' && getComputedStyle(document.querySelector('.brand')).display === 'flex'"))
+    g.wait_for_function("Ilhas.grupos.length > 100")
+    ok('abre sem internet, com as localizações que vêm no app', g.is_visible('#ilLeitura') and not g.is_visible('#ilDrop') and g.evaluate("typeof XLSX === 'object' && getComputedStyle(document.querySelector('.brand')).display === 'flex'"))
     ok('leitor de código de barras disponível sem internet', g.evaluate("fetch(document.querySelector('script[src*=ilhas-leitor]').src.replace('js/ilhas-leitor', 'vendor/zxing-reader')).then(r => r.ok)"))
     c.set_offline(False)
     f = os.path.join(SITE, 'index.html'); s = open(f, encoding='utf-8').read(); v = s.split('js/app.js?v=')[1].split('"')[0]

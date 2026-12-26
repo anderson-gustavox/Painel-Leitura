@@ -91,6 +91,7 @@ class Tela:
         self.p.route('**/*', self.rota)
         self.p.route('**/js/ilhas-leitor.js*', lambda r: r.fulfill(body=LEITOR % ('true' if camera else 'false'), content_type='text/javascript'))
         self.p.route('**/js/ilhas-estante.js*', lambda r: r.fulfill(body=ESTANTE, content_type='text/javascript'))
+        self.p.route('**/dados/*', lambda r: r.fulfill(json={}))
         self.p.route('**/css/ilhas-estante.css*', lambda r: r.fulfill(body='', content_type='text/css'))
         self.p.goto(BASE + 'index.html#ilhas')
         self.p.evaluate(IMPORTAR, planilha()); self.p.wait_for_selector('.ill-local')
