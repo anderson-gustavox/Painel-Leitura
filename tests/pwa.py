@@ -36,8 +36,8 @@ with sync_playwright() as p:
     f = os.path.join(SITE, 'index.html'); s = open(f, encoding='utf-8').read(); v = s.split('js/app.js?v=')[1].split('"')[0]
     open(f, 'w', encoding='utf-8').write(s.replace(v, '999'))
     g.goto('about:blank'); g.goto(URL); ok('versão nova aparece na primeira abertura', g.evaluate("document.querySelector('script[src*=\"js/app.js\"]').src").endswith('v=999'))
-    g.wait_for_timeout(1500); vs = g.evaluate("async () => (await (await caches.open('painel-v1')).keys()).map(k => new URL(k.url).search).filter(Boolean)")
-    ok('cópias antigas são apagadas', set(vs) == {'?v=999'}, set(vs)); ok('nenhum erro de script', not erros, erros); c.close()
+    g.wait_for_timeout(1500); vs = g.evaluate("async () => (await (await caches.open('painel-v1')).keys()).map(k => k.url).filter(u => u.includes('?v='))")
+    ok('cópias antigas são apagadas', len(vs) > 20 and len(vs) == len({u.split('?')[0] for u in vs}) and not [u for u in vs if u.endswith('?v=' + v)], len(vs)); ok('nenhum erro de script', not erros, erros); c.close()
     c = n.new_context(viewport={'width': 390, 'height': 844}, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Version/19.0 Mobile/15E148 Safari/604.1')
     g = c.new_page(); g.goto(URL); g.click('#btInstalar'); ok('iPhone: mostra o passo a passo', g.is_visible('#dlgInstalar'))
     if PASTA: g.screenshot(path=os.path.join(PASTA, 'pwa-iphone.png'))
