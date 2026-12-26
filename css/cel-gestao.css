@@ -1,0 +1,472 @@
+/* Celular: análise por XML, estoque e metas */
+@media (max-width:760px){
+
+/* ===== Comum às três telas: toque de 44px, campos de 16px (o iPhone não dá zoom), tabela vira cartão ===== */
+:is(#v-prec,#v-est,#v-metas) :is(button:not(.nlink),select,a.btn,input:not([type=checkbox]):not([type=file])){min-height:44px}
+:is(#v-prec,#v-est,#v-metas) :is(select,input:not([type=checkbox]),textarea){font-size:16px;max-width:100%}
+:is(#v-prec,#v-est,#v-metas) :is(label.chk,summary){min-height:44px}
+:is(#v-prec,#v-est,#v-metas) label.chk{margin:0}
+:is(#v-prec,#v-est,#v-metas) summary{line-height:22px;padding:11px 0}
+:is(#v-prec,#v-est,#v-metas) input[type=checkbox]{width:22px;height:22px;flex:none}
+:is(#v-prec,#v-est,#v-metas) .sub{font-size:15px;line-height:1.45;margin-bottom:14px}
+:is(#v-prec,#v-est) > h1{font-size:28px}
+:is(#v-prec,#v-est,#v-metas) .card{padding:16px}
+:is(#v-prec,#v-est,#v-metas) .ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:is(#v-prec,#v-est,#v-metas) .ctrl > * :is(input:not([type=checkbox]),select){width:100%;min-width:0}
+:is(#v-prec,#v-est,#v-metas) .ctrl > :is(button,.larga){grid-column:1/-1}
+:is(#v-prec,#v-est,#v-metas) label{font-size:13px}
+:is(#v-prec,#v-est,#v-metas) label.chk{font-size:15px}
+:is(#v-prec,#v-est,#v-metas) .chips{gap:8px}
+:is(#v-prec,#v-est) .modo{display:flex}
+:is(#v-prec,#v-est) .modo button{flex:1 1 auto;padding:7px 8px}
+
+/* Resumo sem caixa dentro de caixa: dois números por linha */
+:is(#v-prec,#v-est) .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+:is(#v-prec,#v-est) .stat{background:none;border:0;padding:0;min-width:0}
+:is(#v-prec,#v-est) .stat span{font-size:13px;line-height:1.3}
+:is(#v-prec,#v-est) .stat b{font-size:20px;font-weight:800;overflow-wrap:anywhere}
+
+/* Área de enviar: grande só enquanto não há arquivo */
+#v-prec:has(> #out:not([hidden])) #drop,#v-prec:has(#lout:not([hidden])) #ldrop,#v-est:has(#eout:not([hidden])) #edrop{padding:12px 16px}
+#v-prec:has(> #out:not([hidden])) #drop :is(.ico,.hint),#v-prec:has(#lout:not([hidden])) #ldrop :is(.ico,.hint),#v-est:has(#eout:not([hidden])) #edrop :is(.ico,.hint){display:none}
+#v-prec:has(> #out:not([hidden])) > .sub,#v-prec:has(#lout:not([hidden])) > .sub,#v-prec:has(#lout:not([hidden])) .ajuda,#v-est:has(#eout:not([hidden])) > .sub{display:none}
+#v-prec:has(> #out:not([hidden])) > h1,#v-prec:has(#lout:not([hidden])) > h1,#v-est:has(#eout:not([hidden])) > h1{margin-bottom:12px}
+#v-prec #lote:not([hidden]){display:flex;flex-direction:column}
+#v-prec #ldrop{order:-1}
+
+/* Tabelas que viram cartões */
+:is(#ptab,#v-prec #fres table,#v-est #edet table,#v-metas .mt-tab:has(#mtLote,#mtHist,#mtCats),#v-metas .mt-ger-wrap table,#v-metas .mt-set-tab){display:block;min-width:0}
+:is(#ptab,#v-prec #fres table,#v-est #edet table,#v-metas .mt-tab:has(#mtLote,#mtHist,#mtCats),#v-metas .mt-set-tab) thead{display:none}
+:is(#rows,#frows,#edrows,#mtLote,#mtHist,#mtCats,.mt-ger-wrap tbody,.mt-set-tab tbody){display:block}
+:is(#rows,#frows,#edrows,#mtLote,#mtHist,#mtCats,.mt-ger-wrap tbody,.mt-set-tab tbody) > tr:not([hidden]){display:grid;gap:8px 12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+:is(#rows,#frows,#edrows,#mtLote,#mtHist,#mtCats,.mt-ger-wrap tbody,.mt-set-tab tbody) > tr:last-child{border-bottom:0}
+:is(#v-prec,#v-est,#v-metas) :is(#rows,#frows,#edrows,#mtLote,#mtHist,#mtCats,.mt-ger-wrap tbody,.mt-set-tab tbody) > tr > td{display:block;padding:0;border:0;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+:is(#rows,#edrows,.mt-ger-wrap tbody,.mt-set-tab tbody) > tr > td::before{display:block;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.3}
+#v-prec .wrap:has(#ptab,#frows),#v-est .wrap,#v-metas .wrap:has(#mtLote,#mtHist,#mtCats),#v-metas .mt-ger-wrap,#v-metas .wrap:has(.mt-set-tab){max-height:none !important;overflow:visible;box-shadow:none}
+#v-prec #fres .wrap,#v-metas .wrap:has(#mtLote,#mtHist,#mtCats),#v-metas .mt-ger-wrap,#v-metas .wrap:has(.mt-set-tab){border-width:1px 0 0;border-radius:0;background:none}
+:is(#frows,#mtLote,#mtHist,#mtCats,.mt-ger-wrap tbody,.mt-set-tab tbody) > tr:not([hidden]){padding-inline:0}
+
+/* ===== Análise por XML: uma nota ===== */
+#v-prec .secao-l{margin:24px 0 12px}
+#v-prec h2.secao{font-size:22px;font-weight:800;letter-spacing:-.02em}
+#v-prec .natop .nd{font-size:13.5px}
+#v-prec .nconsig button{width:100%}
+#v-prec .alist{gap:10px;grid-template-columns:minmax(0,1fr)}
+#v-prec .ac{flex-direction:row;gap:12px;padding:14px}
+#v-prec .ac .acapa{flex:0 0 64px;width:64px;height:94px}
+#v-prec .ac .acapa img{width:64px;height:94px}
+#v-prec .ac h3{font-size:15.5px;overflow-wrap:anywhere}
+#v-prec .aids{font-size:13px}
+#v-prec .aprecos{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:8px;margin:6px 0 0}
+#v-prec .aprecos div{background:none;border:0;padding:0}
+#v-prec .aprecos span{font-size:12px}
+#v-prec .aprecos b{font-size:15px;white-space:nowrap}
+#v-prec .ac .acts{margin:10px 0 0 -76px;gap:4px}
+#v-prec .ac .acts :is(button,a.btn){flex:1 1 auto;justify-content:center;padding:8px 5px;font-size:13.5px;letter-spacing:-.01em;white-space:nowrap}
+#v-prec .ac .acts .so-prec{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+#v-prec .ac .acts .sec{border-color:transparent;background:none;color:var(--accent)}
+#v-prec .flut{bottom:calc(12px + var(--pe) + env(safe-area-inset-bottom,0px))}
+#v-prec #precArea{padding-bottom:64px}
+#v-prec #subir{display:none}
+
+/* Precificação: um cartão por livro, com o preço de venda em destaque */
+#v-prec #precArea > .card .ctrl{align-items:end}
+#v-prec #precArea > .card .acts{display:grid}
+#v-prec #exp2{background:var(--surface);color:var(--text);border-color:var(--line)}
+#rows > tr:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#v-prec #rows > tr > td:nth-child(4){order:-5;grid-column:1/-1;font-weight:700;line-height:1.3;padding-right:44px}
+#v-prec #rows > tr > td:nth-child(1){position:absolute;right:4px;top:4px}
+#rows > tr{position:relative}
+#v-prec #rows .nlink{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-size:14px}
+#v-prec #rows .nlink::after{content:"º"}
+#v-prec #rows > tr > td:nth-child(2){order:-4;grid-column:1/-1;margin-top:-6px;font-size:13px;color:var(--muted)}
+#v-prec #rows > tr > td:nth-child(3){order:-3;grid-column:1/-1;font-size:13px;color:var(--muted)}
+#v-prec #ptab.semean #rows > tr > td:nth-child(3){display:none}
+#v-prec #rows > tr > td:nth-child(3)::before{content:"EAN"}
+#rows > tr > td:nth-child(5)::before{content:"Quantidade"}
+#rows > tr > td:nth-child(6)::before{content:"Preço de capa"}
+#rows > tr > td:nth-child(7)::before{content:"Desconto"}
+#rows > tr > td:nth-child(8)::before{content:"Custo real"}
+#rows > tr > td:nth-child(9)::before{content:"Preço de venda"}
+#rows > tr > td:nth-child(10)::before{content:"Desc. ao cliente"}
+#rows > tr > td:nth-child(11)::before{content:"Margem"}
+#v-prec #rows > tr > td:nth-child(9){order:1;grid-column:span 2}
+#v-prec #rows > tr > td:nth-child(11){order:2}
+#v-prec #rows > tr > td:nth-child(5){order:3}
+#v-prec #rows > tr > td:nth-child(10){order:4;grid-column:span 2}
+#v-prec #rows .pv{width:100%;margin-top:3px;text-align:left;font-size:20px;font-weight:800}
+
+/* ===== Análise em lote ===== */
+#v-prec .ajuda p,#v-prec .ajuda .hint{font-size:14px}
+#v-prec .lfil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+#v-prec .lfil .chip{flex:none}
+#v-prec .fdrop{padding:12px}
+#v-prec #fres .acts{width:100%}
+#v-prec #fres .acts button{flex:1 1 auto}
+#frows > tr:not([hidden]){grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+#v-prec #frows > tr > td.d{order:-1;font-weight:700}
+#v-prec #frows > tr > td:nth-child(1){order:-2;font-weight:800;color:var(--muted)}
+#frows > tr > td:nth-child(1)::after{content:"º"}
+#frows > tr > td.vazio::after{content:none}
+#v-prec #frows > tr > td:nth-child(2){grid-column:2;font-size:13px;color:var(--muted)}
+#v-prec #frows > tr > td:nth-child(4){grid-column:2}
+#v-prec #frows > tr > td.vazio{grid-column:1/-1;font-weight:400}
+#v-prec :is(#frows,.lach) .nlink{min-height:44px;display:flex;align-items:center}
+#v-prec .lwrap{overflow:visible;background:none;border:0;box-shadow:none;border-radius:0}
+#v-prec .lrow{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;align-items:start;padding:14px;margin-bottom:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+#v-prec .lrow > span{padding:0}
+#v-prec .lrow > span[data-r]:not([data-r=""])::before{font-size:12.5px;font-weight:600}
+#v-prec .lrow > .lforn{order:-1;grid-column:1/-1;font-weight:700;font-size:16.5px;line-height:1.3}
+#v-prec .lrow > .lforn::before{display:none}
+#v-prec .lrow > .lnat{grid-column:span 2;align-content:flex-start}
+#v-prec .lrow > .lnat::before{flex-basis:100%}
+#v-prec .lrow > span:nth-child(8){order:1;font-weight:800;font-size:17px}
+#v-prec .lrow > span:nth-child(7){order:2}
+#v-prec .lrow > span:nth-child(9){order:3}
+#v-prec .lrow > .lacao{order:4;grid-column:1/-1}
+#v-prec .lrow .lacao button{width:100%;font-size:15px}
+#v-prec .lrow .lacao button:not(.sec){background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+#v-prec .lrow.aberta{border-color:var(--accent)}
+#v-prec .lach{border:0;margin:-6px 0 10px;border-radius:var(--radius-s)}
+#v-prec .lexp{padding:4px 0 18px;box-shadow:none;border-bottom:2px solid var(--line);margin-bottom:16px}
+#v-prec .lexp .lfechar{width:100%}
+
+/* ===== Controle de estoque ===== */
+#v-est #emsg{font-size:14px;margin-top:4px;min-height:0;line-height:1.4}
+#v-est .ctrl > div:nth-child(n+3){grid-column:1/-1}
+#v-est #esum .stat:first-child{grid-column:1/-1}
+#v-est #esum .stat:first-child b{font-size:32px;line-height:1.15}
+#v-est #esum{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding-top:14px}
+#v-est .cards{grid-template-columns:minmax(0,1fr);gap:10px}
+#v-est .ec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:14px 16px}
+#v-est .ec:hover{transform:none;box-shadow:none}
+#v-est .ec h3{font-size:16px;overflow-wrap:anywhere}
+#v-est .ec .big{font-size:20px;font-weight:800;color:var(--text);text-align:right}
+#v-est .ec .sub{margin:0 !important;font-size:14px}
+#v-est .ec button{align-self:center;justify-self:end;margin:0;padding:8px 12px;background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+#v-est #edet .acts{display:grid}
+#v-est #edet :is(#epro,#ecol){background:var(--surface);color:var(--text);border-color:var(--line)}
+#v-est .dhead h2{font-size:24px;font-weight:800;line-height:1.2}
+#edrows > tr:not([hidden]){grid-template-columns:44px repeat(3,minmax(0,1fr))}
+#v-est #edrows > tr > td:nth-child(1){grid-row:1/span 4}
+#v-est #edrows > tr > td:nth-child(3){order:-1;grid-column:2/-1;font-weight:700;line-height:1.3}
+#v-est #edrows > tr > td:nth-child(1){order:-2}
+#v-est #edrows > tr > td:nth-child(2){grid-column:2/-1;margin-top:-6px;font-size:13px;color:var(--muted)}
+#v-est #edrows > tr > td:nth-child(4){grid-column:2/span 2;font-weight:800;font-size:17px}
+#v-est #edrows > tr > td:nth-child(6){order:0;font-weight:800;font-size:17px}
+#v-est #edrows > tr > td:nth-child(5){order:1;grid-column:2}
+#v-est #edrows > tr > td:nth-child(7){order:2}
+#v-est #edrows > tr > td:nth-child(8){order:3}
+#v-est #edrows > tr > td:is(:nth-child(5),:nth-child(7),:nth-child(8)){font-size:14px}
+#edrows > tr > td:nth-child(4)::before{content:"Localização"}
+#edrows > tr > td:nth-child(5)::before{content:"Entrada"}
+#edrows > tr > td:nth-child(6)::before{content:"Quantidade"}
+#edrows > tr > td:nth-child(7)::before{content:"Custo un."}
+#edrows > tr > td:nth-child(8)::before{content:"Custo total"}
+
+/* ===== Metas: título e abas numa linha ===== */
+#v-metas .mt-titulo{display:block}
+#v-metas .mt-titulo h1{font-size:28px;font-weight:800;line-height:1.12;letter-spacing:-.025em;margin:0 0 4px}
+#v-metas .mt-titulo .sub{display:none}
+#v-metas:has(#mt-cal:not([hidden]) #mtComece) .mt-titulo .sub{display:block;margin:0 0 6px}
+#v-metas .mt-abas{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:auto;gap:18px;margin:0 -14px 14px;padding:0 14px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+#v-metas .mt-abas button{flex:none;padding:0;border-radius:0;font-size:15px;color:var(--muted);background:none}
+#v-metas .mt-abas button.on{color:var(--accent);background:none;font-weight:800;box-shadow:inset 0 -3px 0 var(--accent)}
+#v-metas .mt-abas button:focus-visible{outline-offset:-3px}
+#v-metas .mt-banner .nlink{display:inline-block;padding:10px 4px}
+#v-metas .mt-comece{border-left:1px solid var(--line)}
+#v-metas .mt-comece .acts button{flex:1 1 auto}
+
+/* Calendário: a resposta primeiro (quanto falta), depois os dias, depois os detalhes.
+   As caixas de agrupar somem (contents) e cada bloco entra na ordem certa de uma grade só. */
+#mt-cal:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#mt-cal > *,#mtCorpo > *,#mtResumo > *,#mtHerois > *{grid-column:1/-1;min-width:0;margin:0}
+#mt-cal > .mt-per,#mt-cal .mt-per-l,#mtCorpo:not([hidden]),#v-metas #mtResumo,#mtHerois{display:contents}
+#v-metas #mt-cal > .mt-filtros{position:static;order:2;margin:0;padding:2px 0;flex-wrap:wrap;overflow:visible;background:none;backdrop-filter:none}
+#v-metas #mt-cal > .mt-filtros button{flex:none;padding:8px 13px;box-shadow:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #v-metas .mt-filtros button.on{color:var(--accent-t)}}
+:root[data-theme="dark"] #v-metas .mt-filtros button.on{color:var(--accent-t)}
+#mt-cal .mt-per-l > .mt-mesnav{order:1;grid-column:span 4;display:flex;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-s)}
+#mt-cal .mt-mesnav input{flex:1;width:0;min-width:0;border:0;background:none;padding:0;text-align:center;font-weight:700;position:relative}
+#mt-cal .mt-mesnav input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;opacity:0}
+#mt-cal .mt-mesnav input::-webkit-datetime-edit{padding:0;text-align:center}
+#mt-cal .mt-mesnav .mt-seta{border:0;background:none;padding:0;width:44px;font-size:24px;color:var(--accent)}
+#mt-cal #mtLivre{order:1;grid-column:span 2;padding:0;background:none;border-color:transparent;color:var(--accent)}
+#mt-cal .mt-mesnav.apagado{display:none}
+#mt-cal .mt-mesnav.apagado ~ #mtLivre{grid-column:1/-1;background:var(--surface);border-color:var(--line)}
+#mt-cal .mt-livre:not([hidden]){order:1;grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#mt-cal .mt-livre input{width:100%;min-width:0}
+#mt-cal .mt-livre > :last-child{grid-column:1/-1}
+#mt-cal .mt-faixa{order:3;padding:0;background:none;border:0}
+#mt-cal .mt-faixa:has(select[hidden]){display:none}
+#mt-cal .mt-faixa > :not(select){display:none}
+#mt-cal .mt-faixa select{width:100%;margin:0}
+#mtVend,#mtComece{order:4}
+
+#v-metas .mt-heroi{box-shadow:none;padding:12px 14px;transition:none}
+#v-metas .mt-heroi::before{display:none}
+#v-metas .mt-heroi-q{font-size:13.5px}
+#v-metas .mt-heroi-r{font-size:22px}
+#v-metas .mt-heroi-s{font-size:13px;line-height:1.35}
+#v-metas #mthFalta{order:4;padding:16px}
+#v-metas #mthFalta .mt-heroi-r{font-size:38px;line-height:1.05;letter-spacing:-.035em}
+#v-metas #mthFalta .mt-heroi-s{font-size:14.5px}
+#mtProgBox{order:5}
+/* Com meta e venda: painel azul da fachada, com a barra do mês dentro dele */
+#mt-cal:has(#mtProgBox:not([hidden])) #mthFalta{border-radius:var(--radius) var(--radius) 0 0;border:0;background:var(--marca)}
+#mt-cal:has(#mtProgBox:not([hidden])) #mthFalta :is(.mt-heroi-q,.mt-heroi-s){color:var(--marca-m)}
+#mt-cal:has(#mtProgBox:not([hidden])) #mthFalta .mt-heroi-r{color:#fff}
+#v-metas #mt-cal #mtProgBox{margin:-10px 0 0;padding:2px 16px 16px;border:0;border-radius:0 0 var(--radius) var(--radius);box-shadow:none;background:var(--marca);color:#fff}
+#v-metas #mtProgBox .prog{background:var(--marca-2)}
+#v-metas #mtProgBox .prog i{background:var(--limao)}
+#v-metas #mthGanha{order:6;grid-column:span 3}
+#v-metas #mthMeta{order:6;grid-column:span 3}
+#mtHerois:has(#mthMeta[hidden]) #mthGanha{grid-column:1/-1 !important}
+#v-metas #mtAtual{order:7;font-size:14px}
+#v-metas .mt-envio{order:8;padding:6px 16px;gap:12px;border:1px solid var(--line);background:var(--surface);box-shadow:none;transform:none;flex-wrap:nowrap}
+#v-metas .mt-envio :is(.hint,.mt-envio-btn){display:none}
+#v-metas .mt-envio .ico{width:32px;height:32px;margin:0;border-radius:9px;background:var(--accent-soft);color:var(--accent)}
+#v-metas .mt-envio .ico svg{width:19px;height:19px}
+#v-metas .mt-envio strong{font-size:15.5px;line-height:32px}
+#v-metas #mt-cal > .mt-per > .mt-per-r{order:9;grid-column:1/-1;margin-top:10px}
+#mt-cal:has(#mtCorpo[hidden]) .mt-per-r{display:none}
+#mt-cal .mt-per-r .mt-rot{font-size:14px}
+#mt-cal .mt-per-r .modo{flex:1;display:flex}
+#mt-cal .mt-per-r .modo button{flex:1;padding:6px 4px}
+#mtCorpo > .mt-cal{order:10}
+#mtCorpo > .mt-legenda{order:11}
+#mtExplica{order:12}
+#v-metas #mtResumo .mt-stat{order:13}
+#mtSetores{order:14}
+#mtAvisos{order:15}
+/* Sem nenhum dado: só o convite para começar, sem cartões vazios */
+#mt-cal:has(#mtComece) :is(#mtResumo,.mt-per-r,#mtSetores,#mtAvisos,#mtExplica,.mt-legenda){display:none}
+/* Meta e vendido lado a lado; o que já está nos cartões do topo não se repete */
+#v-metas #mtResumo :is(#mtsMeta,#mtsReal){grid-column:span 3}
+#v-metas #mtResumo:has(#mtsMeta[hidden]) #mtsReal{grid-column:1/-1}
+#mt-cal:has(#mtProgBox[hidden]) #mthFalta,#v-metas #mtsFalta,#mt-cal:has(#mtProgBox:not([hidden])) #mtsProj{display:none}
+#v-metas .mt-stat{border-top:1px solid var(--line);box-shadow:none;padding:12px 14px}
+#v-metas .mt-stat span{font-size:13px}
+#v-metas .mt-stat b{font-size:17px;letter-spacing:-.03em;font-weight:800;overflow-wrap:anywhere}
+#v-metas .mt-stat .mt-sub{font-size:13px}
+#v-metas .mt-explica{background:none;padding:0;font-size:14px;color:var(--muted)}
+#v-metas .mt-legenda{font-size:13.5px;gap:4px 14px}
+
+/* O mês inteiro numa olhada: 7 colunas, verde ganhou, vermelho perdeu */
+#v-metas .mt-cal{padding:8px 6px;box-shadow:none}
+#mt-cal .mt-semana{display:grid}
+#mt-cal .mt-semana span{font-size:12.5px}
+#mt-cal :is(.mt-semana,.mt-grade){grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#mt-cal button.mt-dia.mt-dia,#mt-cal .mt-dia.vazio{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;position:relative;min-height:64px;padding:4px 0 4px 4px;border-radius:8px;overflow:hidden}
+#mt-cal .mt-dia:hover{transform:none}
+#mt-cal .mt-dia:not(.hoje):hover{box-shadow:none}
+#mt-cal .mt-dia :is(.mt-ds,.mt-v,.mt-eq,.mt-fer,.mt-res small,.mk.p,.mk.f){display:none}
+#mt-cal .mt-dia-cab{gap:2px;height:20px;flex-wrap:nowrap}
+#mt-cal .mt-dia-cab b{font-size:15px;line-height:20px}
+#mt-cal .mt-marcas{flex-wrap:nowrap;gap:0;overflow:hidden;padding-right:3px}
+#mt-cal .mk{width:12px;flex:none;overflow:hidden;padding:0;border:0;background:none;color:inherit;font-size:11.5px;text-align:center;white-space:nowrap}
+#mt-cal .mt-dia:not(.ganhou):not(.perdeu):not(.empate) .mt-res{display:none}
+#mt-cal .mt-dia .mt-res{width:min-content;font-size:11.5px;font-weight:800;line-height:1.35;letter-spacing:-.05em;color:var(--text)}
+#mt-cal .mt-dia .mt-res::first-line{font-size:14px;line-height:1.1}
+#mt-cal .mt-meta{position:absolute;right:4px;top:24px;margin:0;font-size:0;overflow:visible}
+#mt-cal .mt-meta.ok::before{content:"✓";font-size:13px;line-height:1.2;color:var(--text)}
+#mt-cal .mt-dia.ganhou{background:color-mix(in srgb,var(--ok) 34%,var(--surface));border-color:transparent;color:var(--text)}
+#mt-cal .mt-dia.perdeu{background:color-mix(in srgb,var(--no) 32%,var(--surface));border-color:transparent;color:var(--text)}
+#mt-cal .mt-dia.hoje{box-shadow:inset 0 0 0 2px var(--mt-cor)}
+#mt-cal .mt-dia.futuro{opacity:1;color:var(--muted)}
+#mt-cal .mt-grade::after{content:"Toque num dia para ver a venda, os vendedores e os produtos.";grid-column:1/-1;font-size:13.5px;color:var(--muted);padding:4px 2px 0}
+#v-metas .lg.ganhou::before{background:color-mix(in srgb,var(--ok) 34%,var(--surface))}
+#v-metas .lg.perdeu::before{background:color-mix(in srgb,var(--no) 32%,var(--surface))}
+/* Sem nada do ano anterior para comparar: o que importa é o valor do dia, então vira lista */
+#mt-cal .mt-cal:has(.semanterior,.sembase):not(:has(.ganhou,.perdeu,.empate)) .mt-semana{display:none}
+#mt-cal .mt-cal:has(.semanterior,.sembase):not(:has(.ganhou,.perdeu,.empate)) .mt-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+#mt-cal .mt-cal:has(.semanterior,.sembase):not(:has(.ganhou,.perdeu,.empate)) .mt-dia.vazio{display:none}
+#mt-cal .mt-cal:has(.semanterior,.sembase):not(:has(.ganhou,.perdeu,.empate)) .mt-dia{padding:6px 8px}
+#mt-cal .mt-cal:has(.semanterior,.sembase):not(:has(.ganhou,.perdeu,.empate)) .mt-dia :is(.mt-v,.mt-ds){display:block}
+
+/* Setores: um cartão por setor */
+.mt-set-tab tbody > tr:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+#v-metas .mt-setores .mt-hint{font-size:13px}
+#v-metas .mt-set-tab td:nth-child(1){order:-3;font-size:16.5px}
+#v-metas .mt-set-tab td:nth-child(7){order:-2;text-align:right}
+#v-metas .mt-set-tab td:nth-child(2){order:-1;font-weight:800}
+#v-metas .mt-set-tab td:nth-child(5){order:-1}
+#v-metas .mt-set-tab td:nth-child(6){order:0}
+#v-metas .mt-set-tab td:nth-child(4){order:1}
+#v-metas .mt-set-tab td:nth-child(3){order:2}
+.mt-set-tab td:nth-child(2)::before{content:"Vendido"}
+.mt-set-tab td:nth-child(3)::before{content:"Parte da loja"}
+.mt-set-tab td:nth-child(4)::before{content:"Ano anterior"}
+.mt-set-tab td:nth-child(5)::before{content:"Meta"}
+.mt-set-tab td:nth-child(6)::before{content:"Vai fechar em"}
+#v-metas .mt-set-tab td{font-size:14.5px}
+
+/* ===== Metas: detalhe do dia sobe de baixo, com a venda em destaque ===== */
+#v-metas .mt-dlg{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0}
+#v-metas .mt-dlg .fechar{top:10px;right:6px;width:44px;height:44px;padding:0;z-index:1}
+#v-metas .mt-dlg-nav{margin:0 44px 10px 0}
+#v-metas .mt-dlg-nav h3{font-size:18px;font-weight:800}
+#v-metas .mt-dlg-nav .mt-seta{width:44px;padding:0;font-size:22px}
+#v-metas .mt-dia-f{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:2px 16px}
+#v-metas .mt-dia-f .chip{flex:none}
+#mtDia dl{gap:8px 14px;grid-template-columns:minmax(0,32%) minmax(0,1fr);font-size:15px}
+#mtDia dl dd:nth-of-type(4){letter-spacing:-.02em}
+#mtDia dl > dt:first-of-type{align-self:center}
+#mtDia dl > dd:first-of-type{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+#mtDia .mt-dsec h4{font-size:17px;font-weight:800}
+#mtDia .mt-dscroll{max-height:none;border-width:1px 0 0;border-radius:0}
+#mtDia .mt-tab-p td{padding:10px 4px;font-size:14px;vertical-align:middle}
+#mtDia .mt-tab-p td.l{white-space:normal;overflow-wrap:anywhere}
+#mtDia .mt-tab-p td .nlink{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0}
+#mtDia td.mt-prod{min-width:0}
+#mtDia .mt-tab-p td.mt-hint{overflow-wrap:normal;font-size:13px}
+#v-metas .mt-dlg-acts button,#mtDiaSalvar{flex:1 1 auto;width:100%}
+
+/* ===== Metas: vendedores ===== */
+#v-metas #mtVend{padding:0;background:none;border:0;box-shadow:none}
+#v-metas .mt-eq-cab{margin-bottom:12px}
+#v-metas .mt-eq-cab .mt-h2{font-size:22px !important;font-weight:800;line-height:1.2}
+#v-metas .mt-eq-ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+#v-metas .mt-eq-ctrl select{width:100%}
+#v-metas .mt-eq-ctrl > :is(button,:nth-child(3)){grid-column:1/-1}
+#v-metas .mt-eq-ctrl .mt-linha{flex-wrap:nowrap}
+#v-metas .mt-eq-ctrl .mt-linha button{flex:1;padding-inline:8px}
+#v-metas .mt-eq-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:8px;padding:12px 10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+#v-metas .mt-eq-rs{display:block;padding:0;background:none;border:0;text-align:center}
+#v-metas .mt-eq-rs b{display:block;font-size:26px;font-weight:800;line-height:1.15}
+#v-metas .mt-eq-rs span{display:block;font-size:13px;line-height:1.25}
+#v-metas .mt-quadro.at,#v-metas .mt-quadro.de{border-left:1px solid var(--line)}
+#v-metas .mt-quadro .sub{margin:0}
+#v-metas .mt-quadro h3{font-size:16px;font-weight:800}
+#v-metas .mt-quadro ul{font-size:14.5px}
+#v-metas .mt-quadro .nlink{padding:10px 2px;display:inline-block}
+#v-metas .mt-h3{font-size:18px;font-weight:800;margin:24px 0 10px}
+#v-metas .mt-pc{border-top:1px solid var(--line);padding:14px}
+#v-metas .mt-pc-cab b{font-size:16px}
+#v-metas .mt-pc-real span{font-size:22px;font-weight:800}
+#v-metas .mt-pc-real small{font-size:14px}
+#v-metas .mt-pc dl{font-size:14px}
+#v-metas .mt-pc.sit-risco .mt-pc-prog i{background:var(--warn)}
+#v-metas .mt-pc.sit-abaixo .mt-pc-prog i{background:var(--no)}
+#v-metas .mt-pc:is(.sit-cedo,.sit-semdias,.sit-semmeta) .mt-pc-prog i{background:var(--accent)}
+#mtVend .mt-resumo{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#mtVend .mt-graf-ctrl select{flex:1;min-width:0}
+#mtVend .mt-graf-ctrl label.chk{margin:0;width:100%}
+#mtVend .mt-dl{font-size:14.5px;gap:8px 12px;grid-template-columns:minmax(0,40%) minmax(0,1fr)}
+/* Tabelas de números: rolagem dentro da caixa, com a primeira coluna presa */
+#mtVend .mt-wrap-p .mt-tab-p :is(th,td){padding:10px;font-size:14px}
+#mtVend .mt-wrap-p .mt-tab-p td.l{white-space:normal}
+#mtVend .mt-wrap-p .mt-tab-p :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--surface)}
+#mtVend .mt-wrap-p .mt-tab-p tr.mt-tot td{background:var(--surface-2)}
+#mtVend .mt-quadro .mt-tab-p :is(th,td){padding:9px 4px;font-size:14.5px}
+#mtVend .mt-tabdet{overflow-x:auto}
+#mtVend .mt-hm-tab td.mt-nome{white-space:normal;width:96px;min-width:96px;line-height:1.2}
+#mtVend .mt-hm-tab .nlink{padding:10px 0}
+#mtVend .mt-hm-tab :is(th,td){font-size:13px}
+/* Gráficos: largura em que dá para ler, arrastando de lado; a leitura do dia aparece embaixo */
+#mtVend .mt-graf-wrap{overflow-x:auto;overscroll-behavior-x:contain;padding:8px 0}
+#mtVend .mt-graf{width:680px;max-width:none}
+#mtVend .mt-graf :is(.ax,.lbl,.mk-t,.ref-t,.media-t){font-size:12.5px}
+#mtVend .mt-tip{display:none;position:sticky;left:0 !important;top:auto !important;width:100% !important;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;font-size:14px;padding:10px 12px 4px}
+#mtVend .mt-tip.on{display:block}
+#mtVend .mt-leg{font-size:13.5px}
+/* Escala do mês */
+#mtVend .mt-esc{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+#mtVend button.mt-esc-d.mt-esc-d{justify-content:center;min-height:48px;font-size:12px}
+#mtVend .mt-esc-d b{font-size:15px;line-height:1.2}
+#mtVend .mt-esc-d.s-impl span{font-size:12px;opacity:1}
+#mtVend .mt-esc-op{display:inline-flex;align-items:center;padding:5px 14px;font-size:14px}
+#mtVend .mt-acomp-form{display:grid;grid-template-columns:minmax(0,1fr)}
+#mtVend .mt-acomp-form :is(input,textarea,button){width:100%}
+
+/* Gerenciar equipe: um cartão por pessoa */
+#mtVend .mt-ger-barra{display:grid;grid-template-columns:minmax(0,1fr)}
+#mtVend .mt-ger-barra select{width:100%}
+#mtVend .mt-ger-limpar .acts button{flex:1 1 auto;padding-inline:8px}
+#v-metas .mt-ger-wrap :is(thead,thead tr,thead th.mt-selc){display:block;position:static;background:none;border:0;padding:0;width:auto}
+#v-metas .mt-ger-wrap thead th:not(.mt-selc){display:none}
+#v-metas .mt-ger-wrap thead th.mt-selc{display:flex;align-items:center;gap:12px;min-height:48px}
+#v-metas .mt-ger-wrap thead th.mt-selc::after{content:"Selecionar todas";font-size:14px}
+#v-metas .mt-ger-wrap tbody > tr[data-pid]:not([hidden]){grid-template-columns:22px repeat(2,minmax(0,1fr));align-items:start}
+#v-metas .mt-ger-wrap td.mt-nome{grid-column:2/-1;font-weight:700;font-size:16.5px}
+#v-metas .mt-ger-wrap tr[data-pid] > td:is(:nth-child(3),:nth-child(4),:nth-child(7)){grid-column:2/-1}
+#v-metas .mt-ger-wrap tr[data-pid] > td:nth-child(5){grid-column:2}
+#v-metas .mt-ger-wrap tr[data-pid] > td:empty{display:none !important}
+#v-metas .mt-ger-wrap td :is(select,input[type=date]){width:100%;min-width:0;max-width:none}
+#v-metas .mt-func-l select{flex:1}
+#v-metas .mt-ger-wrap tr[data-pid] > td:nth-child(5)::before{content:"Entrada"}
+#v-metas .mt-ger-wrap tr[data-pid] > td:nth-child(6)::before{content:"Saída"}
+#v-metas .mt-ger-wrap tr[data-pid] > td:nth-child(7)::before{content:"Unir com"}
+#v-metas .mt-desfazer .fechar-p{width:44px}
+
+/* ===== Metas: importar ===== */
+#mt-imp > .modo{display:flex}
+#mt-imp > .modo button{flex:1 1 auto;padding:6px 8px;line-height:1.2}
+#v-metas .ajuda{overflow-wrap:anywhere}
+#mtPrevia .secao-l .acts{width:100%}
+#mtPrevia .secao-l .acts button{flex:1 1 auto}
+#mtLote > tr:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+#v-metas #mtLote > tr > td:nth-child(1){font-weight:700;max-width:none;white-space:normal}
+#v-metas #mtLote > tr > td:nth-child(2){order:1;grid-column:1/-1;font-size:14px;color:var(--muted)}
+#v-metas #mtLote > tr > td:nth-child(4){font-weight:800;text-align:right}
+#v-metas #mtLote > tr > td:nth-child(3){order:2;grid-column:1/-1;margin-top:4px}
+#v-metas #mtLote > tr > td:nth-child(5){order:3;grid-column:1/-1}
+#v-metas .mt-rec{width:100%}
+#v-metas .mt-conf-tab td:first-child{white-space:normal}
+#v-metas .mt-datas input{flex:1;min-width:0}
+#mtHist > tr:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+#v-metas #mtHist td:nth-child(1){order:4;grid-column:1;font-size:13px;color:var(--muted)}
+#mtHist td:nth-child(1):not(.mt-vazio)::before{content:"Importada em "}
+#v-metas #mtHist td:nth-child(2){font-weight:700;max-width:none;white-space:normal}
+#v-metas #mtHist td:nth-child(5){order:1;font-weight:800;text-align:right}
+#v-metas #mtHist td:nth-child(3){order:2;font-size:14px}
+#v-metas #mtHist td:nth-child(4){order:3;font-size:14px;text-align:right}
+#v-metas #mtHist td:nth-child(6){order:5;justify-self:end}
+#v-metas .wrap:has(#mtHist,#mtCats){max-height:62dvh !important;overflow:auto}
+#v-metas .wrap td.mt-vazio{grid-column:1/-1 !important;padding:14px 0 !important}
+
+/* ===== Metas: cadastro e configurações ===== */
+#mtMetasForm .mt-mf-cab{display:none}
+#v-metas .mt-mf{grid-template-columns:minmax(0,1fr) minmax(0,160px);gap:0 12px;padding:10px 0}
+#v-metas .mt-mf label{font-size:16px;align-self:end}
+#v-metas .mt-mf .mt-ref{grid-column:1;grid-row:2;align-self:start;font-size:13.5px}
+#v-metas .mt-mf > :is(input,.mt-linha,b){grid-column:2;grid-row:1/span 2;align-self:center}
+#v-metas .mt-mf.soma b{text-align:right;font-size:18px;font-weight:800}
+#mtMetasForm .mt-mf:not(.soma) .mt-ref::before{content:"Ano anterior: "}
+#v-metas #mtSalvarMetas{width:100%}
+#v-metas #mt-met .ctrl > div{grid-column:1/-1}
+#mtMetasVend .acts button{flex:1 1 auto}
+#v-metas #mtMetasVend .ctrl > *{grid-column:1/-1}
+#mtCats > tr:not([hidden]){grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+#v-metas #mtCats td:nth-child(1){color:var(--muted)}
+#v-metas #mtCats td:nth-child(2){font-weight:700}
+#v-metas #mtCats td:nth-child(n+3){grid-column:1/-1}
+#v-metas #mtCats td:nth-child(3) select{width:100%}
+#mtEspeciais input[type=date]{padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+#mtEspeciais .mt-tab{min-width:0}
+#mtEspeciais .mt-tab td{white-space:normal}
+}
+@media (max-width:359px){
+#mt-cal .mt-per-l > .mt-mesnav,#mt-cal #mtLivre{grid-column:1/-1}
+#mt-cal #mtLivre{margin-top:-8px}
+#v-metas #mthFalta .mt-heroi-r{font-size:33px}
+#v-metas .mt-heroi-r{font-size:19px}
+#v-metas .mt-stat{padding:12px 10px}
+#v-metas .mt-mf{grid-template-columns:minmax(0,1fr) minmax(0,136px)}
+#v-metas .mt-stat b{font-size:15px}
+#v-prec .aprecos{gap:6px}
+#v-prec .aprecos span{font-size:11.5px}
+#v-prec .aprecos b{font-size:14px;letter-spacing:-.02em}
+#edrows > tr:not([hidden]){gap:8px;grid-template-columns:40px minmax(0,.6fr) minmax(0,1fr) minmax(0,1.15fr)}
+#v-est #edrows > tr > td:nth-child(1){grid-row:1/span 2}
+#v-est #edrows > tr > td:nth-child(4){grid-column:1/span 3}
+#v-est #edrows > tr > td:nth-child(5){grid-column:1/span 2}
+#v-est #edrows > tr > td:nth-child(n+5){font-size:14px;letter-spacing:-.02em}
+#v-est #edrows > tr > td::before{font-size:12px;letter-spacing:-.02em}
+#v-metas .mt-cal{padding:6px 3px}
+#mt-cal :is(.mt-semana,.mt-grade){gap:2px}
+#mt-cal button.mt-dia.mt-dia{padding-left:2px}
+#mt-cal .mt-dia .mt-res{font-size:10.5px;letter-spacing:-.075em}
+#mt-cal .mk{width:10px;font-size:10px}
+#v-metas #mt-cal > .mt-filtros{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:2px 14px}
+}

@@ -6,6 +6,8 @@ window.IlhasTela = (() => {
 <div class="card drop" id="ilDrop"><strong>Envie a planilha de localizações</strong><span class="hint">Arquivo .xlsx exportado do SimpleSet. Ele fica salvo só neste aparelho.</span><input type="file" id="ilXls" accept=".xlsx,.xls" hidden></div>
 <p class="err" id="ilErro" role="alert"></p>`;
   $('ilPe').innerHTML = '<p class="il-arq" id="ilArq" hidden><span></span> <button type="button" class="sec" id="ilTrocar">Trocar planilha</button></p>';
+  const ilBusca = document.createElement('div'), ilAnda = document.createElement('div'); topo.append(ilBusca, ilAnda);
+  IlhasExtras.botaoBusca(ilBusca); IlhasExtras.andamento(ilAnda, {recolhido: true});
   let montou = false, aberta = false, erroArq = '';
 
   function desenhar() {
@@ -15,6 +17,7 @@ window.IlhasTela = (() => {
     $('ilErro').textContent = Ilhas.erro || erroArq;
     [['ilAbaLer', !ver], ['ilAbaVer', ver]].forEach(([id, on]) => { $(id).classList.toggle('on', on); if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); });
     $('ilLeitura').hidden = !tem || ver; $('ilEstante').hidden = !tem || !ver;
+    ilAnda.hidden = ver;
     if (!tem) return;
     if (!montou) { montou = true; IlhasLeitura.montar($('ilLeitura')); IlhasEstante.montar($('ilEstante')); }
     if (ver) {

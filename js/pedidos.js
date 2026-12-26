@@ -112,7 +112,7 @@
     return null;
   }
 
-  function salva() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  const salva = () => guardarLocal(KEY, JSON.stringify(S));
   function carrega() {
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -124,18 +124,29 @@
     } catch (e) {}
   }
 
+  // Outra aba gravou: pega os pacotes e as conferências dela (aba e filtro abertos aqui não mudam).
+  addEventListener('storage', e => {
+    if (e.key !== KEY || !e.newValue) return;
+    const {tab, plat: pl} = S; carrega(); S.tab = tab; S.plat = pl; tudo();
+  });
+
   async function carregaArquivos(files) {
-    const msgs = [], erros = [];
+    const msgs = [], erros = [], lidas = new Set();
     for (const f of files) {
       try {
         const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
         const ws = wb.Sheets[wb.SheetNames[0]];
+        // número comprido (ISBN, venda, envio) sairia como 9,78E+12: usa o valor inteiro
+        for (const k in ws) { const c = ws[k]; if (c && c.t === 'n' && Number.isInteger(c.v) && /E\+/i.test(c.w || XLSX.utils.format_cell(c))) c.w = String(c.v); }
         const rows = XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''});
         const pk = parse(rows);
         if (!pk.length) throw new Error('nenhum pedido encontrado');
         const src = pk[0].src;
-        S.pk = S.pk.filter(p => plat(p) !== src).concat(pk);
-        S.files[src] = f.name;
+        // O relatório novo substitui o anterior da plataforma; os enviados juntos são somados.
+        const novos = new Set(pk.map(p => p.id)), junto = lidas.has(src);
+        S.pk = S.pk.filter(p => plat(p) !== src || (junto && !novos.has(p.id))).concat(pk);
+        S.files[src] = junto ? S.files[src] + ' + ' + f.name : f.name;
+        lidas.add(src);
         msgs.push(`${pk.length} pacotes da ${src === 'Shopee' ? 'Shopee' : 'planilha do Mercado Livre'}`);
       } catch (err) { erros.push(`${f.name}: ${err.message}`); }
     }
@@ -186,12 +197,15 @@
   });
 
   /* ---------- câmera ao vivo (só quando o navegador permite) ---------- */
-  let stream = null, loop = 0;
+  let stream = null, loop = 0, abrindo = false;
   const podeCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && (!document.featurePolicy || document.featurePolicy.allowsFeature('camera'));
   if (podeCam) $('pdLiveBtn').hidden = false;
   $('pdLiveBtn').addEventListener('click', async () => {
+    if (stream || abrindo) return;
+    abrindo = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+      if (location.hash !== '#pedidos') return fecha(); // saiu da tela enquanto a câmera abria
       const v = $('pdVid'); v.srcObject = stream; await v.play(); $('pdLive').hidden = false;
       const det = 'BarcodeDetector' in window ? new BarcodeDetector() : null;
       if (!det) await precisaJsQR();
@@ -211,8 +225,9 @@
       fecha();
       $('pdLiveBtn').hidden = true;
       mostra(`<div class="card pd-card dup"><div class="pd-verd"><span class="pd-dot"></span>Câmera ao vivo bloqueada aqui</div><p class="pd-meta">Use o botão "Ler etiqueta com a câmera", que tira uma foto.</p></div>`);
-    }
+    } finally { abrindo = false; }
   });
+  addEventListener('hashchange', () => { if (stream && location.hash !== '#pedidos') fecha(); });
   function fecha() { clearTimeout(loop); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('pdLive').hidden = true; }
   $('pdLiveX').addEventListener('click', fecha);
 
@@ -310,7 +325,7 @@
     progresso();
     $('pdArq').textContent = Object.values(S.files).join(' + ');
     const psel = $('pdPlat');
-    psel.innerHTML = '<option value="">Todas as plataformas</option>' + ps.map(f => `<option>${esc(f)}</option>`).join(''); psel.value = S.plat;
+    psel.innerHTML = '<option value="">Plataformas: todas</option>' + ps.map(f => `<option>${esc(f)}</option>`).join(''); psel.value = S.plat;
     const fs = [...new Set(S.pk.filter(p => !S.plat || plat(p) === S.plat).map(p => p.forma))].sort(), sel = $('pdEnvio'), cur = sel.value;
     sel.innerHTML = '<option value="">Todas as entregas</option>' + fs.map(f => `<option>${esc(f)}</option>`).join(''); sel.value = fs.includes(cur) ? cur : '';
 

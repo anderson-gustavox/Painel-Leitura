@@ -116,11 +116,13 @@
   async function restaurarBackup(b) {
     b = migrarBackup(b);
     const db = await abrir(), tx = db.transaction(TABELAS, 'readwrite'), p = fim(tx);
-    TABELAS.forEach(t => {
-      const s = tx.objectStore(t);
-      s.clear();
-      (b.dados[t] || []).forEach(rec => { if (rec && rec.k != null) s.put(rec); });
-    });
+    try {
+      TABELAS.forEach(t => {
+        const s = tx.objectStore(t);
+        s.clear();
+        (b.dados[t] || []).forEach(rec => { if (rec && rec.k != null) s.put(rec); });
+      });
+    } catch (e) { tx.abort(); throw e; } // arquivo estragado: cancela tudo, inclusive a limpeza
     await p;
   }
   async function temDados() {

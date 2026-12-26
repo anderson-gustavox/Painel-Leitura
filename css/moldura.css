@@ -1,0 +1,75 @@
+/* Moldura do site: menu lateral no computador, faixa no tablet, barra embaixo no celular.
+   O header tem altura zero no computador: as telas medem a altura dele para grudar as próprias barras no topo. */
+.top{position:sticky;top:0;z-index:20;background:var(--marca);color:#fff}
+.top-in{display:flex;align-items:center;gap:18px;padding:0 20px;min-height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.03em;white-space:nowrap}
+.logo{width:34px;height:34px;flex:none}
+.logo svg{display:block;width:100%;height:100%}
+nav{display:flex;gap:2px;flex:1;min-width:0}
+nav a{display:flex;align-items:center;gap:10px;color:var(--marca-m);text-decoration:none;font-weight:600;font-size:15px;border-radius:var(--radius-s);transition:background .15s,color .15s}
+nav a svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav a:hover{color:#fff;background:var(--marca-2)}
+nav a.on,nav a.on:hover{background:var(--limao);color:var(--limao-t);font-weight:700}
+nav a:focus-visible,.top button:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:none}
+.top #btInstalar{background:transparent;color:#fff;border-color:var(--marca-m);white-space:nowrap}
+.top #btInstalar:hover{background:var(--marca-2)}
+nav .n-c{display:none}
+
+.so-cel{display:none}
+@media (max-width:760px){.so-pc{display:none}.so-cel{display:inline}}
+
+/* Computador */
+@media (min-width:1100px){
+  body{padding-left:248px}
+  .top{height:0}
+  .top-in{position:fixed;inset:0 auto 0 0;width:248px;flex-direction:column;align-items:stretch;gap:0;padding:24px 14px 18px;background:var(--marca);overflow-y:auto}
+  .brand{padding:0 8px 26px;font-size:21px}
+  nav{flex-direction:column;gap:4px}
+  nav a{padding:0 12px;min-height:46px}
+  main{max-width:1240px;padding:36px 36px 64px}
+}
+/* Tablet e janela estreita */
+@media (min-width:761px) and (max-width:1099px){
+  nav{justify-content:flex-end}
+  nav a{padding:0 10px;min-height:44px;gap:7px}
+  nav .n-l{display:none}nav .n-c{display:inline}
+}
+@media (min-width:761px) and (max-width:900px){nav a svg{display:none}}
+/* Celular */
+@media (max-width:760px){
+  :root{--pe:64px}
+  .top-in{min-height:52px;padding:0 14px;justify-content:space-between}
+  .top #btInstalar{min-height:44px;padding:0 14px}
+  nav{position:fixed;inset:auto 0 0;z-index:20;height:calc(64px + env(safe-area-inset-bottom,0px));padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));gap:0;background:var(--marca)}
+  nav a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;font-size:12px;line-height:1.1;letter-spacing:-.01em}
+  nav a:not(.on):hover{background:transparent}
+  nav .n-l{display:none}nav .n-c{display:block}
+  main{padding:20px 14px calc(28px + var(--pe))}
+}
+@media print{.top{display:none}body{padding-left:0}}
+
+/* Tela ainda sem arquivo: XML, lote e estoque com a mesma cara de nota e pedidos */
+.vz-abrir{display:none}
+@media (min-width:761px){
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop){min-height:min(440px,56vh);background:var(--marca);border-color:var(--marca-m);border-radius:var(--radius);color:#fff}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop):is(:hover,.over){background:var(--marca-2);border-color:#fff}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .ico{border-radius:50%;background:var(--marca-2);color:#fff}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) strong{font-size:27px;letter-spacing:-.025em;max-width:15em}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .hint{color:var(--marca-m);font-size:16px;margin-top:10px}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) :is(.err,.msg){color:#fff !important;font-size:17px;font-weight:700}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .vz-abrir{display:inline-block;margin-top:24px;min-height:52px;padding:10px 28px;font-size:17px;font-weight:700;background:var(--limao);border-color:var(--limao);color:var(--limao-t)}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .vz-abrir:hover{background:#fff;border-color:#fff}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .vz-abrir:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:none}
+}
+@media (max-width:760px){
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:min(40vh,290px);padding:26px 18px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .ico{width:76px;height:76px;border-radius:50%;margin-bottom:12px}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .ico svg{width:36px;height:36px}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) strong{width:100%;max-width:340px;padding:15px 16px;border-radius:var(--radius-s);background:var(--accent);color:var(--accent-t);font-size:17px;line-height:1.3}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #drop,#lote:not(:has(#lout:not([hidden]))) #ldrop,#v-est:not(:has(#eout:not([hidden]))) #edrop) .hint{font-size:14.5px;margin-top:6px}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #unica .ajuda,#lote:not(:has(#lout:not([hidden]))) .ajuda,#v-est:not(:has(#eout:not([hidden]))) .orienta .ajuda){display:block;margin:22px 2px 0;padding:0;background:none;border:0;box-shadow:none}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #unica .ajuda,#lote:not(:has(#lout:not([hidden]))) .ajuda,#v-est:not(:has(#eout:not([hidden]))) .orienta .ajuda) h2{font-size:19px;font-weight:800;margin:0 0 14px}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #unica .ajuda,#lote:not(:has(#lout:not([hidden]))) .ajuda,#v-est:not(:has(#eout:not([hidden]))) .orienta .ajuda) ol{list-style:none;counter-reset:p;margin:0 0 16px;padding:0;display:grid;gap:14px}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #unica .ajuda,#lote:not(:has(#lout:not([hidden]))) .ajuda,#v-est:not(:has(#eout:not([hidden]))) .orienta .ajuda) li{counter-increment:p;position:relative;padding:5px 0 0 46px;min-height:34px;line-height:1.4}
+  body :is(#v-prec:not(:has(#out:not([hidden]))) #unica .ajuda,#lote:not(:has(#lout:not([hidden]))) .ajuda,#v-est:not(:has(#eout:not([hidden]))) .orienta .ajuda) li::before{content:counter(p);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:17px;font-weight:800}
+}

@@ -3,7 +3,7 @@
 (() => {
   let eR = [], eAnos = [], eY = null, eOpen = null;
   const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  const emsg = (t, bad) => { const m = $('emsg'); m.textContent = t; m.style.color = bad ? 'var(--warn)' : 'var(--accent)'; };
+  const emsg = (t, bad) => { const m = $('emsg'); m.textContent = t; m.style.color = bad ? 'var(--warn)' : 'var(--certo)'; };
 
   // Tenta ler no worker (segundo plano). Se não der, rejeita e a página lê sozinha.
   function lerNoWorker(buf) {

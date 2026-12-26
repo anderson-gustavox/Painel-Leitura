@@ -132,7 +132,7 @@
 .ill .ill-b>svg,.ill .ill-b>.ill-ico{width:22px;height:22px;flex:none}
 .ill .ill-b.on{background:var(--s-rep);color:#231a00;border-color:var(--s-rep)}
 .ill:not(.foco) .ill-parar,.ill:not(.foco) .ill-luz{display:none}
-.ill-toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:45;max-width:560px;margin:auto;display:flex;align-items:center;gap:12px;padding:4px 6px 4px 14px;border-radius:var(--radius-s);background:var(--text);color:var(--bg);box-shadow:var(--shadow-h)}
+.ill-toast{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--pe) + env(safe-area-inset-bottom,0px));z-index:45;max-width:560px;margin:auto;display:flex;align-items:center;gap:12px;padding:4px 6px 4px 14px;border-radius:var(--radius-s);background:var(--text);color:var(--bg);box-shadow:var(--shadow-h)}
 .ill-toast span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .ill .ill-toast button{min-height:44px;background:none;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:700}
 

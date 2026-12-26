@@ -56,9 +56,11 @@ const Livros = (() => {
     return isbn => {
       if (!cache.has(isbn)) {
         const g = lerGuardado(tipo, isbn);
-        cache.set(isbn, g ? Promise.resolve(g.v) : fila(() => fn(isbn)).then(v => {
+        const ctx = {falhou: false}; // fn marca quando a conexão falhou
+        cache.set(isbn, g ? Promise.resolve(g.v) : fila(() => fn(isbn, ctx)).then(v => {
           const ok = achou(v);
-          if (ok || navigator.onLine !== false) guardar(tipo, isbn, v, ok); // sem internet não grava como "não achou"
+          if (ok || (navigator.onLine !== false && !ctx.falhou)) guardar(tipo, isbn, v, ok); // sem conexão não grava como "não achou"
+          else cache.delete(isbn); // e tenta de novo na próxima vez
           return v;
         }));
       }
@@ -66,8 +68,8 @@ const Livros = (() => {
     };
   };
 
-  async function json(u) {
-    try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  async function json(u, ctx) {
+    try { const r = await fetch(u); if (r.status >= 500 && ctx) ctx.falhou = true; return r.ok ? await r.json() : null; } catch (e) { if (ctx) ctx.falhou = true; return null; }
   }
 
   // Google Livros: se ele recusar (sem cota), para de tentar por 6 horas, porque cada recusa demora mais de 1 segundo.
@@ -85,7 +87,7 @@ const Livros = (() => {
         }
         const j = r.ok ? await r.json() : null;
         return ((j && j.items) || []).map(i => i.volumeInfo).filter(Boolean);
-      } catch (e) { return []; }
+      } catch (e) { gCache.delete(isbn); const v = []; v.falhou = true; return v; }
     })());
     return gCache.get(isbn);
   }
@@ -102,38 +104,40 @@ const Livros = (() => {
   }
 
   // Carrega a imagem e só aceita se ela tiver tamanho de capa de verdade.
-  function testarImagem(u) {
+  function testarImagem(u, ctx) {
     return new Promise(ok => {
       const i = new Image();
       i.referrerPolicy = 'no-referrer';
       i.onload = () => ok(i.naturalWidth > 10 ? u : null);
-      i.onerror = () => ok(null);
+      i.onerror = () => { if (ctx) ctx.falhou = true; ok(null); };
       i.src = u;
     });
   }
 
-  async function capaGoogle(isbn) {
-    for (const v of await google(isbn)) {
+  async function capaGoogle(isbn, ctx) {
+    const vs = await google(isbn);
+    if (vs.falhou) ctx.falhou = true;
+    for (const v of vs) {
       const l = v.imageLinks, u = l && (l.thumbnail || l.smallThumbnail);
       if (u) return u.replace(/^http:/, 'https:').replace('&edge=curl', '');
     }
     return null;
   }
 
-  const capa = memo('capa', filaCapa, v => !!v, async isbn => {
+  const capa = memo('capa', filaCapa, v => !!v, async (isbn, ctx) => {
     const i10 = isbn10(isbn);
-    return (i10 && await testarImagem('https://images-na.ssl-images-amazon.com/images/P/' + i10 + '.01.LZZZZZZZ.jpg'))
-      || await capaGoogle(isbn)
+    return (i10 && await testarImagem('https://images-na.ssl-images-amazon.com/images/P/' + i10 + '.01.LZZZZZZZ.jpg', ctx)) // sem capa ela responde 1x1; erro aqui é falha de conexão
+      || await capaGoogle(isbn, ctx)
       || await testarImagem('https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false');
   });
 
-  async function openLibrary(isbn) {
-    const ed = await json('https://openlibrary.org/isbn/' + isbn + '.json');
+  async function openLibrary(isbn, ctx) {
+    const ed = await json('https://openlibrary.org/isbn/' + isbn + '.json', ctx);
     const d = x => x && (typeof x === 'string' ? x : x.value);
     const desc = d(ed && ed.description);
     if (desc) return desc;
     const w = ed && ed.works && ed.works[0] && ed.works[0].key;
-    return w ? d((await json('https://openlibrary.org' + w + '.json') || {}).description) : '';
+    return w ? d((await json('https://openlibrary.org' + w + '.json', ctx) || {}).description) : '';
   }
 
   // Sinopse só vale em português: conta palavras comuns de cada língua (Open Library costuma trazer em inglês).
@@ -195,8 +199,9 @@ const Livros = (() => {
   // {sinopse, autores, editora, traduzida, original}: as três fontes são consultadas ao mesmo tempo.
   // Sinopse: a primeira em português; se nenhuma estiver, a primeira que houver, traduzida para o português.
   // traduzida: língua de origem ('en', 'es'...) quando foi traduzida; original: 'en'... quando não deu para traduzir.
-  const info = memo('info4', filaInfo, v => !!(v && v.sinopse), async isbn => {
-    const [gl, br, ol] = await Promise.all([google(isbn), json('https://brasilapi.com.br/api/isbn/v1/' + isbn), openLibrary(isbn)]);
+  const info = memo('info4', filaInfo, v => !!(v && v.sinopse), async (isbn, ctx) => {
+    const [gl, br, ol] = await Promise.all([google(isbn), json('https://brasilapi.com.br/api/isbn/v1/' + isbn, ctx), openLibrary(isbn, ctx)]);
+    if (gl.falhou) ctx.falhou = true;
     const out = {sinopse: '', autores: '', editora: '', traduzida: '', original: ''};
     const limpa = v => String(v || '').replace(/<[^>]+>/g, ' ').replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1').replace(/\s+/g, ' ').trim(); // tira HTML e marcação **negrito**
     const junta = (k, v) => { v = limpa(v); if (!out[k] && v) out[k] = v; };

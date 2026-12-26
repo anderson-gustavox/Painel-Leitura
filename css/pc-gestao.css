@@ -1,0 +1,334 @@
+/* Computador: análise por XML, estoque e metas */
+@media (min-width:761px){
+
+/* ===== Comum às três telas ===== */
+:is(#v-prec,#v-est,#v-metas){--barra:60px}
+:is(#v-prec,#v-est,#v-metas) :is(select,input.tx,input[type=number],input[type=month],input[type=date]):not(td *){min-height:42px}
+:is(#v-prec,#v-est,#v-metas) label{font-size:13px}
+:is(#v-prec,#v-est,#v-metas) .ctrl{gap:14px 18px}
+:is(#v-prec,#v-est,#v-metas) .ctrl label.chk{min-height:42px;margin:0;font-size:14.5px}
+/* cartões e tabelas sem sombra: o branco sobre o fundo já separa */
+:is(#v-prec,#v-est,#v-metas) :is(.card,.wrap,.lwrap,.ac,.ec){box-shadow:none}
+:is(#v-prec,#v-est,#v-metas) table{font-size:14.5px}
+:is(#v-prec,#v-est,#v-metas) th{font-size:12.5px;padding-top:11px;padding-bottom:11px;box-shadow:inset 0 -1px 0 var(--line)}
+
+/* Números de resumo: soltos, lado a lado, sem caixa dentro de caixa */
+:is(#v-prec,#v-est) .stats{gap:12px 32px}
+:is(#v-prec,#v-est) .stat{background:none;border:0;padding:0}
+:is(#v-prec,#v-est) .stat span{font-size:13px}
+:is(#v-prec,#v-est) .stat b{font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.02em}
+
+/* Tela vazia: área de soltar grande à esquerda, passo a passo à direita */
+#unica:not([hidden]),#lote:not([hidden]),.orienta{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:stretch}
+#lout{grid-column:1/-1;min-width:0}
+#ldrop{order:-1}
+:is(#drop,#ldrop,#edrop,#mtDrop){margin:0;min-height:380px;padding:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:20px}
+:is(#drop,#ldrop,#edrop,#mtDrop):is(:hover,.over){background:var(--accent-soft);border-color:var(--accent)}
+:is(#drop,#ldrop,#edrop,#mtDrop) .ico{width:76px;height:76px;border-radius:22px;margin:0 0 20px;background:var(--accent);color:var(--accent-t)}
+:is(#drop,#ldrop,#edrop,#mtDrop):is(:hover,.over) .ico{background:var(--accent-h)}
+:is(#drop,#ldrop,#edrop,#mtDrop) .ico svg{width:36px;height:36px}
+:is(#drop,#ldrop,#edrop,#mtDrop) strong{font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+:is(#drop,#ldrop,#edrop,#mtDrop) .hint{font-size:15px;margin-top:6px}
+:is(#v-prec,#v-est,#v-metas) .ajuda{display:block;margin:0;padding:10px 8px 10px 16px;background:none;border:0;align-self:center}
+:is(#v-prec,#v-est,#v-metas) .ajuda h2{font-size:19px;font-weight:800;margin-bottom:14px}
+:is(#v-prec,#v-est,#v-metas) .ajuda ol{list-style:none;counter-reset:passo;padding:0;margin:0 0 16px}
+:is(#v-prec,#v-est,#v-metas) .ajuda li{counter-increment:passo;position:relative;padding:4px 0 4px 44px;margin:0 0 10px;min-height:32px}
+:is(#v-prec,#v-est,#v-metas) .ajuda li::before{content:counter(passo);position:absolute;left:0;top:0;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:800}
+:is(#v-prec,#v-est,#v-metas) .ajuda p{line-height:1.5;margin-bottom:8px}
+
+/* Arquivo já aberto: a área de soltar vira uma linha e o passo a passo sai */
+#v-prec:has(#out:not([hidden])) #unica:not([hidden]),#lote:not([hidden]):has(#lout:not([hidden])),#v-est:has(#eout:not([hidden])) .orienta{display:block}
+#v-prec:has(#out:not([hidden])) #unica .ajuda,#lote:has(#lout:not([hidden])) .ajuda,#v-est:has(#eout:not([hidden])) .orienta .ajuda{display:none}
+:is(#v-prec:has(#out:not([hidden])) #drop,#lote:has(#lout:not([hidden])) #ldrop,#v-est:has(#eout:not([hidden])) #edrop,#fdrop){min-height:0;margin:0 0 16px;padding:12px 16px;display:flex;flex-flow:row wrap;justify-content:flex-start;gap:4px 14px;text-align:left;border-width:1px;border-radius:var(--radius)}
+:is(#v-prec:has(#out:not([hidden])) #drop,#lote:has(#lout:not([hidden])) #ldrop,#v-est:has(#eout:not([hidden])) #edrop) .ico{width:36px;height:36px;border-radius:10px;margin:0;background:var(--accent-soft);color:var(--accent)}
+:is(#v-prec:has(#out:not([hidden])) #drop,#lote:has(#lout:not([hidden])) #ldrop,#v-est:has(#eout:not([hidden])) #edrop) .ico svg{width:20px;height:20px}
+:is(#v-prec:has(#out:not([hidden])) #drop,#lote:has(#lout:not([hidden])) #ldrop,#v-est:has(#eout:not([hidden])) #edrop,#fdrop) strong{font-size:15px;font-weight:700;letter-spacing:0}
+:is(#v-prec:has(#out:not([hidden])) #drop,#lote:has(#lout:not([hidden])) #ldrop,#v-est:has(#eout:not([hidden])) #edrop,#fdrop) .hint{font-size:14px;margin:0}
+:is(#drop,#ldrop,#edrop,#fdrop) .err:not(:empty){flex-basis:100%;margin:6px 0 0}
+#edrop .msg{margin:14px 0 0;min-height:0;font-size:15px}
+#edrop .msg[style*="--accent"]{color:var(--certo) !important}
+#v-est:has(#eout:not([hidden])) #edrop .msg{flex-basis:100%;margin:0 0 0 50px;font-size:14px}
+
+/* ===== Análise por XML ===== */
+#v-prec .modo{margin-bottom:20px}
+#out > .card{padding:20px 24px}
+#out .natop{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+#v-prec h2.secao{font-size:23px;font-weight:800;letter-spacing:-.02em}
+#anal .ac{padding:18px}
+#anal .ac h3{font-size:16.5px;font-weight:700;text-wrap:pretty}
+#anal .aprecos{gap:4px 24px;margin:8px 0 6px}
+#anal .aprecos div{background:none;border:0;padding:0}
+#anal .aprecos span{font-size:12.5px}
+#anal .aprecos b{font-size:18px;letter-spacing:-.01em}
+#anal .acts{margin-top:auto;padding-top:8px}
+#anal .acts :is(button,a.btn){padding:7px 12px;font-size:13.5px}
+#anal .so-prec{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+#anal .so-prec:hover{background:var(--accent);color:var(--accent-t)}
+#v-prec .flut{box-shadow:var(--shadow-h)}
+#precArea{padding-bottom:64px} /* o botão flutuante não tampa a última linha */
+
+/* Precificação: o preço de venda é a coluna que salta */
+#exp2:not(:hover){background:var(--surface);color:var(--text);border-color:var(--line)}
+#exp2:hover{background:var(--surface-2);color:var(--text);border-color:color-mix(in srgb,var(--text) 25%,var(--line))}
+#ptab{min-width:800px}
+#ptab :is(th,td){padding-left:10px;padding-right:10px}
+#ptab td.d{min-width:200px;font-weight:600}
+#ptab td{color:var(--muted)}
+#ptab td:is(.d,:nth-child(5),:nth-child(8)){color:var(--text)}
+#ptab td.v,#ptab th:nth-child(9){background:var(--accent-soft)}
+#ptab th:nth-child(9){color:var(--accent)}
+#ptab td.v{padding-top:6px;padding-bottom:6px}
+#ptab .pv{width:112px;min-height:40px;font-size:18px;font-weight:800;letter-spacing:-.01em}
+
+/* Lote */
+#lout > .card{padding:20px 24px}
+#v-prec .lbusca input{max-width:none;min-height:48px;font-size:16px}
+#v-prec .lbusca{margin-bottom:16px}
+#v-prec #lmsg:not(:empty){margin:-4px 0 14px}
+#lout #fdrop{background:var(--surface-2)}
+#fdrop > :is(strong,.hint){flex:1 1 100%}
+#v-prec .lwrap{overflow:clip;font-size:14.5px}
+#v-prec .lcab{position:sticky;top:var(--barra);z-index:3}
+#v-prec .lcab span{font-size:12.5px}
+#v-prec .lnum{font-size:15.5px;font-weight:800}
+#v-prec .lnat .nb{white-space:normal;border-radius:12px}
+#v-prec .lrow.aberta .nb.compra{background:var(--surface)}
+#llista .lacao button:not(.sec){background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+#llista .lacao button:not(.sec):hover{background:var(--accent);color:var(--accent-t)}
+#v-prec .lexp{padding:20px;box-shadow:none}
+
+/* ===== Estoque ===== */
+#eout > .card{padding:20px 24px}
+#v-est #esum{padding-top:18px;border-top:1px solid var(--line)}
+#v-est #esum .stat:first-child b{font-size:32px}
+/* editoras em lista, da que mais custa para a que menos custa: valores na mesma coluna */
+#ecards:not([hidden]){display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;padding:0}
+#ecards[hidden]{display:none}
+#ecards:not(:has(.ec)){padding:28px 24px;color:var(--muted)}
+#ecards .ec{display:grid;grid-template-columns:minmax(0,1fr) 220px 170px auto;align-items:center;gap:20px;padding:10px 14px 10px 24px;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+#ecards .ec:last-child{border-bottom:0}
+#ecards .ec:hover{transform:none;background:var(--surface-2)}
+#ecards .ec h3{font-size:16px;font-weight:700}
+#ecards .ec .big{order:1;text-align:right;color:var(--text);font-size:20px;font-weight:800}
+#ecards .ec .sub{text-align:right;font-variant-numeric:tabular-nums}
+#ecards .ec button{order:2;margin:0;align-self:center;background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+#ecards .ec button:hover{background:var(--accent);color:var(--accent-t)}
+#edet .dhead h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+#v-est :is(#epro,#ecol){background:var(--surface);color:var(--text);border-color:var(--line)}
+#v-est :is(#epro,#ecol):hover{background:var(--surface-2);border-color:color-mix(in srgb,var(--text) 25%,var(--line))}
+#edet table{min-width:820px}
+#edet td.d{font-weight:600}
+#edet td:nth-child(4){font-weight:700}
+#edet td:nth-child(6){font-size:17px;font-weight:800}
+#edet td:is(:nth-child(2),:nth-child(5),:nth-child(7)){color:var(--muted)}
+#edet td:last-child{font-weight:700}
+
+/* ===== Metas ===== */
+#v-metas{--ok:var(--certo);--no-t:color-mix(in srgb,var(--no) 84%,var(--text))}
+/* título e partes do módulo na mesma linha */
+#v-metas .mt-titulo{align-items:flex-end;gap:8px 24px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+#v-metas .mt-titulo h1{font-size:32px;font-weight:800;line-height:1.12;letter-spacing:-.025em;margin:0 0 10px}
+#v-metas .mt-titulo .sub{display:none}
+#v-metas .mt-abas{margin:0;padding:0;gap:4px;background:none;border:0;border-radius:0}
+#v-metas .mt-abas button{padding:10px 14px 12px;min-height:44px;font-size:15px;border-radius:var(--radius-s) var(--radius-s) 0 0;color:var(--muted);background:none}
+#v-metas .mt-abas button:hover{color:var(--text);background:var(--surface-2)}
+#v-metas .mt-abas button.on{color:var(--accent);background:none;font-weight:700;box-shadow:inset 0 -3px 0 var(--accent)}
+#v-metas .mt-banner{margin-bottom:12px}
+
+/* controles: uma linha para o mês e o envio, uma linha para o que mostrar */
+#mt-cal:not([hidden]){display:flex;flex-wrap:wrap;align-items:stretch}
+#mt-cal > *{order:4;flex:1 1 100%;min-width:0}
+#mt-cal > .mt-per{order:0;flex:1 1 0;padding:6px 0;margin:0;background:var(--bg);border:0;border-radius:0;align-items:center;justify-content:flex-start;gap:8px 28px}
+#v-metas .mt-seta{min-width:42px;min-height:42px;padding:0}
+#v-metas .mt-per .sec{min-height:42px}
+#v-metas .mt-per .modo{background:none;padding:0;border:0;gap:2px}
+#v-metas .mt-per .modo button{padding:9px 12px;min-height:42px}
+#v-metas .mt-per .modo button.on{background:var(--accent-soft);color:var(--accent)}
+#mt-cal > .mt-envio{order:1;flex:0 0 auto;position:sticky;top:calc(var(--mt-topo,0px) + 6px);z-index:12;margin:6px 0;box-shadow:0 0 0 6px var(--bg);padding:0 18px 0 14px;gap:10px;min-height:44px;align-self:center;border:0;border-radius:var(--radius-s);background:var(--accent);color:var(--accent-t);transition:background .15s}
+#mt-cal > .mt-envio:is(:hover,:focus-visible,.over){transform:none;box-shadow:0 0 0 6px var(--bg);background:var(--accent-h)}
+#mt-cal > .mt-envio.over{outline:3px dashed var(--accent);outline-offset:4px}
+#mt-cal > .mt-envio .ico{width:22px;height:22px;margin:0;background:none;color:inherit;border-radius:0}
+#mt-cal > .mt-envio .ico svg{width:20px;height:20px}
+#mt-cal > .mt-envio strong{font-size:14.5px}
+#mt-cal > .mt-envio :is(.hint,.mt-envio-btn){display:none}
+/* período livre: as datas tomam o lugar do mês (que fica parado) e o envio vira só o ícone */
+#mt-cal:has(#mtLivre.on) .mt-mesnav{display:none}
+#mt-cal:has(#mtLivre.on) > .mt-per{align-items:flex-end}
+#mt-cal:has(#mtLivre.on) > .mt-envio{align-self:flex-end;padding:0 11px;gap:0}
+#mt-cal:has(#mtLivre.on) > .mt-envio strong{font-size:0}
+#mt-cal > .mt-filtros{order:2;margin:0 0 10px;padding:4px 0 8px;background:var(--bg);backdrop-filter:none}
+#v-metas .mt-filtros button{min-height:42px;padding:8px 18px}
+#v-metas .mt-filtros button.on{box-shadow:none;color:var(--surface)}
+#mt-cal > .mt-faixa{order:3;padding:0;margin:0 0 12px;background:none;border:0;border-radius:0}
+#v-metas:is([data-filtro="loja"],[data-filtro="vend"]) #mt-cal > .mt-faixa{display:none}
+#v-metas .mt-faixa span{display:none}
+#v-metas .mt-faixa b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+#v-metas .mt-faixa select{margin-left:8px}
+
+/* a resposta primeiro, o calendário logo abaixo; setores e avisos depois */
+#mtCorpo:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:28px}
+#mtCorpo > *{grid-column:1/-1;order:5;min-width:0}
+#mtResumo{display:contents}
+#mtComece{order:0}
+#v-metas .mt-herois{order:1;display:flex;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+#mtCorpo:has(#mtProgBox:not([hidden])) .mt-herois{border-bottom:0;border-radius:20px 20px 0 0}
+#v-metas .mt-heroi{flex:1 1 0;padding:20px 24px 18px;background:none;border:0;border-radius:0;box-shadow:none;transition:none}
+#v-metas .mt-heroi::before{display:none}
+#v-metas .mt-heroi-q{font-size:14.5px;font-weight:600}
+#v-metas .mt-heroi-s{font-size:14px}
+#mthGanha{flex-grow:1.35;order:1}
+#mthFalta{flex-grow:1.2;order:2}
+#mthMeta{order:3}
+#mthGanha .mt-heroi-r{font-size:clamp(38px,3.7vw,54px);font-weight:900;line-height:1.05;letter-spacing:-.035em}
+#mthFalta .mt-heroi-r{font-size:clamp(28px,2.6vw,38px);line-height:1.2;letter-spacing:-.03em}
+#mthMeta .mt-heroi-r{font-size:clamp(23px,1.9vw,27px);line-height:1.35}
+#v-metas #mthGanha.h-ok{background:var(--certo-soft)}
+#v-metas #mthGanha.h-no{background:color-mix(in srgb,var(--no) 12%,var(--surface))}
+#v-metas .mt-heroi.h-no .mt-heroi-r{color:var(--no-t)}
+#v-metas .mt-heroi:is(.h-ok,.h-no) .mt-heroi-s{color:var(--text)}
+#v-metas .mt-prog{order:2;margin:0;padding:14px 24px 16px;border-radius:0 0 20px 20px;box-shadow:none;border-top:1px solid var(--line)}
+#v-metas .mt-prog .prog{height:14px}
+#v-metas .mt-prog span{font-size:17px;font-weight:800}
+#mtResumo .mt-stat{order:3;margin-top:16px}
+#v-metas .mt-stat{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+#v-metas .mt-stat > span{font-size:13px}
+#v-metas .mt-stat b{font-size:21px;font-weight:800;letter-spacing:-.02em}
+#v-metas .mt-stat .mt-sub{font-size:13px}
+#mtsFalta,#mtsProj{display:none} /* repetiam, iguais, o "Quanto falta" e o "Vai bater a meta?" de cima */
+#mtsAcum{grid-column:span 2}
+#v-metas .mt-atual{order:4;grid-column:1/-1;margin:14px 0 0;font-size:14px}
+#v-metas .mt-cal{margin-top:16px}
+#v-metas .mt-explica{order:6;margin:0 0 28px;padding:0;background:none;color:var(--muted);font-size:14px}
+#v-metas .mt-explica b{color:var(--text)}
+#v-metas .mt-legenda{margin:12px 0 10px;font-size:13px}
+#mtSetores{order:7;margin:0 0 20px}
+#mtAvisos{order:8;margin:0}
+#v-metas .mt-aviso{font-size:14px;border:0}
+
+/* sem dados ainda: só o convite e o calendário */
+#v-metas .mt-comece{padding:28px 32px;border:0;border-radius:20px;background:var(--accent-soft);margin-bottom:20px}
+#v-metas .mt-comece h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+#v-metas .mt-comece ol{font-size:16px}
+#v-metas .mt-comece .acts{margin-top:16px !important}
+#mtCorpo:has(#mtComece) :is(.mt-herois,.mt-atual,.mt-stat,.mt-legenda){display:none}
+#mt-cal:has(#mtCorpo:not([hidden]) #mtComece) > .mt-envio{background:var(--surface);color:var(--text);box-shadow:inset 0 0 0 1px var(--line),0 0 0 6px var(--bg)}
+
+/* calendário */
+#v-metas .mt-cal{padding:14px;box-shadow:none;border-radius:20px}
+#v-metas .mt-semana span{font-size:13px}
+#v-metas .mt-dia{min-height:104px;padding:9px 10px;gap:1px;border-color:transparent}
+#v-metas .mt-dia:hover{transform:none}
+#v-metas .mt-dia-cab{margin-bottom:2px}
+#v-metas .mt-dia-cab b{font-size:14px;font-weight:700}
+#v-metas .mt-ds{display:none}
+#v-metas .mt-v{font-size:clamp(14px,1.17vw,16px);font-weight:800;line-height:1.3}
+#v-metas .mt-res{order:1;font-size:14.5px;line-height:1.35}
+#v-metas .mt-res small{display:block;font-size:12px;opacity:1;white-space:nowrap}
+#v-metas .mt-eq{order:2;font-size:12px;margin-top:3px}
+#v-metas .mt-fer{order:3;font-size:12px}
+#v-metas .mt-meta{order:4;font-size:11.5px;letter-spacing:-.015em;margin-inline:-3px;padding-top:4px;white-space:normal}
+#v-metas .mt-meta.nao{color:var(--muted)}
+#v-metas .mt-dia.ganhou .mt-res{color:color-mix(in srgb,var(--ok) 90%,var(--text))}
+#v-metas .mt-dia.perdeu .mt-res,#v-metas .mt-fer.nao{color:var(--no-t)}
+#v-metas .mt-dia:is(.semdados,.futuro,.semequiv,.semanterior,.sembase){border-color:var(--line)}
+#v-metas .mt-dia.futuro{opacity:1;background:none;color:var(--muted)}
+#v-metas .mt-dia.hoje{box-shadow:0 0 0 3px var(--mt-cor)}
+#v-metas .mk{font-size:11.5px}
+
+/* setores */
+#v-metas .mt-setores{padding:20px 24px}
+#v-metas .mt-setores .wrap{border:0;border-radius:0}
+#v-metas .mt-h2{font-size:20px;font-weight:800;letter-spacing:-.02em}
+#v-metas .mt-h3{font-size:18px;font-weight:800;margin:30px 0 10px}
+
+/* equipe e página do vendedor: blocos direto no fundo, sem cartão em volta de tudo */
+#mtVend{padding:0;margin:0;background:none;border:0}
+#v-metas .mt-eq-cab .mt-h2{font-size:23px}
+#v-metas .mt-pnome{font-size:28px !important}
+#v-metas .mt-eq-resumo{gap:10px 32px;margin:16px 0}
+#v-metas .mt-eq-rs{padding:0;background:none;border:0}
+#v-metas .mt-eq-rs b{font-size:28px;font-weight:800}
+#v-metas .mt-eq-rs span{font-size:14.5px}
+#v-metas .mt-sit-abaixo b{color:var(--no-t)}
+#v-metas .mt-quadro{padding:18px 20px;border-radius:var(--radius)}
+#v-metas .mt-quadro:is(.at,.de){border-left:1px solid var(--line)}
+#v-metas .mt-quadro h3{font-size:16px;font-weight:800}
+#v-metas .mt-quadro.at h3{color:var(--warn)}
+#v-metas .mt-quadro.de h3{color:var(--ok)}
+#v-metas :is(.mt-quadro ul,.mt-dl){font-size:14.5px}
+#v-metas .mt-quadro .sub{font-size:14.5px;margin-bottom:8px}
+#v-metas .mt-pc{padding:16px 18px;border-top:1px solid var(--line);border-radius:var(--radius);gap:8px}
+#v-metas button.mt-pc:hover{border-color:var(--accent);box-shadow:none}
+#v-metas .mt-pc-cab b{font-size:16px}
+#v-metas .mt-pc-real span{font-size:23px;font-weight:800;letter-spacing:-.02em}
+#v-metas .mt-rank{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+#v-metas .mt-pc-real small{display:block;font-size:13.5px}
+#v-metas .mt-ger-wrap :is(th,td){padding-inline:8px}
+#v-metas .mt-pc dl{font-size:13.5px}
+#mtVend .mt-resumo{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px 24px;gap:16px 28px;margin:16px 0}
+#mtVend .mt-stat b{font-size:26px}
+#v-metas .mt-hm-tab{font-size:13px}
+#v-metas .mt-esc-d{min-height:44px;font-size:12px}
+#v-metas .mt-esc-op{min-height:36px;font-size:13.5px}
+
+/* importar, cadastro e configurações */
+#mtImpVendasBox:not([hidden]){display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+#mtImpVendasBox > *{grid-column:1/-1;margin:0;min-width:0}
+#mtImpVendasBox > :is(.ajuda,.drop){grid-column:auto}
+#mtDrop{order:-1}
+#mtImpVendasBox:has(#mtPrevia:not([hidden])) > .ajuda{display:none}
+#mtImpVendasBox:has(#mtPrevia:not([hidden])) > #mtDrop{grid-column:1/-1;min-height:0;padding:14px}
+#mtImpVendasBox:has(#mtPrevia:not([hidden])) > #mtDrop .ico{display:none}
+#mtImpVendasBox:has(#mtPrevia:not([hidden])) > #mtDrop strong{font-size:15px}
+#mtPrevia .card{margin:0}
+#v-metas :is(#mt-imp,#mt-met,#mt-cfg) .card:not(.ajuda,.drop){padding:22px 24px}
+#v-metas .sub{font-size:15px;margin-bottom:14px}
+#v-metas .mt-reais{font-size:17px;min-height:44px;font-weight:700}
+#v-metas .mt-mf label{font-size:15px}
+#v-metas :is(#mtImpContornoBox,#mtImpEscalaBox) .ajuda{padding:6px 0;margin-bottom:20px}
+#v-metas .mt-esc-drop{background:var(--surface);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#v-metas :is(.ctrl,.mt-eq-ctrl,.mt-acomp-form) input[type=date]{padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface);color:var(--text);font:inherit}
+
+/* detalhe do dia */
+#v-metas .mt-dlg{border-radius:20px;padding:24px 28px}
+#v-metas .mt-dlg-nav h3{font-size:20px;font-weight:800;letter-spacing:-.02em}
+#v-metas .mt-dsec h4{font-size:16px;font-weight:800}
+}
+@media (min-width:1100px){:is(#v-prec,#v-est,#v-metas){--barra:0px}}
+@media (min-width:961px){
+#v-prec .lgrid > span.l{padding-left:18px}
+#v-prec .lgrid{grid-template-columns:78px 98px minmax(120px,1.4fr) 60px minmax(192px,1.1fr) 50px 108px 108px 76px 116px}
+}
+
+/* janelas em que sobra pouca largura: notebook pequeno com o menu lateral, e janela estreita */
+@media (min-width:961px) and (max-width:1339px){
+#v-prec .lgrid{grid-template-columns:72px 98px minmax(100px,1.4fr) 62px minmax(130px,1.1fr) 46px 104px 104px 74px 116px}
+}
+@media (min-width:1100px) and (max-width:1239px){
+#v-prec .lwrap{font-size:13.5px}
+#v-prec .lgrid > span,#v-prec .lgrid > span.l{padding-left:6px;padding-right:6px}
+#v-prec .lgrid{grid-template-columns:58px 82px minmax(80px,1.4fr) 50px minmax(108px,1.1fr) 38px 92px 92px 64px 104px}
+}
+@media (min-width:1100px) and (max-width:1199px),(min-width:761px) and (max-width:900px){
+#v-metas .mt-semana,#v-metas .mt-grade{gap:5px}
+#v-metas .mt-cal{padding:10px}
+#v-metas .mt-dia{padding:8px 6px}
+#v-metas .mt-v{font-size:13px;letter-spacing:-.025em;white-space:normal}
+#v-prec .stats,#v-est .stats{grid-template-columns:1.3fr 1.3fr 1.3fr 1fr;gap:12px 20px}
+#v-prec .stat b,#v-est .stat b{font-size:22px}
+#v-est #esum .stat:first-child b{font-size:24px}
+#v-metas .mt-meta{font-size:11px;margin-inline:0}
+#mt-cal > .mt-envio{padding:0 11px;gap:0}
+#mt-cal > .mt-envio strong{font-size:0}
+#v-metas .mt-heroi{padding:16px 16px 14px}
+#mthFalta .mt-heroi-r{font-size:25px}
+#ecards .ec{grid-template-columns:minmax(0,1fr) auto 130px auto;gap:14px}
+}
+@media (min-width:761px) and (max-width:900px){
+#v-metas .mt-v{font-size:12.5px;letter-spacing:-.04em}
+#ptab{min-width:0;font-size:13.5px}
+#ptab :is(th,td){padding-left:6px;padding-right:6px}
+#ptab td.d{min-width:120px}
+#ptab .pv{width:88px;font-size:16px;padding:6px}
+#ptab th{white-space:normal}
+}

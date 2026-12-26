@@ -27,7 +27,11 @@ No repositório, abra **Settings → Pages**. Em *Build and deployment*, escolha
 
 ```
 index.html              telas (HTML)
-css/style.css           visual
+css/style.css           visual: cores (variáveis), letra e peças comuns
+css/moldura.css         menu (lateral no computador, embaixo no celular) e tela de envio de arquivo
+css/pc-*.css            visual só do computador (loja e gestão)
+css/cel-*.css           visual só do celular (loja e gestão)
+fontes/                 letra Figtree (licença aberta OFL)
 js/comum.js             funções compartilhadas (formatação, download, área de arquivo)
 js/precificacao.js      tela de análise por XML (análise do conteúdo e precificação)
 js/lote.js              análise de XML em lote (.rar/.zip do Qive)
@@ -52,11 +56,13 @@ js/metas-analise.js     Metas: telas da escala, datas especiais, resumo dos seto
 js/metas.js             Metas: telas
 tests/metas.test.js     testes de cálculo e importação: node tests/metas.test.js
 tests/metas_navegador.py testes no navegador (Playwright): python tests/metas_navegador.py
+tests/logica*.py/.js    testes das contas e dos dados salvos nas outras telas
 js/ilhas-core.js        Ilhas: regras (localizações, temas, repetidos, ordem por autor)
 js/ilhas-dados.js       Ilhas: banco no navegador (IndexedDB) e consulta de tema e autor
 js/ilhas-leitor.js      Ilhas: leitura contínua de ISBN pela câmera
 js/ilhas-leitura.js     Ilhas: tela de leitura
 js/ilhas-estante.js     Ilhas: tela para ver e organizar as ilhas
+js/ilhas-extras.js      Ilhas: onde está o livro, o que falta e o que sobrou, continuar de onde parei
 js/ilhas.js             Ilhas: junta as telas
 tests/ilhas*.{js,py}    testes de Ilhas e estantes (ilhas_completo.py faz o caminho inteiro)
 js/pwa.js               botão Instalar app

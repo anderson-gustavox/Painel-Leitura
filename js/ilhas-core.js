@@ -223,9 +223,91 @@ const IlhasCore = (() => {
     return [...m.values()];
   }
 
+  /* ---------- procurar, sugerir lugar, fechar e andamento ---------- */
+  const plano = s => sem(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const CORTE = 34; // o SimpleSet corta a descrição em 35 letras
+  // livros: [{isbn, desc, titulo, autor}]. Todas as palavras precisam aparecer, em qualquer ordem e sem acento.
+  // Título inteiro digitado também acha a descrição cortada da planilha. Melhores primeiro.
+  function procurar(texto, livros) {
+    const q = plano(texto), ps = q.split(' ').filter(Boolean), num = /^[\d\s-]+$/.test(S(texto)) ? S(texto).replace(/\D/g, '') : '';
+    if (q.length < 2) return [];
+    const r = [];
+    livros.forEach((l, i) => {
+      const d = plano(l.desc), t = plano(l.titulo), tudo = ' ' + d + ' ' + t + ' ' + plano(l.autor) + ' ';
+      let n = 9;
+      if (num && String(l.isbn) === num) n = 0;
+      else if (num.length >= 7 && String(l.isbn).includes(num)) n = 1;
+      else if (d.startsWith(q) || t.startsWith(q)) n = 1;
+      else if (ps.every(p => tudo.includes(' ' + p))) n = 2;
+      else if (ps.every(p => tudo.includes(p))) n = 3;
+      else if (S(l.desc).length >= CORTE && d.length > 20 && q.startsWith(d)) n = 1;
+      else if (num.length >= 4 && String(l.isbn).includes(num)) n = 4;
+      if (n < 9) r.push({l, i, n, d});
+    });
+    return r.sort((a, b) => a.n - b.n || a.d.localeCompare(b.d) || a.i - b.i).map(x => x.l);
+  }
+
+  // Onde um ISBN está: leituras (a mais recente primeiro) e depois a planilha. [{loc, naPlanilha, data, lido: hora|0}]
+  function lugaresDe(isbn, leituras, itens) {
+    const m = new Map(), pega = loc => m.get(loc) || (m.set(loc, {loc, naPlanilha: false, data: '', lido: 0}), m.get(loc));
+    itens.forEach(i => { if (i.isbn === isbn) { const x = pega(i.loc); x.naPlanilha = true; x.data = i.data; } });
+    leituras.forEach(l => { if (l.isbn === isbn) { const x = pega(l.loc); x.lido = Math.max(x.lido, l.t); } });
+    return [...m.values()].sort((a, b) => b.lido - a.lido);
+  }
+
+  // Ilhas e estantes que combinam com os temas do livro (do mais forte para o mais fraco).
+  // Estantes seguidas do mesmo assunto viram uma linha só: 'FILOSOFIA 142 a 144'. Devolve [{nome, grupos: [ids]}].
+  function lugaresPorTema(temas, grupos, temasDe, menos) {
+    const fam = new Map();
+    grupos.forEach((g, i) => {
+      if (g.id === menos) return;
+      const ti = temasDe(g.id), k = (temas || []).findIndex(t => ti.includes(t));
+      if (k < 0) return;
+      const m = g.tipo === 'estante' && g.id.match(/^(.*?)\s*(\d+)$/), nome = m ? m[1] : g.id, chave = k + '|' + ti.length + '|' + nome;
+      if (!fam.has(chave)) fam.set(chave, {nome, k, q: ti.length, i, nums: [], grupos: []});
+      const f = fam.get(chave); f.grupos.push(g.id); if (m) f.nums.push(+m[2]);
+    });
+    const faixa = ns => {
+      const p = [];
+      [...ns].sort((a, b) => a - b).forEach(n => { const u = p[p.length - 1]; if (u && n === u[1] + 1) u[1] = n; else p.push([n, n]); });
+      return p.map(([a, b]) => a === b ? a : b === a + 1 ? a + ' e ' + b : a + ' a ' + b).join(', ');
+    };
+    return [...fam.values()].sort((a, b) => a.k - b.k || a.q - b.q || a.i - b.i)
+      .map(f => ({nome: f.nums.length ? f.nome + ' ' + faixa(f.nums) : f.nome.replace(/^ILHA\b/i, 'Ilha'), grupos: f.grupos}));
+  }
+
+  // Conferência de uma parte: o que a planilha diz contra o que foi lido.
+  // faltam: na planilha e não lido; mudaram: na planilha daqui, mas lido só em lugar onde não consta (lidoEm);
+  // sobraram: lido aqui sem constar aqui (constaEm = onde a planilha diz que está); semLeitura: código que não é ISBN, a câmera não lê.
+  function fechar(loc, leituras, itens) {
+    const r = {total: 0, lidos: 0, faltam: [], mudaram: [], sobraram: [], semLeitura: []};
+    const livros = livrosDaParte(loc, leituras, itens), quais = new Set(livros.filter(l => l.origem !== 'lido').map(l => l.isbn));
+    const consta = new Map(), lido = new Map(), por = (m, k, v) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(v); };
+    itens.forEach(i => { if (i.loc !== loc && quais.has(i.isbn)) por(consta, i.isbn, i.loc); });
+    leituras.forEach(l => { if (l.loc !== loc && quais.has(l.isbn)) por(lido, l.isbn, l.loc); });
+    livros.forEach(l => {
+      const constaEm = [...(consta.get(l.isbn) || [])], lidoEm = [...(lido.get(l.isbn) || [])], x = {...l, constaEm, lidoEm};
+      if (l.origem === 'novo') return r.sobraram.push(x);
+      if (l.origem === 'lido') { r.total++; r.lidos++; return; }
+      if (!isbnValido(l.isbn)) return r.semLeitura.push(x);
+      r.total++;
+      (lidoEm.some(o => !constaEm.includes(o)) ? r.mudaram : r.faltam).push(x);
+    });
+    return r;
+  }
+
+  // Lugares com leitura, do mais recente para o mais antigo: [{loc, total, lidos, novos, t}].
+  // total conta só o que a câmera consegue ler; novos = lidos que não constam ali.
+  function andamento(leituras, itens) {
+    const m = new Map();
+    leituras.forEach(l => { const x = m.get(l.loc) || {loc: l.loc, total: 0, lidos: 0, novos: 0, t: 0, isbns: new Set()}; x.isbns.add(l.isbn); x.t = Math.max(x.t, l.t); m.set(l.loc, x); });
+    itens.forEach(i => { const x = m.get(i.loc); if (!x) return; if (isbnValido(i.isbn)) x.total++; if (x.isbns.has(i.isbn)) x.lidos++; });
+    return [...m.values()].map(({isbns, ...x}) => ({...x, novos: isbns.size - x.lidos})).sort((a, b) => b.t - a.t);
+  }
+
   // Mostra os livros que tenham qualquer um dos temas escolhidos; sem escolha, mostra todos.
   const filtrarTemas = (livros, escolhidos) => !escolhidos.length ? livros : livros.filter(l => (l.temas || []).some(t => escolhidos.includes(t)));
 
-  return {temOrdem, isbnValido, TEMAS, nomeTema, classificar, situacao, lerNome, lerLocalizacoes, agrupar, chaveAutor, ordenar, movimentos, avaliarLeitura, livrosDaParte, filtrarTemas, sem};
+  return {temOrdem, isbnValido, TEMAS, nomeTema, classificar, situacao, lerNome, lerLocalizacoes, agrupar, chaveAutor, ordenar, movimentos, avaliarLeitura, livrosDaParte, filtrarTemas, sem, procurar, lugaresDe, lugaresPorTema, fechar, andamento};
 })();
 if (typeof module !== 'undefined') module.exports = IlhasCore;

@@ -173,6 +173,24 @@ const Ilhas = (() => {
       buscar(isbn, true); mudarLeituras([leitura], []);
       return {livro: completar({isbn, desc: '', loc}), repetido: r.repetido, naPlanilha: r.naPlanilha, outras: r.outras.map(id => ({id, nome: porLoc[id] ? porLoc[id].parte.nome.trim() : id})), leitura};
     },
+    // Procura em todas as localizações por título, autor ou ISBN. {total, livros: [completo + lugares]}, só os primeiros max.
+    // O autor só é conhecido dos livros já consultados: a planilha não traz essa coluna.
+    procurar(texto, max = 20) {
+      const nomes = new Map(descDe); st.itens.forEach(i => { if (!nomes.has(i.isbn)) nomes.set(i.isbn, i.desc); }); st.leituras.forEach(l => { if (!nomes.has(l.isbn)) nomes.set(l.isbn, ''); });
+      const achados = C.procurar(texto, [...nomes].map(([isbn, desc]) => { const d = st.livros[isbn] || {}, m = st.manual[isbn] || {}; return {isbn, desc: desc || d.titulo || '', titulo: d.titulo || '', autor: m.autor || d.autor || ''}; }));
+      return {total: achados.length, livros: achados.slice(0, max).map(l => api.ondeEsta(l.isbn))};
+    },
+    // Livro completo com lugares: [{loc, grupo, parte, naPlanilha, data, lido}]
+    ondeEsta(isbn) { return {...completar({isbn, desc: ''}), lugares: C.lugaresDe(isbn, st.leituras, st.itens).filter(x => porLoc[x.loc]).map(x => ({...x, ...porLoc[x.loc]}))}; },
+    // Lugares que combinam com o tema do livro: {certo, lugares: [{nome, grupos}]}. certo = false quando o tema é só palpite.
+    sugerirLugar(isbn, locId) {
+      const l = completar({isbn, desc: ''}), p = porLoc[locId];
+      return {certo: l.certeza === 'alta' || l.certeza === 'manual', lugares: C.lugaresPorTema(l.temas, grupos, temasDe, p && p.grupo.id)};
+    },
+    // Conferência da parte (ver IlhasCore.fechar), com os livros completos.
+    fechar(locId) { const r = C.fechar(locId, st.leituras, st.itens); ['faltam', 'mudaram', 'sobraram', 'semLeitura'].forEach(k => { r[k] = r[k].map(completar); }); return r; },
+    // Lugares já começados, do mais recente para o mais antigo: [{loc, grupo, parte, total, lidos, novos, t}]
+    andamento() { return C.andamento(st.leituras, st.itens).filter(x => porLoc[x.loc]).map(x => ({...x, ...porLoc[x.loc]})); },
     // Remove uma leitura pelo horário (t) e ISBN; devolve função que desfaz.
     remover(t, isbn) {
       const l = st.leituras.find(x => x.t === t && x.isbn === isbn); if (!l) return null;

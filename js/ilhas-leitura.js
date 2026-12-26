@@ -108,6 +108,7 @@ window.IlhasLeitura = (() => {
       linhas.push('Este livro já está separado ' + (g ? lugar(g) : 'aqui') + ': ' + (onde ? nomeParte(onde.parte) + ', ' : '') + atras + (rep.vezes > 2 ? ' (' + rep.vezes + 'ª leitura)' : '') + '.');
     }
     if (l.situacao === 'fora') linhas.push((rep ? 'Fora do tema: é ' : 'Este livro é de ') + temasTxt(l.temas) + '.');
+    if (l.situacao === 'fora' && !outras.length) { const s = IlhasExtras.textoSugestao(l.isbn, u.loc); if (s) linhas.push(s); }
     if (outras.length) linhas.push('Consta também em ' + outras.slice(0, 3).map(o => o.nome).join(', ') + (outras.length > 3 ? ' e mais ' + (outras.length - 3) : '') + '.');
     if (!rep && l.situacao === 'indef' && !l.buscando && l.temas.length) linhas.push('Talvez seja de ' + temasTxt(l.temas.slice(0, 2)) + '. Confira.');
     const sit = rep ? 'repetido' : l.situacao === 'fora' ? 'fora' : outras.length ? 'outra' : l.situacao === 'indef' && !l.buscando ? 'indef' : 'ok';

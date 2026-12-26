@@ -441,6 +441,7 @@
         recs.forEach(r => {
           const nk = chave(r), atual = destino.get(nk), novo = Object.assign({}, r, {k: nk});
           ['pessoa_id', 'item_id'].forEach(c => { if (novo[c] === deId) novo[c] = paraId; });
+          if (atual && t === 'metas') return ops.push({t, del: r.k}); // meta não se soma: vale a de quem fica
           if (atual && 'valor' in atual && 'valor' in novo) novo.valor = atual.valor + r.valor;
           else if (atual) return ops.push({t, del: r.k});
           ops.push({t, del: r.k}, {t, put: novo});

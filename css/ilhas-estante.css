@@ -114,7 +114,7 @@
 /* Mudanças de lugar */
 .ile-mov{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:var(--radius-s);padding:12px 16px;margin:10px 0 14px}
 .ile-mov h4{margin:0 0 2px;font-size:16px}
-.ile-mov.ok p{display:flex;align-items:center;gap:8px;color:var(--accent);font-weight:600}
+.ile-mov.ok p{display:flex;align-items:center;gap:8px;color:var(--certo);font-weight:600}
 .ile .ile-mov ol{list-style:decimal;padding-left:26px;margin-top:8px}
 .ile-mov ol li{padding:8px 0 8px 4px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .ile-mov ol li:first-child{border-top:0}

@@ -14,7 +14,7 @@
     const L = t => dados[t] || [];
     const mapa = (t, chave) => new Map(L(t).map(r => [chave ? chave(r) : r.k, r]));
     const M = {
-      hoje: opts.hoje || C.hojeLocal(),
+      get hoje() { return opts.hoje || C.hojeLocal(); }, // sempre o dia de agora: a página pode ficar aberta depois da meia-noite
       loja: mapa('vendas_loja'), grupoDia: mapa('vendas_grupo'), catDia: mapa('vendas_categoria'), pessoaDia: mapa('vendas_pessoa'),
       totais: mapa('totais_periodo'), pessoaCat: mapa('vendas_pessoa_categoria'), dias: mapa('dias_loja'),
       pessoas: mapa('pessoas'), categorias: mapa('categorias'), metas: mapa('metas'), anotacoes: mapa('anotacoes'),
@@ -323,8 +323,10 @@
 
     // --- Vendedores ---
     if (P.vendedores && t !== 'pessoa') {
-      for (const v of P.vendedores) {
-        const id = idPessoa(v.nome);
+      // Pessoas unidas podem vir com os dois nomes na mesma planilha: soma antes de gravar.
+      const porId = new Map();
+      for (const v of P.vendedores) { const id = idPessoa(v.nome), x = porId.get(id); if (x) x.valor += v.valor; else porId.set(id, {nome: v.nome, valor: v.valor}); }
+      for (const [id, v] of porId) {
         if (t === 'loja') {
           if (diario) valorDe('pessoaDia', {k: ini + '|' + id, data: ini, pessoa_id: id, valor: v.valor, fonte: 'loja'}, v.nome + ' em ' + C.isoBR(ini));
           else valorDe('totais', {k: 'pessoa|' + ini + '|' + fim + '|' + id, tipo: 'pessoa', data_inicio: ini, data_fim: fim, item_id: id, valor: v.valor}, v.nome + ' no período');

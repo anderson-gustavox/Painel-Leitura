@@ -73,17 +73,23 @@
       aviso('Abrindo o arquivo…');
       const {xmls, fora} = await extrairXmls(arquivos);
       if (!xmls.length) { aviso('Não achei nenhum XML ' + (fora.length ? 'nesse arquivo.' : 'para ler.') + ' Confira se é o .rar com os XMLs baixado do Qive.'); return; }
-      const vistas = new Set(), lidas = [];
+      const vistas = new Set(), canceladas = new Set(), lidas = [];
       let ign = 0, dup = 0;
       for (let i = 0; i < xmls.length; i++) {
         if (i % 40 === 0) { aviso('Lendo nota ' + (i + 1) + ' de ' + xmls.length + '…'); await new Promise(r => setTimeout(r)); }
-        const x = xmls[i], n = lerNFe(textoXml(x.dados));
-        if (!n) { ign++; continue; }
+        const x = xmls[i], txt = textoXml(x.dados), n = lerNFe(txt);
+        if (!n) {
+          // evento de cancelamento: marca a nota dele, se ela também veio
+          const ch = /<(?:\w+:)?tpEvento>\s*11011[12]\s*</.test(txt) && txt.match(/<(?:\w+:)?chNFe>\s*(\d{44})\s*</);
+          if (ch) canceladas.add(ch[1]);
+          ign++; continue;
+        }
         const chave = n.chave || x.nome;
         if (vistas.has(chave)) { dup++; continue; }
         vistas.add(chave);
         lidas.push(nota(n, x.nome));
       }
+      lidas.forEach(x => { if (canceladas.has(x.n.chave)) x.cancelada = true; });
       aviso('');
       if (!lidas.length) { aviso('Nenhum dos ' + xmls.length + ' XMLs é uma NF-e com itens (podem ser eventos ou cancelamentos).'); return; }
       const obs = [];
@@ -313,14 +319,16 @@
   function lerFaltas(rows) {
     let ini = 0, cCod = -1, cDesc = -1, cRank = -1;
     for (let r = 0; r < Math.min(rows.length, 10) && cCod < 0; r++) {
-      let cod = -1, desc = -1, rank = -1;
+      let barras = -1, cod = -1, desc = -1, rank = -1;
       rows[r].forEach((v, c) => {
         const h = nrm(v);
         if (!h || typeof v === 'number') return;
-        if (cod < 0 && /barra|isbn|ean|codigo|^cod/.test(h)) cod = c;
+        if (barras < 0 && /barra|isbn|\bean/.test(h)) barras = c;
+        else if (cod < 0 && /barra|isbn|ean|codigo|^cod/.test(h)) cod = c;
         else if (desc < 0 && /descri|titulo|livro|produto|nome/.test(h)) desc = c;
         else if (rank < 0 && /rank|posic|^#$/.test(h)) rank = c;
       });
+      if (barras >= 0) cod = barras; // 'Código' sozinho pode ser o código interno
       if (cod >= 0) { cCod = cod; cDesc = desc; cRank = rank; ini = r + 1; }
     }
     if (cCod < 0) {

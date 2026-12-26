@@ -2,10 +2,10 @@
 // ===== Conferência física da nota =====
 // Cada bipagem atualiza só a linha do livro bipado (e os totais), em vez de redesenhar a tabela inteira.
 (() => {
-  let cI = [], cMap = {}, cF = {}, cH = [], cX = {}, cNum = '';
+  let cI = [], cMap = {}, cF = {}, cH = [], cX = {}, cNum = '', cChave = '';
   const linhas = new Map(); // chave do item -> {tr, inp, sit}
 
-  const cMsg = (t, bad) => { const m = $('cmsg'); m.textContent = t; m.style.color = bad ? 'var(--warn)' : 'var(--accent)'; };
+  const cMsg = (t, bad) => { const m = $('cmsg'); m.textContent = t; m.style.color = bad ? 'var(--warn)' : 'var(--certo)'; };
 
   let ac;
   function beep(ok) {
@@ -19,7 +19,13 @@
     } catch (e) {}
   }
 
-  function cSave() { try { localStorage.setItem('conf:' + cNum, JSON.stringify({f: cF, x: cX, h: cH})); } catch (e) {} }
+  const cSave = () => guardarLocal(cChave, JSON.stringify({f: cF, x: cX, h: cH}));
+  // Outra aba com a mesma nota gravou: pega as leituras dela, para uma não apagar as da outra.
+  addEventListener('storage', e => {
+    if (!cChave || e.key !== cChave || !e.newValue) return;
+    try { const s = JSON.parse(e.newValue); cF = s.f || {}; cX = s.x || {}; cH = s.h || []; } catch (x) { return; }
+    cI.forEach(cRow); cStats();
+  });
 
   function cLoad(text) {
     const doc = lerXml(text);
@@ -37,8 +43,15 @@
       [ean, trib, cod].forEach(a => { if (a && !cMap[a]) cMap[a] = cMap[k]; });
     });
     cNum = g(doc, 'nNF');
+    // Fornecedores diferentes repetem o número da nota: a chave leva o CNPJ e a série.
+    const emit = doc.getElementsByTagNameNS('*', 'emit')[0], velha = 'conf:' + cNum;
+    cChave = 'conf:' + [emit ? g(emit, 'CNPJ') || g(emit, 'CPF') : '', g(doc, 'serie'), cNum].join(':');
     try {
-      const s = JSON.parse(localStorage.getItem('conf:' + cNum) || 'null');
+      let s = JSON.parse(localStorage.getItem(cChave) || 'null');
+      if (!s) { // salva só pelo número, antes de a chave mudar: vale se os livros forem desta nota
+        const v = JSON.parse(localStorage.getItem(velha) || 'null'), ks = Object.keys((v && v.f) || {});
+        if (ks.length && ks.every(k => cMap[k])) { s = v; if (guardarLocal(cChave, JSON.stringify(v))) localStorage.removeItem(velha); }
+      }
       if (s) { cF = s.f || {}; cX = s.x || {}; cH = s.h || []; cMsg('Conferência anterior desta nota restaurada.'); }
     } catch (e) {}
     $('cNum').textContent = cNum || '—';
@@ -158,5 +171,5 @@
       rt = setTimeout(() => { b.textContent = 'Zerar conferência'; delete b.dataset.arm; }, 3000);
     }
   });
-  areaArquivo('cdrop', 'cfile', f => f.text().then(cLoad));
+  areaArquivo('cdrop', 'cfile', f => f.arrayBuffer().then(b => cLoad(textoXml(new Uint8Array(b)))));
 })();

@@ -293,7 +293,7 @@
     // Projeção
     sP.className = 'stat mt-stat sit-' + mt.situacao;
     const pj = mt.proj;
-    sP.title = 'Projeção = realizado × (total do mês no ano anterior ÷ total do ano anterior nos dias equivalentes). Respeita as semanas mais fortes do mês. Sem ano anterior, usa a média por dia aberto (projeção simples). É uma projeção, nunca uma garantia.';
+    sP.title = 'Projeção = realizado × (total do mês no ano anterior ÷ total do ano anterior nos dias equivalentes). Respeita as semanas mais fortes do mês. Sem ano anterior, usa a média por dia aberto (projeção simples). É uma projeção, nunca uma garantia.'; $('mthMeta').title = sP.title;
     if (!pj || pj.cedo) { fixo(n(sP), 'Cedo para projetar'); sub(sP, 'Menos de ' + M.config.minimoDias + ' dias com dados'); }
     else {
       contar(n(sP), pj.valor, C.reais);

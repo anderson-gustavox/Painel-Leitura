@@ -239,7 +239,7 @@
     // Histórico
     const hist = Mx.historicoPessoa(p.pid, {ano, mes}, 13);
     box.append(el('h3', {class: 'mt-h3', text: 'Histórico mês a mês'}), el('div', {class: 'wrap mt-wrap-p'}, el('table', {class: 'mt-tab mt-tab-p'},
-      el('thead', null, el('tr', null, ['Mês', 'Função', 'Meta', 'Realizado', '% da meta', 'Situação'].map((t, i) => el('th', {class: i < 2 ? 'l' : '', text: t})))),
+      el('thead', null, el('tr', null, ['Mês', 'Função', 'Meta', 'Realizado', '% da meta', 'Situação'].map((t, i) => el('th', {class: i < 2 || i === 5 ? 'l' : '', text: t})))),
       el('tbody', null, hist.map(h => el('tr', null, el('td', {class: 'l', text: U().mesNome(h.ano, h.mes)}), el('td', {class: 'l', text: h.funcao}), el('td', {text: h.meta != null ? C.reais(h.meta) : 'sem meta'}),
         el('td', {text: h.realizado != null ? C.reais(h.realizado) : '—'}), el('td', {text: h.pct != null ? C.pct(h.pct) : '—'}), el('td', {class: 'l'}, tagSit(h.situacao))))))));
 

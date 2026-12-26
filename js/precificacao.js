@@ -16,7 +16,10 @@ const Analise = (() => {
     items = n.itens;
     const nota = tot.vProd > 0 ? 1 - tot.vNF / tot.vProd : 0;
     ov = {};
-    $('pct').value = (nota * 100).toFixed(2);
+    // Itens sem desconto próprio: o que sobra do desconto da nota depois de tirar o que já é dos outros itens.
+    const sem = items.filter(i => i.itemPct === null), base = sem.reduce((s, i) => s + i.bruto, 0);
+    const resto = sem.length < items.length && base > 0 ? (tot.vProd - tot.vNF - items.reduce((s, i) => s + (i.itemPct !== null ? i.desc : 0), 0)) / base : nota;
+    $('pct').value = (Math.round(resto * 10000) / 100 || 0).toFixed(2);
     $('sNum').textContent = tot.num || '—';
     $('sProd').textContent = brl(tot.vProd);
     $('sNF').textContent = brl(tot.vNF);
@@ -71,7 +74,7 @@ const Analise = (() => {
       const p = i.itemPct !== null ? i.itemPct : nota;
       const custo = i.unit * (1 - p);
       let v = custo * m;
-      if (r && v > 0) { let x = Math.floor(v) + 0.9; if (x < v) x += 1; v = x; }
+      if (r && v > 0) { let x = Math.floor(v) + 0.9; if (x < v - 1e-6) x += 1; v = x; }
       const sug = Math.round(v * 100) / 100;
       const venda = ov[k] !== undefined ? ov[k] : sug;
       return {...i, p, custo, sug, venda, editado: ov[k] !== undefined, proprio: i.itemPct !== null};
@@ -262,7 +265,7 @@ const Analise = (() => {
     try { exportarExcel(); } catch (e) { $('note').textContent = 'Não consegui gerar a planilha (' + ((e && e.message) || 'erro') + ').'; }
   });
   $('exp2').addEventListener('click', exportarPromocao);
-  areaArquivo('drop', 'file', f => f.text().then(load));
+  areaArquivo('drop', 'file', f => f.arrayBuffer().then(b => load(textoXml(new Uint8Array(b)))));
 
   // Marca os livros achados pela pesquisa do lote e leva até o primeiro.
   function marcar(ks) {

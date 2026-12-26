@@ -199,7 +199,7 @@ window.IlhasEstante = (() => {
     const bt = (m, nome) => h('button', {type: 'button', 'data-modo': m, clique() { modo = m; if (m === 'ordem' && f.local && !comOrdem.some(p => p.id === f.local)) f.local = ''; recarregar(); }}, nome);
     V = {
       inp, titulo: h('h2', {class: 'ile-h', tabindex: '-1'}, nomeGrupo(g)), temas: h('div', {class: 'ile-tema-ilha'}), resumo: h('p', {class: 'ile-resumo'}),
-      busca: h('span', {class: 'ile-buscando', role: 'status'}), alerta: h('div', {class: 'ile-alertas'}), neutro: h('div'), modos: h('div', {class: 'modo ile-modo', role: 'group', 'aria-label': 'O que mostrar'}, bt('livros', 'Ver livros'), bt('ordem', 'Ordem alfabética')),
+      busca: h('span', {class: 'ile-buscando', role: 'status'}), alerta: h('div', {class: 'ile-alertas'}), fecho: h('div'), neutro: h('div'), modos: h('div', {class: 'modo ile-modo', role: 'group', 'aria-label': 'O que mostrar'}, bt('livros', 'Ver livros'), bt('ordem', 'Ordem alfabética')),
       autor: h('div', {class: 'ile-autor'}), filtros: h('div', {class: 'ile-filtros', role: 'group', 'aria-label': 'Filtrar por tema'}), situ: h('div', {class: 'ile-situ', role: 'group', 'aria-label': 'Filtrar por leitura'}), mostra: h('p', {class: 'ile-mostra', role: 'status'}),
       local: h('div', {class: 'ile-local', role: 'group', 'aria-label': 'Filtrar por local'}), partes: h('div'),
     };
@@ -214,11 +214,12 @@ window.IlhasEstante = (() => {
     V.modos.hidden = !comOrdem.length;
     raiz.replaceChildren(h('div', {class: 'ile-ilha'},
       h('a', {class: 'ile-volta', href: LISTA}, ico('volta'), 'Todas as ilhas e estantes'),
-      h('div', {class: 'ile-cab'}, V.titulo, V.temas), V.resumo, V.alerta,
+      h('div', {class: 'ile-cab'}, V.titulo, V.temas), V.resumo, V.alerta, V.fecho,
       h('div', {class: 'card ile-ctrl'},
         h('div', {class: 'ile-ctrl-l'}, h('div', {class: 'ile-busca'}, h('label', {for: 'ileBusca'}, 'Buscar livro ' + daCoisa(g).replace(/^d/, 'n')), inp), V.modos), V.autor, V.local, V.filtros, V.situ, V.mostra),
       V.neutro,
       V.partes));
+    IlhasExtras.fechamento(V.fecho, g.id);
   }
   function lerAqui(locId) { Ilhas.escolher(locId); location.hash = '#ilhas'; }
 
@@ -377,7 +378,7 @@ window.IlhasEstante = (() => {
     c.li.className = 'ile-livro' + (fora ? ' fora' : '');
     c.li.dataset.sit = l.situacao; c.li.dataset.isbn = l.isbn;
     c.li.replaceChildren(...[
-      fora && h('p', {class: 'ile-fora'}, ico('aviso'), h('span', null, h('strong', null, 'Fora do tema'), ': é de ' + juntar(nomes))),
+      fora && h('p', {class: 'ile-fora'}, ico('aviso'), h('span', null, h('strong', null, 'Fora do tema'), ': é de ' + juntar(nomes) + '. ' + IlhasExtras.textoSugestao(l.isbn, l.loc))),
       h('div', {class: 'ile-lombada'}, c.capa, comEtq && etiqueta(l)),
       h('div', {class: 'ile-corpo'},
         h('h4', null, l.pos ? h('span', {class: 'ile-pos'}, l.pos + 'º ') : '', tit),

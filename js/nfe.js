@@ -13,7 +13,7 @@ function lerNFe(texto) {
     const p = d.getElementsByTagNameNS('*', 'prod')[0];
     const qtd = num(g(p, 'qCom')), unit = num(g(p, 'vUnCom')), bruto = num(g(p, 'vProd')), desc = num(g(p, 'vDesc'));
     const cod = g(p, 'cProd'), ean = g(p, 'cEAN');
-    return {cod, ean, isbn: isbnLimpo(ean) || isbnLimpo(cod), nome: g(p, 'xProd'), qtd, unit, cfop: g(p, 'CFOP'),
+    return {cod, ean, isbn: isbnLimpo(ean) || isbnLimpo(cod), nome: g(p, 'xProd'), qtd, unit, bruto, desc, cfop: g(p, 'CFOP'),
       itemPct: desc > 0 && bruto > 0 ? desc / bruto : null};
   });
   return {

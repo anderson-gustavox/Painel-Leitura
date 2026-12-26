@@ -5,29 +5,35 @@
 <title>Painel Leitura</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#1c1d1b" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#2b3f9e" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#1c2964" media="(prefers-color-scheme:dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Leitura">
 <link rel="icon" type="image/png" href="icons/icone-192.png">
 <link rel="apple-touch-icon" href="icons/icone-180.png">
-<link rel="stylesheet" href="css/style.css?v=202612263">
-<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612263">
-<link rel="stylesheet" href="css/ilhas-estante.css?v=202612263">
+<link rel="stylesheet" href="css/style.css?v=202612264">
+<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612264">
+<link rel="stylesheet" href="css/ilhas-estante.css?v=202612264">
+<link rel="stylesheet" href="css/ilhas-extras.css?v=202612264">
+<link rel="stylesheet" href="css/moldura.css?v=202612264">
+<link rel="stylesheet" href="css/pc-loja.css?v=202612264">
+<link rel="stylesheet" href="css/pc-gestao.css?v=202612264">
+<link rel="stylesheet" href="css/cel-loja.css?v=202612264">
+<link rel="stylesheet" href="css/cel-gestao.css?v=202612264">
 </head>
 <body>
 <header class="top"><div class="top-in">
-<div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z"/><path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/></svg></span>Painel Leitura</div>
-<button type="button" id="btInstalar" class="sec" title="Coloca o Painel na tela inicial, como um aplicativo" hidden>Instalar app</button>
-<nav>
-<a id="nPrec" href="#precificacao" title="Analisa os livros do XML da nota de compra (capa, preços e sinopse) e calcula o preço de venda">Análise por XML</a>
-<a id="nConf" href="#conferencia" title="Confere fisicamente os livros bipados com o XML de uma nota emitida">Conferência de nota</a>
-<a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre e da Shopee lendo a etiqueta de envio">Conferência de pedidos</a>
-<a id="nIlh" href="#ilhas" title="Lê os livros pela câmera, mostra o que está em cada ilha e estante e acusa livro fora do tema">Ilhas e estantes</a>
-<a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora">Controle de estoque</a>
-<a id="nMet" href="#metas" title="Compara as vendas com o ano anterior (dia da semana com dia da semana) e acompanha as metas da loja e dos setores">Metas</a>
+<div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 34 34"><path d="M3 7.5c5.200-1.600 9.800-.9 14 2.200v19c-4.200-3.100-8.800-3.800-14-2.200z" fill="#fff"/><path d="M31 7.500c-5.200-1.600-9.800-.9-14 2.200v19c4.200-3.100 8.800-3.800 14-2.200z" fill="#c3ccf3"/><path d="M22 6.200h5v12l-2.500-2.400-2.500 2.400z" fill="#d3de3c"/></svg></span>Painel Leitura</div>
+<nav aria-label="Ferramentas">
+<a id="nPrec" href="#precificacao" title="Analisa os livros do XML da nota de compra (capa, preços e sinopse) e calcula o preço de venda" aria-label="Análise por XML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span class="n-l">Análise por XML</span><span class="n-c">XML</span></a>
+<a id="nConf" href="#conferencia" title="Confere fisicamente os livros bipados com o XML de uma nota emitida" aria-label="Conferência de nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M8 6v12M11.500 6v7M15 6v7M20 6v5"/><path d="m12 18 2.500 2.500L20 15"/></svg><span class="n-l">Conferência de nota</span><span class="n-c">Nota</span></a>
+<a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre e da Shopee lendo a etiqueta de envio" aria-label="Conferência de pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/></svg><span class="n-l">Conferência de pedidos</span><span class="n-c">Pedidos</span></a>
+<a id="nIlh" href="#ilhas" title="Lê os livros pela câmera, mostra o que está em cada ilha e estante e acusa livro fora do tema" aria-label="Ilhas e estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V6h4v14M9 20V9h4v11M13.500 9.700l3.700-1 2.900 10.800"/></svg><span class="n-l">Ilhas e estantes</span><span class="n-c">Ilhas</span></a>
+<a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora" aria-label="Controle de estoque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-7h8v7M8 16.500h8"/></svg><span class="n-l">Controle de estoque</span><span class="n-c">Estoque</span></a>
+<a id="nMet" href="#metas" title="Compara as vendas com o ano anterior (dia da semana com dia da semana) e acompanha as metas da loja e dos setores" aria-label="Metas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="m7.500 15 4-4.500 3 2.500L20 7"/><path d="M16 7h4v4"/></svg><span class="n-l">Metas</span><span class="n-c">Metas</span></a>
 </nav>
+<button type="button" id="btInstalar" class="sec" title="Coloca o Painel na tela inicial, como um aplicativo" hidden>Instalar app</button>
 </div></header>
 <main>
 
@@ -42,9 +48,21 @@
 </div>
 
 <div id="unica">
-<div class="card drop" id="drop" title="Carrega o XML da nota de compra para calcular custo e preço de venda"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o XML da nota</strong><span class="hint">Arquivo .xml da nota de compra</span>
+<div class="card drop" id="drop" title="Carrega o XML da nota de compra para calcular custo e preço de venda"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> o XML da nota</strong><span class="hint">Arquivo .xml da nota de compra</span>
 <input type="file" id="file" accept=".xml,text/xml,application/xml" hidden>
+<button type="button" class="vz-abrir">Escolher o arquivo</button>
 <div class="err" id="err"></div></div>
+<!-- hidden: o CSS mostra enquanto não há arquivo aberto -->
+<div class="card ajuda" hidden>
+<h2>Da nota ao preço em três passos</h2>
+<ol>
+<li>Baixe o XML da nota de compra.</li>
+<li>Escolha o arquivo no quadro de envio.</li>
+<li>Veja cada livro com capa, preço de capa e quanto custou. Logo abaixo fica o preço de venda, pronto para ajustar e exportar.</li>
+</ol>
+<p>Tem várias notas? Use <b>Análise de XML em lote</b>, no botão acima.</p>
+<p class="hint">O arquivo é lido neste aparelho, nada é enviado.</p>
+</div>
 </div>
 
 <!-- Análise em lote: vários XMLs de um .rar do Qive -->
@@ -54,14 +72,15 @@
 <ol>
 <li>Baixe vários XMLs do aplicativo do Qive.</li>
 <li>Baixe a versão compactada em RAR.</li>
-<li>Arraste o arquivo .rar aqui embaixo, ou clique para escolher.</li>
+<li>Arraste o arquivo .rar para o quadro de envio, ou clique nele para escolher.</li>
 </ol>
 <p>Aparece uma lista com todas as notas do arquivo, com CFOP e natureza da operação. Clique em <b>Abrir nota</b> para ver a análise completa dela (conteúdo, quanto foi pago e precificação). Na pesquisa, digite um ISBN ou título para saber em qual nota o livro está: a nota é aberta direto nele.</p>
 <p>Para conferir vários livros de uma vez, coloque o Excel da <b>lista de falta dos mais vendidos</b> depois de abrir as notas: o painel procura o ISBN de cada livro da lista nas notas de compra e de consignação e mostra em qual nota ele vai chegar. Notas de acerto de consignação ficam de fora, porque são livros que já foram vendidos.</p>
 <p class="hint">Também aceita .zip ou vários .xml de uma vez. Os arquivos são lidos no seu computador, nada é enviado.</p>
 </div>
-<div class="card drop" id="ldrop" title="Carrega o arquivo .rar com os XMLs baixados do Qive"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o arquivo .rar com os XMLs</strong><span class="hint">Arquivo .rar baixado do Qive (também aceita .zip ou vários .xml)</span>
+<div class="card drop" id="ldrop" title="Carrega o arquivo .rar com os XMLs baixados do Qive"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> o arquivo .rar com os XMLs</strong><span class="hint">Arquivo .rar baixado do Qive (também aceita .zip ou vários .xml)</span>
 <input type="file" id="lfile" accept=".rar,.zip,.xml,application/vnd.rar,application/x-rar-compressed,application/zip,text/xml,application/xml" multiple hidden>
+<button type="button" class="vz-abrir">Escolher o arquivo</button>
 <div class="err" id="lerr"></div></div>
 
 <div id="lout" hidden>
@@ -144,9 +163,10 @@
 <section id="v-conf" hidden>
 <h1>Conferência física da nota</h1>
 <p class="sub">Suba o XML da nota emitida e bipe os livros para conferir o que está saindo.</p>
-<div class="card drop" id="cdrop" title="Carrega o XML da nota (devolução etc.) para conferir contra o físico"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste o XML da nota emitida</strong><span class="hint">Arquivo .xml da nota que vai sair</span>
+<div class="card drop" id="cdrop" title="Carrega o XML da nota (devolução etc.) para conferir contra o físico"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> o XML da nota emitida</strong><span class="hint">Arquivo .xml da nota que vai sair</span><button type="button" class="loja-abrir" hidden><span>Escolher o arquivo</span><span class="loja-troca">Trocar de nota</span></button>
 <input type="file" id="cfile" accept=".xml,text/xml,application/xml" hidden>
 <div class="err" id="cerr"></div></div>
+<ol class="loja-guia" hidden><li><b>Suba a nota</b><span>O XML da devolução ou da transferência que vai sair.</span></li><li><b>Bipe livro por livro</b><span>A tela mostra o último livro bem grande e avisa se ele não está na nota.</span></li><li><b>Feche a caixa sem dúvida</b><span>Você vê quantos já bateram e o que ainda falta.</span></li></ol>
 <div id="cout" hidden>
 <div class="card">
 <div class="stats">
@@ -178,8 +198,9 @@
 <section id="v-ped" hidden>
 <h1>Conferência de pedidos</h1>
 <p class="sub" id="pdSub">Carregue o relatório do Mercado Livre e/ou da Shopee (.xlsx) e leia as etiquetas.</p>
-<div class="card drop" id="pdDrop" title="Carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste a planilha de vendas</strong><span class="hint">Mercado Livre ou Shopee (.xlsx). Dá para escolher as duas de uma vez.</span>
+<div class="card drop" id="pdDrop" title="Carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> a planilha de vendas</strong><span class="hint">Mercado Livre ou Shopee (.xlsx). Dá para escolher as duas de uma vez.</span><button type="button" class="loja-abrir" hidden><span>Escolher o arquivo</span></button>
 <input type="file" id="pdXls" accept=".xlsx,.xls,.csv" multiple hidden></div>
+<ol class="loja-guia" hidden><li><b>Carregue as vendas</b><span>O relatório do <em class="pd-pl ml">Mercado Livre</em>, o de pedidos da <em class="pd-pl sp">Shopee</em> ou os dois.</span></li><li><b>Bipe a etiqueta de cada pacote</b><span>A tela diz na hora se pode despachar e quais livros vão dentro.</span></li><li><b>Veja o que falta</b><span>O total e o de cada plataforma, até zerar.</span></li></ol>
 
 <div id="pdMain" hidden>
 <div class="card">
@@ -201,7 +222,7 @@
 <label class="pd-cam" for="pdFoto" title="Tira uma foto da etiqueta e lê o QR Code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Ler etiqueta com a câmera</label>
 <input type="file" id="pdFoto" accept="image/*" capture="environment" hidden>
 <button id="pdLiveBtn" class="sec" type="button" hidden title="Abre a câmera e lê o QR Code sozinho, sem tirar foto">Usar câmera ao vivo</button>
-<form class="pd-cod" id="pdForm"><input class="tx" id="pdCod" inputmode="text" autocomplete="off" placeholder="Ou bipe/digite nº do pedido, envio ou rastreio" title="Leitor de código de barras: bipe a etiqueta (o leitor já envia Enter)"><button type="submit">Buscar</button></form>
+<form class="pd-cod" id="pdForm"><label for="pdCod" hidden>Bipe a etiqueta do pacote</label><input class="tx" id="pdCod" inputmode="text" autocomplete="off" placeholder="Pedido, envio ou rastreio" title="Leitor de código de barras: bipe a etiqueta (o leitor já envia Enter)"><button type="submit">Buscar</button></form>
 </div>
 <div class="pd-arq"><span id="pdArq"></span><button id="pdTroca" type="button" class="nlink" title="Carrega outra planilha. A de mesma plataforma é substituída">Adicionar ou trocar planilha</button></div>
 </div>
@@ -217,7 +238,7 @@
 </div>
 <div class="ctrl">
 <div class="pd-busca"><label for="pdBusca">Buscar</label><input class="tx" id="pdBusca" type="search" placeholder="Livro, comprador, nº da venda"></div>
-<div><label for="pdPlat">Plataforma</label><select id="pdPlat"><option value="">Todas as plataformas</option></select></div>
+<div><label for="pdPlat">Plataforma</label><select id="pdPlat"><option value="">Plataformas: todas</option></select></div>
 <div><label for="pdEnvio">Forma de entrega</label><select id="pdEnvio"><option value="">Todas as entregas</option></select></div>
 </div>
 <div id="pdLista" class="pd-lista"></div>
@@ -231,11 +252,25 @@
 
 <!-- ===== Estoque ===== -->
 <section id="v-est" hidden>
-<h1>Controle de estoque / estoque antigo</h1>
+<h1>Controle de estoque</h1>
 <p class="sub">Suba a planilha de estoque do sistema base, escolha o ano e veja o custo por editora.</p>
-<div class="card drop" id="edrop" title="Carrega a planilha Excel (.xlsx) de estoque gerada pelo sistema base"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste a planilha de estoque</strong><span class="hint">Arquivo .xlsx gerado pelo sistema base</span>
+<div class="orienta">
+<div class="card drop" id="edrop" title="Carrega a planilha Excel (.xlsx) de estoque gerada pelo sistema base"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> a planilha de estoque</strong><span class="hint">Arquivo .xlsx gerado pelo sistema base</span>
 <input type="file" id="efile" accept=".xlsx,.xls" hidden>
+<button type="button" class="vz-abrir">Escolher o arquivo</button>
 <div class="msg" id="emsg"></div></div>
+<!-- hidden: o CSS mostra enquanto não há arquivo aberto -->
+<div class="card ajuda" hidden>
+<h2>Descubra o que está parado na loja</h2>
+<ol>
+<li>No sistema base, gere a planilha de estoque em .xlsx.</li>
+<li>Escolha o arquivo no quadro de envio.</li>
+<li>Escolha o ano da última entrada: as editoras aparecem da que tem mais dinheiro parado para a que tem menos.</li>
+<li>Abra uma editora para ver os livros e exportar a devolução, a promoção ou a coleta.</li>
+</ol>
+<p class="hint">A planilha é lida neste aparelho, nada é enviado.</p>
+</div>
+</div>
 <div id="eout" hidden>
 <div class="card">
 <label>Ano da última entrada</label>
@@ -352,13 +387,13 @@
 <h2>Como importar</h2>
 <ol>
 <li>No sistema base, exporte o relatório de faturamento do período (um dia, uma semana, um mês…).</li>
-<li>Arraste aqui uma ou várias planilhas de uma vez (22, 31 ou mais), ou um .zip com elas.</li>
+<li>Arraste para o quadro de envio uma ou várias planilhas de uma vez (22, 31 ou mais), ou um .zip com elas.</li>
 <li>Confira a prévia: período, recorte e situação de cada arquivo. Depois clique em <b>Importar todos</b>.</li>
 </ol>
 <p>Planilha de <b>um dia</b> guarda a loja, cada vendedor e cada categoria daquele dia. Planilha de <b>vários dias</b> guarda a loja dia a dia, e vendedores e categorias só como total do período.</p>
 <p class="hint">Se a planilha foi exportada com filtro (só um grupo, uma categoria ou uma pessoa), escolha o recorte certo: planilha filtrada nunca entra como venda da loja. Nada é enviado para fora do computador.</p>
 </div>
-<div class="card drop" id="mtDrop" title="Carrega as planilhas de faturamento (.xlsx) ou um .zip com elas"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong>Clique aqui ou arraste as planilhas de faturamento</strong><span class="hint">Arquivos .xlsx do sistema base, ou um .zip com eles</span>
+<div class="card drop" id="mtDrop" title="Carrega as planilhas de faturamento (.xlsx) ou um .zip com elas"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> as planilhas de faturamento</strong><span class="hint">Arquivos .xlsx do sistema base, ou um .zip com eles</span>
 <input type="file" id="mtFile" accept=".xlsx,.xls,.zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple hidden>
 <div class="msg" id="mtImpMsg"></div></div>
 
@@ -474,33 +509,34 @@
 </dialog>
 
 <script src="vendor/xlsx.full.min.js?v=0.20.3"></script>
-<script src="js/comum.js?v=202612263"></script>
-<script src="js/cfop-dados.js?v=202612263"></script>
-<script src="js/cfop.js?v=202612263"></script>
-<script src="js/capas.js?v=202612263"></script>
-<script src="js/nfe.js?v=202612263"></script>
-<script src="js/precificacao.js?v=202612263"></script>
-<script src="js/lote.js?v=202612263"></script>
-<script src="js/conferencia.js?v=202612263"></script>
-<script src="js/pedidos.js?v=202612263"></script>
-<script src="js/estoque-parse.js?v=202612263"></script>
-<script src="js/estoque.js?v=202612263"></script>
-<script src="js/metas-core.js?v=202612263"></script>
-<script src="js/metas-planilha.js?v=202612263"></script>
-<script src="js/metas-modelo.js?v=202612263"></script>
-<script src="js/metas-db.js?v=202612263"></script>
-<script src="js/metas-equipe.js?v=202612263"></script>
-<script src="js/metas-vendedores.js?v=202612263"></script>
-<script src="js/metas-escala.js?v=202612263"></script>
-<script src="js/metas-analise.js?v=202612263"></script>
-<script src="js/metas.js?v=202612263"></script>
-<script src="js/ilhas-core.js?v=202612263"></script>
-<script src="js/ilhas-dados.js?v=202612263"></script>
-<script src="js/ilhas-leitor.js?v=202612263"></script>
-<script src="js/ilhas-leitura.js?v=202612263"></script>
-<script src="js/ilhas-estante.js?v=202612263"></script>
-<script src="js/ilhas.js?v=202612263"></script>
-<script src="js/pwa.js?v=202612263"></script>
-<script src="js/app.js?v=202612263"></script>
+<script src="js/comum.js?v=202612264"></script>
+<script src="js/cfop-dados.js?v=202612264"></script>
+<script src="js/cfop.js?v=202612264"></script>
+<script src="js/capas.js?v=202612264"></script>
+<script src="js/nfe.js?v=202612264"></script>
+<script src="js/precificacao.js?v=202612264"></script>
+<script src="js/lote.js?v=202612264"></script>
+<script src="js/conferencia.js?v=202612264"></script>
+<script src="js/pedidos.js?v=202612264"></script>
+<script src="js/estoque-parse.js?v=202612264"></script>
+<script src="js/estoque.js?v=202612264"></script>
+<script src="js/metas-core.js?v=202612264"></script>
+<script src="js/metas-planilha.js?v=202612264"></script>
+<script src="js/metas-modelo.js?v=202612264"></script>
+<script src="js/metas-db.js?v=202612264"></script>
+<script src="js/metas-equipe.js?v=202612264"></script>
+<script src="js/metas-vendedores.js?v=202612264"></script>
+<script src="js/metas-escala.js?v=202612264"></script>
+<script src="js/metas-analise.js?v=202612264"></script>
+<script src="js/metas.js?v=202612264"></script>
+<script src="js/ilhas-core.js?v=202612264"></script>
+<script src="js/ilhas-dados.js?v=202612264"></script>
+<script src="js/ilhas-extras.js?v=202612264"></script>
+<script src="js/ilhas-leitor.js?v=202612264"></script>
+<script src="js/ilhas-leitura.js?v=202612264"></script>
+<script src="js/ilhas-estante.js?v=202612264"></script>
+<script src="js/ilhas.js?v=202612264"></script>
+<script src="js/pwa.js?v=202612264"></script>
+<script src="js/app.js?v=202612264"></script>
 </body>
 </html>

@@ -25,6 +25,15 @@ function lerXml(texto) {
   return doc.getElementsByTagName('parsererror').length ? null : doc;
 }
 
+// Guarda no navegador. Se estiver cheio, apaga as capas e sinopses guardadas (dá para buscar de novo) e tenta outra vez.
+function guardarLocal(chave, valor) {
+  try { localStorage.setItem(chave, valor); return true; } catch (e) {}
+  try {
+    Object.keys(localStorage).forEach(k => { if (k.startsWith('livro:') && k !== 'livro:googleOff') localStorage.removeItem(k); });
+    localStorage.setItem(chave, valor); return true;
+  } catch (e) { return false; }
+}
+
 // Cria uma célula com texto (e classe opcional) no fim da linha.
 function td(tr, texto, classe) {
   const c = document.createElement('td');

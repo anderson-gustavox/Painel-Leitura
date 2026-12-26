@@ -5,7 +5,7 @@ http.server.ThreadingHTTPServer.request_queue_size = 128  # o padrão (5) recusa
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PASTA = sys.argv[1] if len(sys.argv) > 1 else ''
 # cópia numa subpasta, como no GitHub Pages, para poder simular uma versão nova
 TMP = tempfile.mkdtemp(); SITE = os.path.join(TMP, 'Painel-Leitura'); os.mkdir(SITE)
-for x in ['css', 'js', 'vendor', 'icons', 'dados']: shutil.copytree(os.path.join(RAIZ, x), os.path.join(SITE, x))
+for x in ['css', 'js', 'vendor', 'icons', 'fontes', 'dados']: shutil.copytree(os.path.join(RAIZ, x), os.path.join(SITE, x))
 for x in ['index.html', 'sw.js', 'manifest.webmanifest']: shutil.copy(os.path.join(RAIZ, x), SITE)
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
