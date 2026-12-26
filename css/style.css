@@ -830,3 +830,14 @@ td.mt-ec.erro{background:var(--warn-soft);color:var(--warn)}
 .mt-fer{font-size:.72rem;margin-top:2px;opacity:.9}
 .mt-fer.ok{color:var(--ok)}
 .mt-fer.nao{color:var(--no)}
+
+/* ===== Instalar como aplicativo ===== */
+#btInstalar{margin-left:auto;min-height:44px}
+@media (min-width:900px){#btInstalar{order:3;min-height:0}}
+.instalar{border:0;border-radius:var(--radius);background:var(--surface);color:var(--text);padding:22px;width:min(400px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.instalar::backdrop{background:rgba(0,0,0,.6)}
+.instalar h2{margin:0 0 10px;font-size:20px}
+.instalar ol{margin:0;padding-left:22px}
+.instalar li{margin:8px 0}
+.instalar p{color:var(--muted);font-size:14px}
+.instalar button{width:100%;min-height:44px}

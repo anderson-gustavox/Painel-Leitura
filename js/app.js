@@ -1,16 +1,17 @@
 'use strict';
-// Navegação entre as telas pelo endereço (#precificacao, #conferencia, #pedidos, #estoque, #metas).
+// Navegação entre as telas pelo endereço (#precificacao, #conferencia, #pedidos, #estoque, #ilhas, #metas).
 function route() {
-  const h = location.hash, c = h === '#conferencia', d = h === '#pedidos', e = h === '#estoque', m = h === '#metas' || h.startsWith('#metas/'), p = !c && !d && !e && !m;
-  $('v-prec').hidden = !p; $('v-conf').hidden = !c; $('v-ped').hidden = !d; $('v-est').hidden = !e; $('v-metas').hidden = !m;
-  $('nPrec').classList.toggle('on', p); $('nConf').classList.toggle('on', c); $('nPed').classList.toggle('on', d); $('nEst').classList.toggle('on', e); $('nMet').classList.toggle('on', m);
-  [['nPrec', p], ['nConf', c], ['nPed', d], ['nEst', e], ['nMet', m]].forEach(([id, on]) => { if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); });
+  const h = location.hash, c = h === '#conferencia', d = h === '#pedidos', e = h === '#estoque', m = h === '#metas' || h.startsWith('#metas/'), i = h === '#ilhas' || h.startsWith('#ilhas/'), p = !c && !d && !e && !m && !i;
+  $('v-prec').hidden = !p; $('v-conf').hidden = !c; $('v-ped').hidden = !d; $('v-est').hidden = !e; $('v-metas').hidden = !m; $('v-ilh').hidden = !i;
+  $('nPrec').classList.toggle('on', p); $('nConf').classList.toggle('on', c); $('nPed').classList.toggle('on', d); $('nEst').classList.toggle('on', e); $('nMet').classList.toggle('on', m); $('nIlh').classList.toggle('on', i);
+  [['nPrec', p], ['nConf', c], ['nPed', d], ['nEst', e], ['nMet', m], ['nIlh', i]].forEach(([id, on]) => { if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); });
   if (c) $('cscan').focus();
   if (d && !$('pdMain').hidden) $('pdCod').focus();
   if (!m) document.title = 'Painel Leitura';
   // no celular o menu rola para o lado: a página aberta fica sempre à vista
   mostrarAberta();
   if (m && window.Metas) Metas.abrir(h);
+  if (window.IlhasTela) i ? IlhasTela.abrir(h) : IlhasTela.sair();
 }
 function mostrarAberta() {
   const on = document.querySelector('nav a.on'), n = on && on.parentElement;

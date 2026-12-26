@@ -106,3 +106,11 @@ Antes: Os 5 problemas aprovados: (1) cartões no topo "Estamos ganhando? / Vai b
 
 ## Próximo passo
 Conferir na tela e testar a Parte B (código pronto, sem commit), publicar e seguir para as Partes C e D.
+
+# Progresso: Ilhas e estantes (26/12/2026)
+
+- **Pronto:** leitura contínua de ISBN pela câmera, avisos (repetido, fora do tema, outra localização), ver ilhas com capas e filtro por temas, ordem por autor (três letras) e instalação como aplicativo (PWA, funciona sem internet).
+- **Falta conferir em aparelho real:** câmera no Android e no iPhone, som, vibração, lanterna e instalação.
+- **Próximo:** exportação para o SimpleSet. Antes, o usuário precisa confirmar qual planilha é o modelo oficial de importação e como o sistema trata o mesmo ISBN em duas localizações.
+- **Em aberto:** a ilha 26 aceita Sociologia? A ordem é pelo sobrenome (padrão atual) ou pelo primeiro nome?
+- **Ao publicar:** trocar o `?v=` no index.html.

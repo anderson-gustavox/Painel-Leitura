@@ -3,6 +3,7 @@
 # Serve a pasta do projeto num servidor local temporário e usa planilhas fictícias geradas na hora.
 import base64, functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
+http.server.ThreadingHTTPServer.request_queue_size = 128  # o padrão (5) recusa arquivos com vários testes ao mesmo tempo
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = falhas = 0
@@ -87,7 +88,7 @@ with sync_playwright() as pw:
 
     print('\n# Tela e importação')
     teste('abre a página Metas sem erro e as outras páginas continuam lá', lambda: (
-        igual(erros, []), verdade(page.is_visible('#v-metas')), igual(page.locator('nav a').count(), 5)))
+        igual(erros, []), verdade(page.is_visible('#v-metas')), igual(page.locator('nav a').count(), 6)))
 
     def importar_lote():
         page.click('.mt-abas button[data-aba=imp]')

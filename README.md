@@ -6,6 +6,7 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
   - **Análise de XML em lote**: abre o .rar baixado do Qive (ou .zip, ou vários .xml), lista todas as notas com CFOP e natureza, filtra por natureza e pesquisa ISBN/título/nota/fornecedor. Cada nota abre com a mesma análise da nota única; a pesquisa por ISBN abre a nota direto no livro. Também cruza o Excel da lista de falta dos mais vendidos (código de barras, descrição, ranking) com os livros das notas: procura o mesmo ISBN só nas notas de compra e de consignação (acerto de consignação fica de fora) e mostra em qual nota cada livro vai chegar; exporta o resultado em Excel.
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
 - **Conferência de pedidos**: carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee (.xlsx) e confere os pacotes lendo a etiqueta (foto do QR Code, câmera ao vivo ou leitor de código de barras). Mostra a barra de progresso total e uma por plataforma (clicar nela filtra as listas), e separa as listas de faltam, conferidos, cancelados e livros a separar por plataforma. O progresso fica salvo no navegador.
+- **Ilhas e estantes**: lê a planilha de localizações do SimpleSet (.xlsx) e mostra o que está em cada ilha (parte de cima e saia) e estante (prateleiras), com capa, autor e tema. A câmera do celular lê os ISBNs um atrás do outro, sem apertar botão, e avisa livro repetido, fora do tema da ilha ou que consta em outra localização. Tem filtro por um ou mais temas e sugestão de ordem pelas três primeiras letras do autor. O tema e o autor vêm da BrasilAPI e da Open Library (só o ISBN é enviado) e podem ser corrigidos à mão. As leituras ficam salvas só no aparelho. A câmera precisa do site em https.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 - **Metas** (Fase 1): importa em lote as planilhas de faturamento do sistema base (.xlsx ou .zip) para um histórico único por data e mostra o calendário do mês, ou de um período livre, contra o ano anterior, dia da semana com dia da semana (data menos 364 dias). Tem filtros de loja, Livraria, Papelaria e Informática e Games, cadastro de metas da loja e dos setores, acumulado, projeção e situação da meta, dia parcial, loja fechada (25/12 e 01/01 todo ano), anotações e backup em JSON. Os dados ficam no IndexedDB do navegador.
   - **Vendedores** (Fase 2): painel da equipe com ranking por função (padrão: Vendedor), quem precisa de atenção e destaques sempre com o motivo em números, venda por função e mapa pessoa × dia; página de cada pessoa com projeção pelos dias restantes (da escala ou informados), gráficos do dia e do acumulado contra o ritmo da meta, comparação com outra pessoa ou outro mês, escala marcada à mão, histórico, acompanhamento e resumo para imprimir; gerenciar equipe (funções com data de início, entrada, saída, unir nomes parecidos); metas dos vendedores; importação de vendedor × categoria colada da tela ou em CSV. A venda diária de uma pessoa só existe com planilhas de um dia: o total do mês nunca é dividido pelos dias.
@@ -15,6 +16,7 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
 ## Como usar
 
 - **Pela internet:** ative o GitHub Pages (abaixo) e abra `https://anderson-gustavox.github.io/Painel-Leitura/`.
+- **Como aplicativo no celular (PWA):** abra o link e toque em **Instalar app** (Android) ou em Compartilhar › Adicionar à Tela de Início (iPhone). Depois da primeira visita ele abre também sem internet; capas, temas e autores continuam precisando dela.
 - **No computador:** dê dois cliques em `index.html`.
 
 ### Ativar o GitHub Pages
@@ -50,9 +52,20 @@ js/metas-analise.js     Metas: telas da escala, datas especiais, resumo dos seto
 js/metas.js             Metas: telas
 tests/metas.test.js     testes de cálculo e importação: node tests/metas.test.js
 tests/metas_navegador.py testes no navegador (Playwright): python tests/metas_navegador.py
+js/ilhas-core.js        Ilhas: regras (localizações, temas, repetidos, ordem por autor)
+js/ilhas-dados.js       Ilhas: banco no navegador (IndexedDB) e consulta de tema e autor
+js/ilhas-leitor.js      Ilhas: leitura contínua de ISBN pela câmera
+js/ilhas-leitura.js     Ilhas: tela de leitura
+js/ilhas-estante.js     Ilhas: tela para ver e organizar as ilhas
+js/ilhas.js             Ilhas: junta as telas
+tests/ilhas*.{js,py}    testes de Ilhas e estantes (ilhas_completo.py faz o caminho inteiro)
+js/pwa.js               botão Instalar app
+sw.js                   guarda os arquivos para abrir sem internet
+manifest.webmanifest    nome, ícones e atalhos do aplicativo
 js/app.js               navegação entre as telas
 tools/gerar-unrar.py    gera vendor/unrar.js a partir do pacote node-unrar-js
 vendor/unrar.js         node-unrar-js 2.0.2 (MIT) com o WASM embutido, para abrir .rar no navegador
+vendor/zxing-reader.js  zxing-wasm 3.1.9 (MIT; zxing-cpp Apache-2.0), lê o código de barras quando o navegador não tem leitor próprio; gerado por tools/gerar-zxing.py
 vendor/jsQR.js          jsQR 1.4.0 (Apache-2.0), lê QR Code da foto quando o navegador não tem leitor próprio
 vendor/xlsx.full.min.js biblioteca SheetJS 0.18.5 (Excel), guardada no projeto para não depender de CDN
 ```

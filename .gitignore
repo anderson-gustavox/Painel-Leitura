@@ -4,3 +4,6 @@ desktop.ini
 
 # planilhas reais do sistema base (nomes de funcionários)
 faturamento_*.xlsx
+
+# planilhas reais de localizações do SimpleSet
+localizacoes_*.xlsx
