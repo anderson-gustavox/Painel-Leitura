@@ -47,10 +47,11 @@ window.IlhasLeitura = (() => {
   const temasTxt = ids => ids.map(C.nomeTema).join(', ');
   const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
   const mesa = () => matchMedia('(hover:hover) and (pointer:fine)').matches;
-  const lugar = g => g.tipo === 'ilha' ? 'nesta ilha' : g.tipo === 'estante' ? 'nesta estante' : 'neste local';
+  const lugar = g => g.tipo === 'ilha' ? 'nesta ilha' : g.nums.length > 1 ? 'em ' + g.nome : g.tipo === 'estante' ? 'nesta estante' : 'neste local';
   const pausado = () => !!document.querySelector('dialog[open]');
   // 'ILHA 26' -> ['Ilha', '26']; 'AUTOAJUDA 26' -> ['AUTOAJUDA', '26']; sem número, só o nome
-  function nomeGrupo(g) { const m = g.id.match(/^(.*?)\s*(\d+)$/); return m ? [g.tipo === 'ilha' ? 'Ilha' : m[1], m[2]] : [g.id, '']; }
+  // estantes juntas: ['BIOGRAFIA', '145 a 150']
+  function nomeGrupo(g) { if (g.nums.length > 1) return [g.nome, g.titulo.slice(g.nome.length + 1)]; const m = g.id.match(/^(.*?)\s*(\d+)$/); return m ? [g.tipo === 'ilha' ? 'Ilha' : m[1], m[2]] : [g.id, '']; }
   const nomeParte = p => p.rotulo;
   const SAIA = 'Saia é a estante que fica na lateral da ilha.';
 
@@ -82,16 +83,20 @@ window.IlhasLeitura = (() => {
       q.local.append(no('span', 'ill-nome', 'Escolha a ilha ou estante'), no('span', 'ill-trocar', 'Escolher'));
       q.local.removeAttribute('aria-label'); return;
     }
-    const [nome, num] = nomeGrupo(a.grupo), n = no('span', 'ill-nome' + (nome.length > 14 ? ' longo' : ''));
+    const junta = a.grupo.nums.length > 1, [nome, num] = junta ? [a.grupo.nome, String(a.parte.num)] : nomeGrupo(a.grupo), n = no('span', 'ill-nome' + (nome.length > 14 ? ' longo' : ''));
     n.append(no('span', '', nome)); if (num) n.append(' ', no('b', '', num));
     q.local.append(n, no('span', 'ill-trocar', 'Trocar'));
     q.local.setAttribute('aria-label', 'Trabalhando em ' + nome + ' ' + num + ', ' + nomeParte(a.parte) + '. Trocar de ilha ou estante');
-    a.grupo.partes.forEach(p => {
+    // estantes juntas: as letras da estante atual e um botão para a anterior e a próxima
+    const vizinha = (k, seta) => { const n = a.grupo.nums[a.grupo.nums.indexOf(a.parte.num) + k], p = junta && a.grupo.partes.find(x => x.num === n); if (!p) return; const b = botao('ill-parte ill-viz', seta(n), null, () => Ilhas.escolher(p.id)); b.setAttribute('aria-label', 'Ir para a estante ' + n); q.partes.append(b); };
+    vizinha(-1, n => '‹ ' + n);
+    a.grupo.partes.filter(p => !junta || p.num === a.parte.num).forEach(p => {
       const letra = a.grupo.tipo === 'estante' && p.parte, on = p.id === a.parte.id;
       const b = botao('ill-parte' + (letra ? ' letra' : '') + (on ? ' on' : ''), letra || nomeParte(p), null, () => { if (p.id !== Ilhas.atual.parte.id) Ilhas.escolher(p.id); });
       b.setAttribute('aria-pressed', on); if (letra) b.setAttribute('aria-label', nomeParte(p));
       q.partes.append(b);
     });
+    vizinha(1, n => n + ' ›');
     const on = q.partes.querySelector('.on'); if (on) q.partes.scrollLeft = on.offsetLeft - q.partes.clientWidth / 2 + on.offsetWidth / 2;
     const ts = Ilhas.temasDe(a.grupo.id);
     q.temas.append(no('span', 'ill-temas-t' + (ts.length ? '' : ' nada'), ts.length ? temasTxt(ts) : 'Sem tema. Toque para definir'), icone('lapis'));
@@ -230,7 +235,7 @@ window.IlhasLeitura = (() => {
     if (f) q.conta.append(no('span', 'ill-tag fora', f + ' fora do tema'));
     if (r) q.conta.append(no('span', 'ill-tag rep', plural(r, 'repetido', 'repetidos')));
     const a = Ilhas.atual; q.ver.hidden = !a;
-    if (a) { q.ver.href = '#ilhas/estante/' + encodeURIComponent(a.grupo.id); q.ver.textContent = 'Ver os livros ' + ({ilha: 'da ilha ' + a.grupo.num, estante: 'desta estante'}[a.grupo.tipo] || 'deste local'); if (a.grupo.tipo === 'ilha' && !isFinite(a.grupo.num)) q.ver.textContent = 'Ver os livros desta ilha'; }
+    if (a) { q.ver.href = '#ilhas/estante/' + encodeURIComponent(a.grupo.id + (a.grupo.nums.length > 1 ? '@' + a.parte.num : '')); q.ver.textContent = 'Ver os livros ' + ({ilha: 'da ilha ' + a.grupo.num, estante: 'desta estante'}[a.grupo.tipo] || 'deste local'); if (a.grupo.tipo === 'ilha' && !isFinite(a.grupo.num)) q.ver.textContent = 'Ver os livros desta ilha'; }
     raiz.classList.toggle('nada-lido', !itens.length); q.vazio.hidden = itens.length > 0; q.desfazer.disabled = !itens.length; q.mais.hidden = vistos >= itens.length;
     if (!q.mais.hidden) q.mais.textContent = 'Mostrar mais ' + Math.min(PAGINA, itens.length - vistos);
   }
@@ -299,29 +304,34 @@ window.IlhasLeitura = (() => {
     const busca = no('input', 'ill-busca'); busca.type = 'search'; busca.placeholder = 'Número ou nome, por exemplo 26'; busca.setAttribute('aria-label', 'Buscar ilha ou estante'); busca.autocomplete = 'off'; busca.enterKeyHint = 'search';
     const res = no('div', 'ill-locais');
     const escolher = p => { const liga = ligarDepois; f.d.close(); Ilhas.escolher(p.id); if (liga) ligar(); };
-    const verPartes = g => {
+    const verPartes = (g, alvo) => {
       const [nome, num] = nomeGrupo(g); f.h.textContent = (nome + ' ' + num).trim(); f.h.focus();
-      const lp = no('div', 'ill-partes-g' + (g.tipo === 'estante' ? ' letras' : ''));
-      g.partes.forEach(p => { const b = botao('ill-op', g.tipo === 'estante' && p.parte ? p.parte : nomeParte(p), null, () => escolher(p)); if (g.tipo === 'estante' && p.parte) b.setAttribute('aria-label', nomeParte(p)); lp.append(b); });
-      f.corpo.replaceChildren(no('p', 'ill-dica', g.tipo === 'estante' ? 'Em qual prateleira?' : 'Em qual parte?' + (g.partes.some(p => p.parte === 'saia') ? ' ' + SAIA : '')), lp, botao('sec ill-voltar', 'Ver outros locais', null, () => { f.h.textContent = 'Onde você está?'; f.corpo.replaceChildren(busca, res); }));
+      const lp = no('div', 'ill-partes-g' + (g.tipo === 'estante' ? ' letras' : '')), junta = g.nums.length > 1;
+      if (junta) { lp.className = 'ill-juntas'; [...g.nums].sort((x, y) => (y === alvo) - (x === alvo) || x - y).forEach(n => {
+        const l = no('div', 'ill-partes-g letras'); l.setAttribute('role', 'group'); l.setAttribute('aria-label', 'Estante ' + n);
+        g.partes.filter(p => p.num === n).forEach(p => { const b = botao('ill-op', p.parte, null, () => escolher(p)); b.setAttribute('aria-label', p.rotulo); l.append(b); });
+        const fila = no('div', 'ill-junta'); fila.append(no('b', '', String(n)), l); lp.append(fila);
+      }); } else g.partes.forEach(p => { const b = botao('ill-op', g.tipo === 'estante' && p.parte ? p.parte : nomeParte(p), null, () => escolher(p)); if (g.tipo === 'estante' && p.parte) b.setAttribute('aria-label', nomeParte(p)); lp.append(b); });
+      f.corpo.replaceChildren(no('p', 'ill-dica', g.tipo === 'estante' ? 'Em qual prateleira?' : 'Em qual parte?' + (g.partes.some(p => p.parte === 'saia') ? ' ' + SAIA : '')), lp, botao('sec ill-voltar', 'Ver outros locais', null, () => { f.h.textContent = 'Onde você está?'; f.corpo.replaceChildren(busca, etq, res); }));
     };
     const listar = () => {
       const ts = C.sem(busca.value).split(/\s+/).filter(Boolean), num = ts.find(t => /^\d+$/.test(t));
-      let gs = Ilhas.grupos.filter(g => { const n = C.sem(g.id); return ts.every(t => n.includes(t)); });
-      if (num) gs = gs.map((g, i) => ({g, i, d: g.num === +num ? 0 : 1})).sort((a, b) => a.d - b.d || a.i - b.i).map(x => x.g);
+      let gs = Ilhas.grupos.filter(g => { const n = C.sem(g.titulo + ' ' + g.antigos.join(' ')); return ts.every(t => n.includes(t)); });
+      if (num) gs = gs.map((g, i) => ({g, i, d: g.nums.includes(+num) ? 0 : 1})).sort((a, b) => a.d - b.d || a.i - b.i).map(x => x.g);
       res.replaceChildren(); let tipo = '', grade;
       if (!gs.length) { res.append(no('p', 'ill-dica', 'Nenhum local com “' + busca.value.trim() + '”. Confira o número ou limpe a busca.')); return; }
       if (num) { grade = no('div', 'ill-grade'); res.append(grade); }
       gs.forEach(g => {
         if (!num && g.tipo !== tipo) { tipo = g.tipo; grade = no('div', 'ill-grade' + (tipo === 'ilha' ? ' nums' : '')); res.append(no('h3', '', {ilha: 'Ilhas', estante: 'Estantes', outro: 'Outros locais'}[tipo]), grade); }
-        const [nome, n] = nomeGrupo(g), b = botao('ill-op' + (Ilhas.atual && Ilhas.atual.grupo.id === g.id ? ' on' : ''), '', null, () => g.partes.length > 1 ? verPartes(g) : escolher(g.partes[0]));
+        const [nome, n] = nomeGrupo(g), b = botao('ill-op' + (Ilhas.atual && Ilhas.atual.grupo.id === g.id ? ' on' : ''), '', null, () => g.partes.length > 1 ? verPartes(g, +num) : escolher(g.partes[0]));
         if (g.tipo === 'ilha' && !num && n) { b.append(no('b', '', n)); b.setAttribute('aria-label', 'Ilha ' + n); } else { b.append(no('span', '', nome)); if (n) b.append(' ', no('b', '', n)); }
         grade.append(b);
       });
     };
     busca.addEventListener('input', listar);
     busca.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = res.querySelector('.ill-op'); if (b && busca.value.trim()) b.click(); } });
-    f.corpo.append(busca, res); listar();
+    const etq = IlhasExtras.botaoEtiqueta('Ler a etiqueta do lugar', x => { if (!f.d.open) return; if (x.parte) escolher(x.parte); else if (x.grupo.partes.length > 1) verPartes(x.grupo, x.num); else escolher(x.grupo.partes[0]); }); etq.classList.add('ill-etq');
+    f.corpo.append(busca, etq, res); listar();
     if (mesa()) busca.focus();
   }
   function escolhaTemas(sel, mudou) {
@@ -335,7 +345,7 @@ window.IlhasLeitura = (() => {
   }
   function abrirTemas() {
     const a = Ilhas.atual; if (!a) return;
-    const f = folha('Temas ' + (a.grupo.tipo === 'ilha' ? 'da ilha ' + a.grupo.num : 'de ' + a.grupo.id)), sel = new Set(Ilhas.temasDe(a.grupo.id));
+    const f = folha('Temas ' + (a.grupo.tipo === 'ilha' ? 'da ilha ' + a.grupo.num : 'de ' + a.grupo.titulo)), sel = new Set(Ilhas.temasDe(a.grupo.id));
     const salvar = no('div', 'ill-folha-pe');
     salvar.append(botao('', 'Salvar temas', null, () => { f.d.close(); Ilhas.definirTemas(a.grupo.id, C.TEMAS.filter(t => sel.has(t.id)).map(t => t.id)); }));
     f.corpo.append(no('p', 'ill-dica', 'Marque um ou mais. O livro que não for de nenhum deles é acusado como fora do tema.'), escolhaTemas(sel)); f.d.append(salvar);

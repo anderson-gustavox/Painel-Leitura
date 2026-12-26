@@ -3,6 +3,10 @@ const test = require('node:test'), a = require('node:assert/strict'), C = requir
 const H = ['ID Localização', 'Nome Localização', 'Tipo Localização', 'ISBN', 'Descrição', 'Data da última localização'];
 const X = '9786555605556', Y = '9788535914849';
 
+test('temas: quem usa cada um, sem os temas sem lugar', () => {
+  const gs = [{id: 'A'}, {id: 'B'}, {id: 'C'}], t = {A: ['historia'], B: ['historia', 'politica'], C: []};
+  a.deepEqual(C.porTema(gs, id => t[id]).map(x => [x.tema, x.grupos.map(g => g.id).join('')]).sort(), [['historia', 'AB'], ['politica', 'B']]);
+});
 test('ISBN: só 13 dígitos com verificador certo', () => {
   a.equal(C.isbnValido('978-65-5560-555-6'), X); a.equal(C.isbnValido('9786555605557'), null);
   a.equal(C.isbnValido('7891000100103'), null); a.equal(C.isbnValido(null), null);
@@ -38,6 +42,18 @@ test('tema: país e gênero não tiram o livro do Juvenil; a planilha da loja va
   a.equal(s(['Literatura infanto-juvenil'], ['litbr'], fora), 'fora'); a.equal(s(['Literatura brasileira'], ['filosofia', 'politica', 'historia'], fora), 'fora');
   a.equal(s(['Auto-ajuda'], ['filosofia', 'politica', 'historia'], aqui), 'fora');
   a.equal(C.situacao({temas: ['litbr'], certeza: 'manual'}, ['juvenil'], aqui), 'fora');
+});
+test('estantes seguidas do mesmo assunto viram um lugar só; a ordem corre por todas', () => {
+  const L = ['BIOGRAFIA 146A', 'BIOGRAFIA 145B', 'BIOGRAFIA 145A', 'BIOGRAFIA 148A', 'BÍBLIAS 59A', 'BÍBLIAS 60A', 'ILHA 29', 'ILHA 29 SAIA', 'ILHA 18 INFANTOJUVENIL'].map((nome, i) => ({id: '3600' + i, nome}));
+  const gs = C.agrupar(L), b = gs.find(g => g.id === 'BIOGRAFIA 145');
+  a.equal(b.titulo, 'BIOGRAFIA 145 e 146'); a.deepEqual(b.partes.map(p => p.rotulo), ['145A', '145B', '146A']); a.deepEqual(b.antigos, ['BIOGRAFIA 145', 'BIOGRAFIA 146']);
+  a.equal(gs.find(g => g.id === 'BIOGRAFIA 148').titulo, 'BIOGRAFIA 148'); // com buraco na numeração, fica separada
+  a.deepEqual(gs.find(g => g.id === 'ILHA 29').temasPadrao, ['psicologia', 'saude']);
+  const e = t => { const r = C.acharEtiqueta(t, gs); return r && [r.grupo.id, r.parte && r.parte.nome, r.num]; };
+  a.deepEqual(e('ILHA 29'), ['ILHA 29', 'ILHA 29', 29]); a.deepEqual(e('ilha 29-saia'), ['ILHA 29', 'ILHA 29 SAIA', 29]);
+  a.deepEqual(e('BIOGRAFIA 146A'), ['BIOGRAFIA 145', 'BIOGRAFIA 146A', 146]); a.deepEqual(e('BIOGRAFIA 146'), ['BIOGRAFIA 145', null, 146]);
+  a.deepEqual(e('B?BLIAS 60A'), ['BÍBLIAS 59', 'BÍBLIAS 60A', 60]); a.deepEqual(e('36007'), ['ILHA 29', 'ILHA 29 SAIA', 29]);
+  a.equal(e('ILHA 18')[0], 'ILHA 18'); a.equal(e('ILHA 99'), null); a.equal(e(''), null);
 });
 test('filtro: um ou mais temas', () => {
   const l = [{temas: ['historia']}, {temas: ['politica', 'filosofia']}, {temas: []}];

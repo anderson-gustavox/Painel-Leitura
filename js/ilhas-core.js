@@ -106,9 +106,10 @@ const IlhasCore = (() => {
 
   /* ---------- localizações ---------- */
   const TEMA_NOME = [['quadrinhos', 'manga'], ['autoajuda', 'autoajuda'], ['negocio', 'negocios'], ['gastronomia', 'gastronomia'], ['fantasia', 'fantasia'], [' infantil', 'infantil'], ['arte e cultura', 'arte'], ['biblias', 'religiao'], ['religiao', 'religiao'], ['biografia', 'biografia'], ['contabilidade', 'negocios'], ['adm ', 'negocios'], ['dicionario', 'idiomas'], [' direito ', 'direito'], ['educacao', 'educacao'], ['esotericos', 'esoterico'], ['espirita', 'espirita'], ['feminismo', 'feminismo'], ['filosofia', 'filosofia'], ['historia', 'historia'], ['informatica', 'informatica'], ['jornalismo', 'jornalismo'], ['infantojuvenil', 'juvenil'], ['juvenil', 'juvenil'], [' juv', 'juvenil'], ['lit. brasileira', 'litbr'], ['lit. estrangeira', 'litestr'], ['manga', 'manga'], ['pais e filhos', 'familia'], ['poesia', 'poesia'], ['politica', 'politica'], ['psicologia', 'psicologia'], ['saude', 'saude'], ['sexualidade', 'sexualidade'], ['sociologia', 'sociologia'], ['tecnicos', 'tecnico'], ['suspense', 'suspense'], ['darkside', 'suspense']];
-  // Tema inicial: sai do nome da localização; a ilha 26 foi informada pelo usuário. Tudo pode ser trocado na tela.
+  // Tema inicial: sai do nome da localização; as ilhas 26 e 29 foram informadas pelo usuário. Tudo pode ser trocado na tela.
   function temasPadrao(grupoId, nomes) {
     if (grupoId === 'ILHA 26') return ['filosofia', 'politica', 'historia'];
+    if (grupoId === 'ILHA 29') return ['psicologia', 'saude']; // está escrito na etiqueta da ilha
     const n = nomes.map(x => ' ' + sem(x) + ' ').join('|');
     return [...new Set(TEMA_NOME.filter(([p]) => n.includes(p) && !(p === 'historia' && n.includes('quadrinhos')) && !(p === ' direito ' && n.includes('lado direito'))).map(x => x[1]))];
   }
@@ -145,21 +146,56 @@ const IlhasCore = (() => {
     return {locs: [...locs.values()], itens};
   }
 
-  // [{id, tipo, num, partes: [{id, nome, parte, rotulo}], temasPadrao}] — ilhas primeiro, pelo número.
+  // [145, 146, 147] -> '145 a 147'
+  const faixa = ns => {
+    const p = [];
+    [...ns].sort((a, b) => a - b).forEach(n => { const u = p[p.length - 1]; if (u && n === u[1] + 1) u[1] = n; else p.push([n, n]); });
+    return p.map(([a, b]) => a === b ? a : b === a + 1 ? a + ' e ' + b : a + ' a ' + b).join(', ');
+  };
+  // Estantes seguidas do mesmo assunto são um lugar só: BIOGRAFIA 145 até 150 vira 'BIOGRAFIA 145 a 150', com as prateleiras 145A, 145B... 150E.
+  // O id é o da primeira estante; antigos guarda o nome de cada uma (temas e endereços de antes da junção).
+  function juntarEstantes(gs) {
+    const r = [], assunto = g => g.id.replace(/\s*\d+$/, '');
+    let u = null;
+    gs.filter(g => g.tipo === 'estante').sort((a, b) => assunto(a).localeCompare(assunto(b), 'pt-BR') || a.num - b.num).forEach(g => {
+      const nome = assunto(g);
+      if (u && u.nome === nome && g.num === u.nums[u.nums.length - 1] + 1) { u.nums.push(g.num); u.antigos.push(g.id); u.partes.push(...g.partes); } else r.push(u = {...g, nome, nums: [g.num], antigos: [g.id]});
+    });
+    r.forEach(g => { if (g.nums.length > 1) { g.titulo = g.nome + ' ' + faixa(g.nums); g.partes.forEach(p => { p.rotulo = p.num + p.parte; }); } });
+    return gs.filter(g => g.tipo !== 'estante').concat(r).map(g => ({titulo: g.id, nome: g.id, nums: isFinite(g.num) ? [g.num] : [], antigos: [g.id], ...g}));
+  }
+
+  // [{id, titulo, nome, nums, antigos, tipo, num, partes: [{id, nome, parte, num, rotulo}], temasPadrao}] — ilhas primeiro, pelo número.
   function agrupar(locs) {
     const m = new Map();
     locs.forEach(l => {
       const p = lerNome(l.nome);
       if (!m.has(p.grupo)) m.set(p.grupo, {id: p.grupo, tipo: p.tipo, num: p.num, partes: []});
-      m.get(p.grupo).partes.push({id: l.id, nome: l.nome, parte: p.parte, rotulo: p.rotulo});
+      m.get(p.grupo).partes.push({id: l.id, nome: l.nome, parte: p.parte, num: p.num, rotulo: p.rotulo});
     });
     const ord = {ilha: 0, estante: 1, outro: 2}, pp = p => p.parte === 'cima' ? '0' : p.parte === 'saia' ? '1' : p.parte;
-    const gs = [...m.values()];
+    const gs = juntarEstantes([...m.values()]);
     gs.forEach(g => {
-      g.partes.sort((a, b) => pp(a).localeCompare(pp(b)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      g.partes.sort((a, b) => (g.nums.length > 1 ? a.num - b.num : 0) || pp(a).localeCompare(pp(b)) || a.nome.localeCompare(b.nome, 'pt-BR'));
       g.temasPadrao = temasPadrao(g.id, g.partes.map(p => p.nome));
     });
     return gs.sort((a, b) => ord[a.tipo] - ord[b.tipo] || (a.tipo === 'ilha' ? a.num - b.num : 0) || a.id.localeCompare(b.id, 'pt-BR', {numeric: true}));
+  }
+
+  // Quem usa cada tema, na ordem da lista de temas: [{tema, grupos}]. Tema sem lugar não entra.
+  const porTema = (grupos, temasDe) => TEMAS.map(t => ({tema: t.id, grupos: grupos.filter(g => temasDe(g.id).includes(t.id))})).filter(x => x.grupos.length);
+
+  // Texto da etiqueta colada no lugar ('ILHA 29', 'BIOGRAFIA 149B') -> {grupo, parte, num} ou null.
+  // parte = null quando a etiqueta é do conjunto ('BIOGRAFIA 149' ou 'ILHA 18', que na planilha tem outro nome).
+  function acharEtiqueta(texto, grupos) {
+    const junto = s => sem(s).replace(/[^a-z0-9]/g, ''), semAcento = s => S(s).normalize('NFC').toLowerCase().replace(/[^a-z0-9]/g, ''); // a etiqueta pode vir com o acento estragado
+    if (!junto(texto)) return null;
+    const partes = grupos.flatMap(g => g.partes.map(p => ({grupo: g, parte: p, num: p.num})));
+    for (const f of [junto, semAcento]) {
+      const k = f(texto), ps = partes.filter(x => f(x.parte.nome) === k); if (ps.length === 1) return ps[0];
+      const gs = grupos.flatMap(g => g.antigos.filter(a => f(a) === k).map(a => ({grupo: g, parte: null, num: lerNome(a + 'A').num}))); if (gs.length === 1) return gs[0];
+    }
+    const id = S(texto).trim(); return partes.find(x => x.parte.id === id) || null;
   }
 
   /* ---------- autor e ordem ---------- */
@@ -277,15 +313,10 @@ const IlhasCore = (() => {
       if (g.id === menos) return;
       const ti = temasDe(g.id), k = (temas || []).findIndex(t => ti.includes(t));
       if (k < 0) return;
-      const m = g.tipo === 'estante' && g.id.match(/^(.*?)\s*(\d+)$/), nome = m ? m[1] : g.id, chave = k + '|' + ti.length + '|' + nome;
+      const m = g.tipo === 'estante', nome = m ? g.nome : g.id, chave = k + '|' + ti.length + '|' + nome;
       if (!fam.has(chave)) fam.set(chave, {nome, k, q: ti.length, i, nums: [], grupos: []});
-      const f = fam.get(chave); f.grupos.push(g.id); if (m) f.nums.push(+m[2]);
+      const f = fam.get(chave); f.grupos.push(g.id); if (m) f.nums.push(...g.nums);
     });
-    const faixa = ns => {
-      const p = [];
-      [...ns].sort((a, b) => a - b).forEach(n => { const u = p[p.length - 1]; if (u && n === u[1] + 1) u[1] = n; else p.push([n, n]); });
-      return p.map(([a, b]) => a === b ? a : b === a + 1 ? a + ' e ' + b : a + ' a ' + b).join(', ');
-    };
     return [...fam.values()].sort((a, b) => a.k - b.k || a.q - b.q || a.i - b.i)
       .map(f => ({nome: f.nums.length ? f.nome + ' ' + faixa(f.nums) : f.nome.replace(/^ILHA\b/i, 'Ilha'), grupos: f.grupos}));
   }
@@ -322,6 +353,6 @@ const IlhasCore = (() => {
   // Mostra os livros que tenham qualquer um dos temas escolhidos; sem escolha, mostra todos.
   const filtrarTemas = (livros, escolhidos) => !escolhidos.length ? livros : livros.filter(l => (l.temas || []).some(t => escolhidos.includes(t)));
 
-  return {temOrdem, isbnValido, TEMAS, nomeTema, classificar, situacao, lerNome, lerLocalizacoes, agrupar, chaveAutor, ordenar, movimentos, avaliarLeitura, livrosDaParte, filtrarTemas, sem, procurar, lugaresDe, lugaresPorTema, fechar, andamento};
+  return {acharEtiqueta, porTema, temOrdem, isbnValido, TEMAS, nomeTema, classificar, situacao, lerNome, lerLocalizacoes, agrupar, chaveAutor, ordenar, movimentos, avaliarLeitura, livrosDaParte, filtrarTemas, sem, procurar, lugaresDe, lugaresPorTema, fechar, andamento};
 })();
 if (typeof module !== 'undefined') module.exports = IlhasCore;

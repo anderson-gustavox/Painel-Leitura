@@ -1,0 +1,19 @@
+/* Ilhas e estantes: tela de temas (js/ilhas-temas.js) */
+.ilt .ilt-intro{color:var(--muted);margin:4px 0 14px;max-width:62ch}
+.ilt-ctrl{display:flex;flex-wrap:wrap;gap:8px 28px}
+.ilt .ilt-resumo{margin:16px 0 12px;font-weight:600}
+.ile .ilt-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:8px}
+.ilt-linha{display:flex;align-items:center;gap:14px;width:100%;height:100%;min-height:64px;padding:10px 14px;text-align:left;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-s);font-weight:400}
+.ilt-linha:hover{background:var(--surface);border-color:var(--accent)}
+.ilt-nome{flex:0 0 74px;font-size:19px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;line-height:1.15}
+.ilt-lista:has([data-grupo]:not([data-grupo^="ILHA"])) .ilt-nome{flex-basis:128px;font-size:15px}
+.ilt-meio{flex:1;min-width:0;display:grid;gap:4px}
+.ilt-meio small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.ilt-temas{display:flex;flex-wrap:wrap;gap:4px}
+.ilt-tema{padding:2px 9px;border-radius:7px;background:var(--accent-soft);color:var(--accent);font-size:14px;font-weight:600}
+.ilt-sem{color:var(--muted)}
+.ilt-acao{color:var(--accent);font-size:14px;font-weight:600}
+.ilt-por{margin-top:16px;display:grid;gap:18px}
+.ilt-grupo h3{margin:0 0 6px;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.ilt-grupo h3 small{margin-left:10px;color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0}
+.ile .ile-atalho{margin:10px 0 0}

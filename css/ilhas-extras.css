@@ -61,6 +61,12 @@
 .ilx-rot{display:block;margin-bottom:6px;font-weight:600}
 .ilx-campo{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--muted);border-radius:var(--radius-s);background:var(--surface);color:var(--text);font:inherit;font-size:16px}
 .ilx-corpo>.ilx-bt{width:100%;margin-top:10px}
+.ile-busca-l{display:flex;gap:8px;flex-wrap:wrap}
+.ile-busca-l>input{flex:1 1 180px;min-width:0}
+.ilx-bt-etq{white-space:nowrap}
+.ill-etq{width:100%;min-height:48px;flex:none}
+.ilx-etiqueta .ilx-cam{margin:0}
+.ilx-etiqueta .ilx-cam video{height:min(46dvh,380px)}
 .ilx-cam{margin-top:10px}
 .ilx-cam video{display:block;width:100%;height:min(30dvh,240px);object-fit:cover;border-radius:var(--radius-s);background:#000}
 .ilx-cam .ilx-nota{margin-top:6px}

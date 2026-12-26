@@ -30,10 +30,10 @@ window.IlhasExtras = (() => {
   }
   const pl = (n, um, varios) => nf(n) + ' ' + (n === 1 ? um : varios);
   const ou = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ou ' + a[a.length - 1];
-  const nomeGrupo = g => g.tipo === 'ilha' ? g.id.replace(/^ILHA/i, 'Ilha') : g.id;
-  const nomeLugar = x => x.parte.rotulo === x.grupo.id ? x.grupo.id : nomeGrupo(x.grupo) + ' · ' + x.parte.rotulo;
+  const nomeGrupo = g => g.tipo === 'ilha' ? g.id.replace(/^ILHA/i, 'Ilha') : g.titulo;
+  const nomeLugar = x => x.grupo.nums.length > 1 ? x.parte.nome.trim() : x.parte.rotulo === x.grupo.id ? x.grupo.id : nomeGrupo(x.grupo) + ' · ' + x.parte.rotulo;
   const nomeLoc = id => { const p = Ilhas.local(id); return p ? nomeLugar(p) : ''; };
-  const endereco = gid => '#ilhas/estante/' + encodeURIComponent(gid);
+  const endereco = x => '#ilhas/estante/' + encodeURIComponent(x.grupo.id) + (x.parte ? '@p' + x.parte.id : x.num && x.grupo.nums.length > 1 ? '@' + x.num : '');
   function quando(t) {
     const d = new Date(t), hj = new Date(), dia = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
     const n = Math.round((dia(hj) - dia(d)) / 864e5), hora = d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
@@ -87,7 +87,7 @@ window.IlhasExtras = (() => {
   const MAX = 20;
   let B = null; // {dlg, inp, res, conta, cam, leitor}
   function resultado(l) {
-    const lug = l.lugares.map(x => h('li', null, h('a', {href: endereco(x.grupo.id), class: 'ilx-lugar', 'data-foco': l.isbn + x.loc, clique: () => B.dlg.close()},
+    const lug = l.lugares.map(x => h('li', null, h('a', {href: endereco(x), class: 'ilx-lugar', 'data-foco': l.isbn + x.loc, clique: () => B.dlg.close()},
       h('span', null, h('b', null, nomeLugar(x)), h('small', null, [x.lido ? 'Lido aqui ' + quando(x.lido) : '', x.naPlanilha ? 'Consta na planilha' + (x.data ? ', ' + x.data.slice(0, 10) : '') : 'Não consta na planilha'].filter(Boolean).join('. '))), ico('seta'))));
     const sug = !lug.length && textoSugestao(l.isbn, '');
     return h('li', {class: 'ilx-achado', 'data-isbn': l.isbn}, capa(l), h('div', {class: 'ilx-txt'}, h('h3', null, titulo(l)), h('p', {class: 'ilx-nota'}, [l.autor, codigo(l)].filter(Boolean).join(' · ')),
@@ -143,6 +143,31 @@ window.IlhasExtras = (() => {
     });
   }
 
+  /* ---------- etiqueta da ilha ou estante ---------- */
+  const podeEtiqueta = () => !!(window.IlhasLeitor && IlhasLeitor.podeCamera) && !document.documentElement.classList.contains('ill-trava'); // a leitura de livros já usa a câmera
+  // Abre a câmera, lê a etiqueta do lugar e chama aoAchar({grupo, parte, num}).
+  function lerEtiqueta(aoAchar) {
+    const video = h('video', {'aria-label': 'Imagem da câmera'}), estado = h('p', {class: 'ilx-conta', role: 'status'});
+    const dlg = h('dialog', {class: 'ilx-dlg', 'aria-labelledby': 'ilxE'}, h('div', {class: 'ilx-cab'}, h('h2', {id: 'ilxE', tabindex: '-1', autofocus: true}, 'Ler a etiqueta do lugar'), h('button', {type: 'button', class: 'ilx-x', 'aria-label': 'Fechar', clique: () => dlg.close()}, ico('x'))),
+      h('div', {class: 'ilx-corpo ilx-etiqueta'}, h('div', {class: 'ilx-cam'}, video), estado, h('p', {class: 'ilx-nota'}, 'É a etiqueta com código de barras colada na ilha ou na prateleira, como ILHA 29.')));
+    const leitor = IlhasLeitor.criar({video, etiqueta: true,
+      aoLer(texto) {
+        if (!dlg.open) return;
+        const r = C.acharEtiqueta(texto, Ilhas.grupos);
+        if (!r) { estado.textContent = 'A etiqueta diz "' + texto + '", que não está na planilha de localizações.'; return; }
+        if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
+        dlg.close(); aoAchar(r);
+      },
+      aoEstado(e, msg) { video.hidden = e === 'erro'; estado.textContent = e === 'lendo' ? 'Chegue perto: a etiqueta deve ocupar boa parte da imagem.' : msg; }});
+    const sair = () => dlg.close();
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => { leitor.parar(); removeEventListener('hashchange', sair); dlg.remove(); });
+    addEventListener('hashchange', sair);
+    document.body.append(dlg); dlg.showModal(); leitor.iniciar();
+  }
+  // Botão que lê a etiqueta; fica escondido onde não há câmera.
+  const botaoEtiqueta = (rotulo, aoAchar) => h('button', {type: 'button', class: 'ilx-bt sec ilx-bt-etq', hidden: !podeEtiqueta(), clique: () => lerEtiqueta(aoAchar)}, ico('camera'), h('span', null, rotulo));
+
   /* ---------- barra de progresso ---------- */
   function barra(n, total, rot) {
     const b = h('div', {class: 'ilx-barra', role: 'progressbar', 'aria-label': rot, 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(n)}, h('i'));
@@ -176,13 +201,15 @@ window.IlhasExtras = (() => {
     const abertos = new Set(), inteiros = new Set(); let sig = '';
     ligar(el, () => {
       const g = Ilhas.grupos.find(x => x.id === id), p1 = Ilhas.local(id), partes = g ? g.partes : p1 ? [p1.parte] : [];
-      const ds = partes.map(p => ({p, r: Ilhas.fechar(p.id)})).filter(d => d.r.total || d.r.sobraram.length || d.r.semLeitura.length);
-      const s = JSON.stringify([[...inteiros], partes.map(p => p.rotulo), ds, ds.map(d => d.r.sobraram.map(l => l.situacao === 'fora' && !l.constaEm.length ? textoSugestao(l.isbn, d.p.id) : ''))]);
+      const todas = partes.map(p => ({p, r: Ilhas.fechar(p.id)})).filter(d => d.r.total || d.r.sobraram.length || d.r.semLeitura.length);
+      // estantes juntas: só as prateleiras já começadas, para a lista não ficar enorme
+      const ds = g && g.nums.length > 1 ? todas.filter(d => d.r.lidos || d.r.sobraram.length) : todas, resto = todas.length - ds.length;
+      const s = JSON.stringify([resto, [...inteiros], partes.map(p => p.rotulo), ds, ds.map(d => d.r.sobraram.map(l => l.situacao === 'fora' && !l.constaEm.length ? textoSugestao(l.isbn, d.p.id) : ''))]);
       if (s === sig && el.firstChild) return;
       sig = s;
       const comecou = ds.some(d => d.r.lidos || d.r.sobraram.length);
       if (!comecou) return el.replaceChildren(); // sem leitura não há o que fechar
-      el.replaceChildren(h('section', {class: 'ilx-bloco', 'aria-label': 'O que falta e o que sobrou'}, h('h2', null, 'O que falta e o que sobrou'), ds.map(parte)));
+      el.replaceChildren(h('section', {class: 'ilx-bloco', 'aria-label': 'O que falta e o que sobrou'}, h('h2', null, 'O que falta e o que sobrou'), ds.map(parte), resto ? h('p', {class: 'ilx-nota'}, 'Mais ' + pl(resto, 'prateleira com livros ainda não começada.', 'prateleiras com livros ainda não começadas.')) : ''));
     });
 
     function parte({p, r}) {
@@ -211,5 +238,5 @@ window.IlhasExtras = (() => {
     }
   }
 
-  return {botaoBusca, abrirBusca, andamento, fechamento, textoSugestao};
+  return {botaoEtiqueta, endereco, botaoBusca, abrirBusca, andamento, fechamento, textoSugestao};
 })();

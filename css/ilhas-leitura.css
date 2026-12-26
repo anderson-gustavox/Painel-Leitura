@@ -217,3 +217,11 @@
 .ill-folha label,.ill-rot{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 -6px !important}
 @media (min-width:640px){.ill-folha{margin:auto;border-radius:18px}}
 @media (prefers-reduced-motion:reduce){.ill.foco .ill-cam,.ill-capa.busca{animation:none !important}}
+
+/* Estantes juntas: na janela de escolher, uma linha por estante; na placa, atalho para a anterior e a próxima */
+.ill-juntas{display:grid;gap:10px}
+.ill-junta{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px}
+.ill-junta>b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.ill .ill-junta .ill-partes-g.letras{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px}
+.ill .ill-junta .ill-op{min-height:48px !important;padding:4px;font-size:18px}
+.ill .ill-parte.ill-viz{flex:0 0 auto;font-weight:600;font-size:15px;white-space:nowrap;padding:6px 10px}

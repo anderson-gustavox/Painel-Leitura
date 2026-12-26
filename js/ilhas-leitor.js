@@ -50,6 +50,7 @@ window.IlhasLeitor = (() => {
   }
 
   /* ---------- leitores de imagem: ler(video, n) -> [{texto, pontos, linhas?}] ---------- */
+  // etiqueta: lê a etiqueta da ilha ou estante (Code 128) em vez do código do livro.
   async function criarNativo() {
     if (!('BarcodeDetector' in window)) return null;
     try {
@@ -76,10 +77,10 @@ window.IlhasLeitor = (() => {
         if ('pronto' in m) {
           if (!m.pronto) return cair(new Error(m.erro));
           clearTimeout(prazo);
-          return ok((img, realce) => comPrazo(new Promise((ok2, no2) => {
+          return ok((img, realce, etiqueta) => comPrazo(new Promise((ok2, no2) => {
             if (morto) return no2(new Error('Worker encerrado'));
             pend.set(++n, {ok: ok2, no: no2});
-            w.postMessage({id: n, dados: img.data.buffer, w: img.width, h: img.height, realce}, [img.data.buffer]);
+            w.postMessage({id: n, dados: img.data.buffer, w: img.width, h: img.height, realce, etiqueta}, [img.data.buffer]);
           }), 4000).catch(e => { cair(e); throw e; }));
         }
         const p = pend.get(m.id); pend.delete(m.id);
@@ -100,19 +101,20 @@ window.IlhasLeitor = (() => {
   let motorP = null; // um só para a página toda; erro não fica guardado
   const motor = () => motorP || (motorP = motorWorker().catch(motorPagina).catch(e => { motorP = null; throw e; }));
 
-  async function criarZXing() {
+  async function criarZXing(etiqueta) {
     let ler = await motor();
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
     return {nome: 'zxing', async ler(v, n) {
       const W = v.videoWidth, H = v.videoHeight, lado = Math.round(Math.min(W, H) * 0.75);
       // Rodízio de 4: centro, centro realçado (livro perto demais, fora de foco), quadro inteiro, centro realçado.
-      const r = n % 4 === 2 ? {x: 0, y: 0, w: W, h: H} : {x: (W - lado) >> 1, y: (H - lado) >> 1, w: lado, h: lado};
-      const k = Math.min(1, 1920 / Math.max(r.w, r.h)), w = Math.round(r.w * k), h = Math.round(r.h * k);
+      // Etiqueta: sempre realçada (sem realce a da loja não é lida); centro, quadro inteiro e centro ampliado (mais longe).
+      const inteiro = etiqueta ? n % 3 === 1 : n % 4 === 2, r = inteiro ? {x: 0, y: 0, w: W, h: H} : {x: (W - lado) >> 1, y: (H - lado) >> 1, w: lado, h: lado};
+      const k = etiqueta && n % 3 === 2 ? Math.min(2, 1620 / lado) : Math.min(1, 1920 / Math.max(r.w, r.h)), w = Math.round(r.w * k), h = Math.round(r.h * k);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       cx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, w, h);
       const img = cx.getImageData(0, 0, w, h);
       let achados;
-      try { achados = await ler(img, n % 2 === 1); } catch (e) { motorP = null; ler = await motor(); throw e; }
+      try { achados = await ler(img, etiqueta || n % 2 === 1, etiqueta); } catch (e) { motorP = null; ler = await motor(); throw e; }
       return achados.map(a => ({...a, pontos: a.pontos.map(p => ({x: r.x + p.x / k, y: r.y + p.y / k}))}));
     }};
   }
@@ -121,12 +123,12 @@ window.IlhasLeitor = (() => {
   // Firme vale na hora; borrada precisa de 3 quadros; o leitor nativo não informa as linhas: 2 quadros.
   const quadrosPara = linhas => linhas === undefined ? 2 : linhas >= 15 ? 1 : 3;
   // Só ISBN válido entra; o complemento de 2 ou 5 dígitos, se vier colado, é descartado.
-  function medir(achados, W, H) {
+  function medir(achados, W, H, etiqueta) {
     const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     return achados.map(a => {
-      const s = String(a.texto || ''), isbn = IlhasCore.isbnValido(/^(\d{15}|\d{18})$/.test(s) ? s.slice(0, 13) : s), p = a.pontos;
+      const s = String(a.texto || ''), isbn = etiqueta ? s.trim() : IlhasCore.isbnValido(/^(\d{15}|\d{18})$/.test(s) ? s.slice(0, 13) : s), p = a.pontos;
       const meio = {x: p.reduce((t, q) => t + q.x, 0) / 4, y: p.reduce((t, q) => t + q.y, 0) / 4};
-      return {isbn, quadros: quadrosPara(a.linhas), tam: Math.max(d(p[0], p[1]), d(p[1], p[2])), dist: d(meio, {x: W / 2, y: H / 2})};
+      return {isbn, quadros: etiqueta ? (a.linhas >= 4 ? 1 : 2) : quadrosPara(a.linhas), tam: Math.max(d(p[0], p[1]), d(p[1], p[2])), dist: d(meio, {x: W / 2, y: H / 2})};
     }).filter(c => c.isbn);
   }
 
@@ -144,8 +146,9 @@ window.IlhasLeitor = (() => {
     return 'Não consegui abrir a câmera. Feche esta página, abra de novo e tente outra vez.';
   }
 
-  function criar({video, aoLer, aoEstado}) {
-    const filtro = criarFiltro();
+  // etiqueta: true lê a etiqueta do lugar; aoLer recebe o texto dela em vez do ISBN.
+  function criar({video, aoLer, aoEstado, etiqueta = false}) {
+    const filtro = criarFiltro(etiqueta ? {confirma: 1500} : {});
     let quer = false;      // a pessoa quer a câmera ligada (continua true com a aba escondida)
     let vez = 0;           // muda a cada abrir/soltar: o que for de uma vez antiga se descarta sozinho
     let stream = null, trava = null, leitor = null, luz = false, quedas = 0;
@@ -194,7 +197,7 @@ window.IlhasLeitor = (() => {
       estado('abrindo', aviso || 'Abrindo a câmera…');
       try {
         if (!podeCamera) throw new Error('sem câmera');
-        const lp = leitor ? Promise.resolve(leitor) : criarNativo().then(n => n || criarZXing()).catch(e => { console.warn(e); throw Object.assign(new Error('leitor'), {name: 'SemLeitor'}); });
+        const lp = leitor ? Promise.resolve(leitor) : (etiqueta ? Promise.resolve(null) : criarNativo()).then(n => n || criarZXing(etiqueta)).catch(e => { console.warn(e); throw Object.assign(new Error('leitor'), {name: 'SemLeitor'}); });
         lp.catch(() => {});
         const s = await pedirCamera(minha);
         if (minha !== vez) { s.getTracks().forEach(t => t.stop()); return; }
@@ -250,11 +253,11 @@ window.IlhasLeitor = (() => {
           // O leitor nativo falhou várias vezes seguidas: troca pelo zxing sem fechar a câmera.
           console.warn('Leitor ' + leitor.nome + ' falhou:', e);
           if (leitor.nome === 'zxing') { leitor = null; return falhar({name: 'SemLeitor'}); }
-          try { const z = await criarZXing(); leitor = z; erros = 0; } catch (x) { if (minha === vez) falhar({name: 'SemLeitor'}); return; }
+          try { const z = await criarZXing(etiqueta); leitor = z; erros = 0; } catch (x) { if (minha === vez) falhar({name: 'SemLeitor'}); return; }
           continue;
         }
         if (minha !== vez) return;
-        const isbn = filtro.quadro(medir(achados, video.videoWidth, video.videoHeight), performance.now());
+        const isbn = filtro.quadro(medir(achados, video.videoWidth, video.videoHeight, etiqueta), performance.now());
         if (isbn) try { aoLer(isbn); } catch (e) { console.error(e); }
       }
     }

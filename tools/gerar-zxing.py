@@ -24,6 +24,7 @@ var LeitorZXing = (function () {{
 var WASM = "{base64.b64encode(wasm).decode()}";
 // Só EAN-13; o EAN-5 do preço ao lado é ignorado.
 var OPCOES = {{formats: ['EAN13'], tryHarder: true, tryRotate: true, tryInvert: false, tryDownscale: true, eanAddOnSymbol: 'Ignore', maxNumberOfSymbols: 4}};
+var ETIQUETA = Object.assign({{}}, OPCOES, {{formats: ['Code128']}}); // etiqueta colada na ilha ou estante
 var modulo = null;
 function preparar() {{
   if (!modulo) {{
@@ -50,21 +51,21 @@ function realcar(img) {{
   }}
 }}
 // ImageData -> [{{texto, linhas (quantas linhas da imagem confirmaram o código), pontos: [{{x, y}} x4]}}]
-async function ler(img, realce) {{
+async function ler(img, realce, etiqueta) {{
   await preparar();
   if (realce) realcar(img);
-  return (await ZXingWASM.readBarcodes(img, OPCOES)).filter(function (r) {{ return r.isValid; }}).map(function (r) {{
+  return (await ZXingWASM.readBarcodes(img, etiqueta ? ETIQUETA : OPCOES)).filter(function (r) {{ return r.isValid; }}).map(function (r) {{
     var p = r.position;
     return {{texto: r.text, linhas: r.lineCount, pontos: [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft]}};
   }});
 }}
 return {{preparar: preparar, ler: ler}};
 }})();
-// Dentro de um Worker: recebe {{id, dados, w, h, realce}} e responde {{id, r}} ou {{id, erro}}. Avisa {{pronto}} ao abrir.
+// Dentro de um Worker: recebe {{id, dados, w, h, realce, etiqueta}} e responde {{id, r}} ou {{id, erro}}. Avisa {{pronto}} ao abrir.
 if (typeof document === 'undefined' && typeof self !== 'undefined' && typeof importScripts === 'function') {{
   self.onmessage = function (e) {{
     var m = e.data;
-    LeitorZXing.ler(new ImageData(new Uint8ClampedArray(m.dados), m.w, m.h), m.realce).then(
+    LeitorZXing.ler(new ImageData(new Uint8ClampedArray(m.dados), m.w, m.h), m.realce, m.etiqueta).then(
       function (r) {{ self.postMessage({{id: m.id, r: r}}); }},
       function (x) {{ self.postMessage({{id: m.id, erro: String(x)}}); }});
   }};

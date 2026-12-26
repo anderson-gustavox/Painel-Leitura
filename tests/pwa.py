@@ -30,7 +30,7 @@ with sync_playwright() as p:
     if PASTA: g.screenshot(path=os.path.join(PASTA, 'pwa-android.png'))
     ok('sem rolagem lateral', g.evaluate('document.documentElement.scrollWidth <= innerWidth')); g.click('#btInstalar'); ok('e chama a instalação', g.evaluate('window.pediu') == 1)
     g.reload(); c.set_offline(True); g.goto(URL + '#ilhas'); g.reload()
-    g.wait_for_function("Ilhas.grupos.length > 100")
+    g.wait_for_function("Ilhas.grupos.length > 50")
     ok('abre sem internet, com as localizações que vêm no app', g.is_visible('#ilLeitura') and not g.is_visible('#ilDrop') and g.evaluate("typeof XLSX === 'object' && getComputedStyle(document.querySelector('.brand')).display === 'flex'"))
     ok('leitor de código de barras disponível sem internet', g.evaluate("fetch(document.querySelector('script[src*=ilhas-leitor]').src.replace('js/ilhas-leitor', 'vendor/zxing-reader')).then(r => r.ok)"))
     c.set_offline(False)

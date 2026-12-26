@@ -136,7 +136,11 @@ const Ilhas = (() => {
   }
 
   /* ---------- o que as telas usam ---------- */
-  const temasDe = gid => st.temas[gid] || (grupos.find(g => g.id === gid) || {temasPadrao: []}).temasPadrao;
+  // Temas marcados estante por estante, antes de elas serem juntadas, continuam valendo para o conjunto.
+  function temasDe(gid) {
+    const g = grupos.find(x => x.id === gid); if (!g) return st.temas[gid] || [];
+    return [...new Set(g.antigos.flatMap(a => st.temas[a] || g.temasPadrao))];
+  }
   // Completa {isbn, desc, loc, ...} com titulo, autor, temas, certeza, situacao, chave e buscando.
   function completar(l) {
     const d = st.livros[l.isbn], m = st.manual[l.isbn] || {}, desc = l.desc || descDe.get(l.isbn) || (d && d.titulo) || '';
@@ -203,16 +207,18 @@ const Ilhas = (() => {
     // última leitura da localização em trabalho
     desfazerUltima() { const l = st.leituras.filter(x => x.loc === st.atual).pop(); if (!l) return null; api.remover(l.t, l.isbn); return completar(l); },
     limparParte(locId) { const tiradas = st.leituras.filter(l => l.loc === locId); mudarLeituras([], tiradas); return () => mudarLeituras(tiradas, []); },
-    definirTemas(gid, temas) { st.temas = {...st.temas, [gid]: temas}; gravar('temas'); avisar('temas'); },
+    // Guarda em cada estante do conjunto: se a planilha nova mudar a numeração, o tema continua.
+    definirTemas(gid, temas) { const g = grupos.find(x => x.id === gid); st.temas = {...st.temas, ...Object.fromEntries((g ? g.antigos : [gid]).map(a => [a, temas]))}; gravar('temas'); avisar('temas'); },
     // campos: {temas:[ids]} e/ou {autor:'...'}; null apaga a correção do campo
     corrigir(isbn, campos) {
       const m = {...st.manual[isbn], ...campos}; Object.keys(m).forEach(k => { if (m[k] == null || m[k] === '') delete m[k]; });
       st.manual = {...st.manual, [isbn]: m}; gravar('manual'); avisar('livros');
     },
     definirModoAutor(m) { st.modoAutor = m === 'nome' ? 'nome' : 'sobrenome'; gravar('modoAutor'); avisar('livros'); },
+    // locId: uma localização ou várias em sequência (estantes do mesmo assunto), que contam como um espaço só.
     // Sugestão de ordem: {ordem:[livros], mover:[{livro,chave,depoisDe}], semAutor:n}. mover usa a ordem das leituras da parte.
     organizar(locId) {
-      const todos = api.livros(locId), lidos = [...new Map(api.leituras(locId).reverse().map(l => [l.isbn, l])).values()];
+      const locs = [].concat(locId), todos = locs.flatMap(k => api.livros(k)), lidos = locs.flatMap(k => [...new Map(api.leituras(k).reverse().map(l => [l.isbn, l])).values()]);
       return {ordem: C.ordenar(todos, st.modoAutor), mover: C.movimentos(lidos, st.modoAutor), semAutor: todos.filter(l => !l.chave).length};
     },
   };

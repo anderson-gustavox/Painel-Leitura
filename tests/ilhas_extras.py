@@ -77,8 +77,8 @@ with sync_playwright() as p:
     real = True
     for larg, tema in [(320, 'dark'), (430, 'light'), (1280, 'light')]:
         c = n.new_context(viewport={'width': larg, 'height': 800}, color_scheme=tema, service_workers='block'); c.route('**/*', rota); g = c.new_page(); er = []; g.on('pageerror', lambda e: er.append(str(e))); g.goto(URL); g.evaluate(MONTA)
-        r = g.evaluate("""() => { const gr = Ilhas.grupos.find(x => x.id === 'IFT 76'); for (const p of gr.partes.slice(0, 2)) { Ilhas.escolher(p.id); Ilhas.livros(p.id).filter((l, i) => i % 3).forEach(l => Ilhas.ler(l.isbn)); }
-          const t = f => { const a = performance.now(); f(); return Math.round(performance.now() - a); }; pF.replaceChildren(); return {busca: t(() => Ilhas.procurar('de', 20)), fechar: t(() => IlhasExtras.fechamento(pF, 'IFT 76')), andamento: t(() => Ilhas.andamento())}; }""")
+        r = g.evaluate("""() => { const gr = Ilhas.grupos.find(x => x.antigos.includes('IFT 76') || x.id === 'IFT 76'); for (const p of gr.partes.slice(0, 2)) { Ilhas.escolher(p.id); Ilhas.livros(p.id).filter((l, i) => i % 3).forEach(l => Ilhas.ler(l.isbn)); }
+          const t = f => { const a = performance.now(); f(); return Math.round(performance.now() - a); }; pF.replaceChildren(); return {busca: t(() => Ilhas.procurar('de', 20)), fechar: t(() => IlhasExtras.fechamento(pF, gr.id)), andamento: t(() => Ilhas.andamento())}; }""")
         g.wait_for_timeout(400); g.evaluate("document.querySelectorAll('#pF details').forEach(d => d.open = true)"); g.wait_for_timeout(200); foto('x4-%d' % larg); m = g.evaluate(MEDE, '#prova')
         ok('planilha real em %d px (%s)' % (larg, tema), not m['baixos'] and not m['larga'] and not er and max(r.values()) < 400, '%s ms %s %s' % (r, m, er), True)
         g.evaluate("IlhasExtras.abrirBusca('de')"); g.wait_for_timeout(200); m = g.evaluate(MEDE, '.ilx-dlg'); foto('x5-%d' % larg)
