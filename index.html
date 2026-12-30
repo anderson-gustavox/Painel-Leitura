@@ -12,16 +12,16 @@
 <meta name="apple-mobile-web-app-title" content="Leitura">
 <link rel="icon" type="image/png" href="icons/icone-192.png">
 <link rel="apple-touch-icon" href="icons/icone-180.png">
-<link rel="stylesheet" href="css/style.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-estante.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-extras.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-temas.css?v=202612266">
-<link rel="stylesheet" href="css/moldura.css?v=202612266">
-<link rel="stylesheet" href="css/pc-loja.css?v=202612266">
-<link rel="stylesheet" href="css/pc-gestao.css?v=202612266">
-<link rel="stylesheet" href="css/cel-loja.css?v=202612266">
-<link rel="stylesheet" href="css/cel-gestao.css?v=202612266">
+<link rel="stylesheet" href="css/style.css?v=202612301">
+<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612301">
+<link rel="stylesheet" href="css/ilhas-estante.css?v=202612301">
+<link rel="stylesheet" href="css/ilhas-extras.css?v=202612301">
+<link rel="stylesheet" href="css/ilhas-temas.css?v=202612301">
+<link rel="stylesheet" href="css/moldura.css?v=202612301">
+<link rel="stylesheet" href="css/pc-loja.css?v=202612301">
+<link rel="stylesheet" href="css/pc-gestao.css?v=202612301">
+<link rel="stylesheet" href="css/cel-loja.css?v=202612301">
+<link rel="stylesheet" href="css/cel-gestao.css?v=202612301">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -29,7 +29,7 @@
 <nav aria-label="Ferramentas">
 <a id="nPrec" href="#precificacao" title="Analisa os livros do XML da nota de compra (capa, preços e sinopse) e calcula o preço de venda" aria-label="Análise por XML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span class="n-l">Análise por XML</span><span class="n-c">XML</span></a>
 <a id="nConf" href="#conferencia" title="Confere fisicamente os livros bipados com o XML de uma nota emitida" aria-label="Conferência de nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M8 6v12M11.500 6v7M15 6v7M20 6v5"/><path d="m12 18 2.500 2.500L20 15"/></svg><span class="n-l">Conferência de nota</span><span class="n-c">Nota</span></a>
-<a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre e da Shopee lendo a etiqueta de envio" aria-label="Conferência de pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/></svg><span class="n-l">Conferência de pedidos</span><span class="n-c">Pedidos</span></a>
+<a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre, da Shopee e da Amazon lendo a etiqueta de envio" aria-label="Conferência de pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/></svg><span class="n-l">Conferência de pedidos</span><span class="n-c">Pedidos</span></a>
 <a id="nIlh" href="#ilhas" title="Lê os livros pela câmera, mostra o que está em cada ilha e estante e acusa livro fora do tema" aria-label="Ilhas e estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V6h4v14M9 20V9h4v11M13.500 9.700l3.700-1 2.900 10.800"/></svg><span class="n-l">Ilhas e estantes</span><span class="n-c">Ilhas</span></a>
 <a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora" aria-label="Controle de estoque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-7h8v7M8 16.500h8"/></svg><span class="n-l">Controle de estoque</span><span class="n-c">Estoque</span></a>
 <a id="nMet" href="#metas" title="Compara as vendas com o ano anterior (dia da semana com dia da semana) e acompanha as metas da loja e dos setores" aria-label="Metas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="m7.500 15 4-4.500 3 2.500L20 7"/><path d="M16 7h4v4"/></svg><span class="n-l">Metas</span><span class="n-c">Metas</span></a>
@@ -195,13 +195,13 @@
 </div>
 </section>
 
-<!-- ===== Conferência de pedidos (Mercado Livre e Shopee) ===== -->
+<!-- ===== Conferência de pedidos (Mercado Livre, Shopee e Amazon) ===== -->
 <section id="v-ped" hidden>
 <h1>Conferência de pedidos</h1>
-<p class="sub" id="pdSub">Carregue o relatório do Mercado Livre e/ou da Shopee (.xlsx) e leia as etiquetas.</p>
-<div class="card drop" id="pdDrop" title="Carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> a planilha de vendas</strong><span class="hint">Mercado Livre ou Shopee (.xlsx). Dá para escolher as duas de uma vez.</span><button type="button" class="loja-abrir" hidden><span>Escolher o arquivo</span></button>
-<input type="file" id="pdXls" accept=".xlsx,.xls,.csv" multiple hidden></div>
-<ol class="loja-guia" hidden><li><b>Carregue as vendas</b><span>O relatório do <em class="pd-pl ml">Mercado Livre</em>, o de pedidos da <em class="pd-pl sp">Shopee</em> ou os dois.</span></li><li><b>Bipe a etiqueta de cada pacote</b><span>A tela diz na hora se pode despachar e quais livros vão dentro.</span></li><li><b>Veja o que falta</b><span>O total e o de cada plataforma, até zerar.</span></li></ol>
+<p class="sub" id="pdSub">Carregue a lista do Mercado Livre, da Shopee ou da Amazon e leia as etiquetas.</p>
+<div class="card drop" id="pdDrop" title="Carrega o relatório de vendas do Mercado Livre, o de pedidos da Shopee e a lista de envio da Amazon"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> a planilha de vendas</strong><span class="hint">Mercado Livre ou Shopee (.xlsx) e Amazon (.txt). Dá para escolher todas de uma vez.</span><button type="button" class="loja-abrir" hidden><span>Escolher o arquivo</span></button>
+<input type="file" id="pdXls" accept=".xlsx,.xls,.csv,.txt,.tsv,text/plain" multiple hidden></div>
+<ol class="loja-guia" hidden><li><b>Carregue as vendas</b><span>O relatório do <em class="pd-pl ml">Mercado Livre</em>, o de pedidos da <em class="pd-pl sp">Shopee</em>, a lista de envio da <em class="pd-pl az">Amazon</em> ou todos.</span></li><li><b>Bipe a etiqueta de cada pacote</b><span>A tela diz na hora se pode despachar e quais livros vão dentro.</span></li><li><b>Veja o que falta</b><span>O total, o de cada plataforma e o que está atrasado ou vence hoje.</span></li></ol>
 
 <div id="pdMain" hidden>
 <div class="card">
@@ -220,7 +220,7 @@
 
 <div class="card">
 <div class="pd-scan">
-<label class="pd-cam" for="pdFoto" title="Tira uma foto da etiqueta e lê o QR Code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Ler etiqueta com a câmera</label>
+<label class="pd-cam" for="pdFoto" title="Tira uma foto da etiqueta e lê o QR Code ou o código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Ler etiqueta com a câmera</label>
 <input type="file" id="pdFoto" accept="image/*" capture="environment" hidden>
 <button id="pdLiveBtn" class="sec" type="button" hidden title="Abre a câmera e lê o QR Code sozinho, sem tirar foto">Usar câmera ao vivo</button>
 <form class="pd-cod" id="pdForm"><label for="pdCod" hidden>Bipe a etiqueta do pacote</label><input class="tx" id="pdCod" inputmode="text" autocomplete="off" placeholder="Pedido, envio ou rastreio" title="Leitor de código de barras: bipe a etiqueta (o leitor já envia Enter)"><button type="submit">Buscar</button></form>
@@ -237,6 +237,7 @@
 <button role="tab" class="chip" data-t="ok" type="button">Conferidos</button>
 <button role="tab" class="chip" data-t="can" type="button">Cancelados</button>
 </div>
+<div class="chips pd-prazo" id="pdPrazo" role="group" aria-label="Prazo de envio" hidden></div>
 <div class="ctrl">
 <div class="pd-busca"><label for="pdBusca">Buscar</label><input class="tx" id="pdBusca" type="search" placeholder="Livro, comprador, nº da venda"></div>
 <div><label for="pdPlat">Plataforma</label><select id="pdPlat"><option value="">Plataformas: todas</option></select></div>
@@ -510,35 +511,35 @@
 </dialog>
 
 <script src="vendor/xlsx.full.min.js?v=0.20.3"></script>
-<script src="js/comum.js?v=202612266"></script>
-<script src="js/cfop-dados.js?v=202612266"></script>
-<script src="js/cfop.js?v=202612266"></script>
-<script src="js/capas.js?v=202612266"></script>
-<script src="js/nfe.js?v=202612266"></script>
-<script src="js/precificacao.js?v=202612266"></script>
-<script src="js/lote.js?v=202612266"></script>
-<script src="js/conferencia.js?v=202612266"></script>
-<script src="js/pedidos.js?v=202612266"></script>
-<script src="js/estoque-parse.js?v=202612266"></script>
-<script src="js/estoque.js?v=202612266"></script>
-<script src="js/metas-core.js?v=202612266"></script>
-<script src="js/metas-planilha.js?v=202612266"></script>
-<script src="js/metas-modelo.js?v=202612266"></script>
-<script src="js/metas-db.js?v=202612266"></script>
-<script src="js/metas-equipe.js?v=202612266"></script>
-<script src="js/metas-vendedores.js?v=202612266"></script>
-<script src="js/metas-escala.js?v=202612266"></script>
-<script src="js/metas-analise.js?v=202612266"></script>
-<script src="js/metas.js?v=202612266"></script>
-<script src="js/ilhas-core.js?v=202612266"></script>
-<script src="js/ilhas-dados.js?v=202612266"></script>
-<script src="js/ilhas-extras.js?v=202612266"></script>
-<script src="js/ilhas-leitor.js?v=202612266"></script>
-<script src="js/ilhas-leitura.js?v=202612266"></script>
-<script src="js/ilhas-temas.js?v=202612266"></script>
-<script src="js/ilhas-estante.js?v=202612266"></script>
-<script src="js/ilhas.js?v=202612266"></script>
-<script src="js/pwa.js?v=202612266"></script>
-<script src="js/app.js?v=202612266"></script>
+<script src="js/comum.js?v=202612301"></script>
+<script src="js/cfop-dados.js?v=202612301"></script>
+<script src="js/cfop.js?v=202612301"></script>
+<script src="js/capas.js?v=202612301"></script>
+<script src="js/nfe.js?v=202612301"></script>
+<script src="js/precificacao.js?v=202612301"></script>
+<script src="js/lote.js?v=202612301"></script>
+<script src="js/conferencia.js?v=202612301"></script>
+<script src="js/pedidos.js?v=202612301"></script>
+<script src="js/estoque-parse.js?v=202612301"></script>
+<script src="js/estoque.js?v=202612301"></script>
+<script src="js/metas-core.js?v=202612301"></script>
+<script src="js/metas-planilha.js?v=202612301"></script>
+<script src="js/metas-modelo.js?v=202612301"></script>
+<script src="js/metas-db.js?v=202612301"></script>
+<script src="js/metas-equipe.js?v=202612301"></script>
+<script src="js/metas-vendedores.js?v=202612301"></script>
+<script src="js/metas-escala.js?v=202612301"></script>
+<script src="js/metas-analise.js?v=202612301"></script>
+<script src="js/metas.js?v=202612301"></script>
+<script src="js/ilhas-core.js?v=202612301"></script>
+<script src="js/ilhas-dados.js?v=202612301"></script>
+<script src="js/ilhas-extras.js?v=202612301"></script>
+<script src="js/ilhas-leitor.js?v=202612301"></script>
+<script src="js/ilhas-leitura.js?v=202612301"></script>
+<script src="js/ilhas-temas.js?v=202612301"></script>
+<script src="js/ilhas-estante.js?v=202612301"></script>
+<script src="js/ilhas.js?v=202612301"></script>
+<script src="js/pwa.js?v=202612301"></script>
+<script src="js/app.js?v=202612301"></script>
 </body>
 </html>

@@ -1,17 +1,38 @@
 'use strict';
-// ===== Conferência de pedidos (Mercado Livre e Shopee) =====
+// ===== Conferência de pedidos (Mercado Livre, Shopee e Amazon) =====
 // Carrega os relatórios de vendas, lê o QR Code / código de barras da etiqueta e marca o pacote como conferido.
 // Mostra o progresso total e o de cada plataforma separado.
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const KEY = 'ml-conferencia-v1';
-  let S = {pk: [], done: {}, files: {}, tab: 'falta', plat: ''};
+  let S = {pk: [], done: {}, files: {}, tab: 'falta', plat: '', prz: []};
 
   // Plataformas: ordem fixa e classe de cor.
-  const ORDEM = ['Mercado Livre', 'Shopee'];
+  const ORDEM = ['Mercado Livre', 'Shopee', 'Amazon'];
   const plat = p => p.src || 'Mercado Livre';
-  const cls = src => src === 'Shopee' ? 'sp' : src === 'Mercado Livre' ? 'ml' : 'ou';
+  const cls = src => ({'Mercado Livre': 'ml', 'Shopee': 'sp', 'Amazon': 'az'})[src] || 'ou';
+  const rotVenda = p => plat(p) === 'Mercado Livre' ? 'Venda' : 'Pedido';
+  const nome = p => p.comp || rotVenda(p) + ' ' + p.vendas.join(', '); // a lista da Amazon não traz o comprador
   const plats = () => [...new Set(S.pk.map(plat))].sort((a, b) => (ORDEM.indexOf(a) + 1 || 99) - (ORDEM.indexOf(b) + 1 || 99) || a.localeCompare(b));
+
+  /* ---------- prazo de envio ---------- */
+  // Tudo no horário de Brasília (UTC-3, sem horário de verão), igual ao dos relatórios.
+  const brasilia = ms => new Date(ms - 3 * 36e5).toISOString().slice(0, 16).replace('T', ' ');
+  const hoje = () => brasilia(Date.now()).slice(0, 10);
+  const PRAZOS = [['atras', 'Atrasados'], ['hoje', 'Vencem hoje'], ['prox', 'Próximos dias'], ['sem', 'Sem prazo']];
+  // Dias até o prazo: negativo = atrasado, 0 = hoje. null = o relatório não diz.
+  function dias(p) {
+    const m = String(p.prazo || '').match(/^\d{4}-\d\d-\d\d/), n = m ? Math.round((Date.parse(m[0]) - Date.parse(hoje())) / 864e5) : NaN;
+    return Number.isNaN(n) ? null : n;
+  }
+  function situacao(p) {
+    if (p.can) return 'sem';
+    if (/^Atrasado/.test(p.stPt)) return 'atras'; // o Mercado Livre só diz isso, sem a data
+    const d = /^(enviad|conclu|entreg|a caminho)/i.test(p.stPt) ? null : dias(p); // já saiu: não vence mais
+    return d === null ? 'sem' : d < 0 ? 'atras' : d ? 'prox' : 'hoje';
+  }
+  const rank = p => PRAZOS.findIndex(x => x[0] === situacao(p));
+  const porPrazo = arr => [...arr].sort((a, b) => rank(a) - rank(b) || String(a.prazo || '').localeCompare(String(b.prazo || '')));
 
   /* ---------- leitura da planilha ---------- */
   function traduz(st) {
@@ -39,7 +60,9 @@
     if (hi < 0) {
       const si = rows.findIndex(r => r && r.some(x => String(x || '').trim() === 'ID do pedido'));
       if (si >= 0) return parseShopee(rows, si);
-      throw new Error('Formato não reconhecido. Use o relatório de vendas do Mercado Livre ou o de pedidos da Shopee.');
+      const ai = rows.findIndex(r => r && ['order-id', 'sku', 'product-name'].every(n => r.some(x => String(x || '').trim() === n)));
+      if (ai >= 0) return parseAmazon(rows, ai);
+      throw new Error('Formato não reconhecido. Use o relatório de vendas do Mercado Livre, o de pedidos da Shopee ou a lista de envio da Amazon (.txt).');
     }
     const H = rows[hi].map(h => String(h || '').trim());
     const col = n => H.indexOf(n);
@@ -81,7 +104,7 @@
       let p = map.get(key);
       if (!p) {
         const st = v(r, c.st) + (v(r, c.dev) ? ' · ' + v(r, c.dev) : '');
-        p = {id: key, src: 'Shopee', vendas: [ped], env: '', rast: v(r, c.rast), st, desc: '', comp: v(r, c.comp) || v(r, c.user), cid: last(r, 'Cidade'), forma: v(r, c.op) || 'Shopee', prazo: v(r, c.prazo), data: v(r, c.data), itens: []};
+        p = {id: key, src: 'Shopee', vendas: [ped], env: '', rast: v(r, c.rast), st, desc: '', comp: v(r, c.comp) || v(r, c.user), cid: last(r, 'Cidade'), forma: v(r, c.op) || 'Shopee', prazo: v(r, c.prazo).replace(/^(\d\d)\/(\d\d)\/(\d{4})/, '$3-$2-$1'), data: v(r, c.data), itens: []};
         map.set(key, p); out.push(p);
       }
       if (!tit) continue;
@@ -89,6 +112,61 @@
       p.itens.push({tit, var: v(r, c.var), sku: v(r, c.sku) || v(r, c.skuP), pub: '', un});
     }
     return out.filter(p => p.itens.length).map(p => ({...p, stPt: traduz(p.st), can: /cancel/i.test(p.st)}));
+  }
+  // "&atilde;" -> "ã" (a Amazon manda alguns nomes assim). O documento criado aqui não roda nada.
+  const semEntidade = s => /&(#\w+|\w+);/.test(s) ? new DOMParser().parseFromString(s.replace(/</g, '&lt;'), 'text/html').body.textContent : s;
+  const MES = {Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12'};
+  // "Mon, Dec 28 2026, 1:00 PM-6:00 PM GMT-03:00" -> "28/12 13h–18h"
+  function coleta(s) {
+    const m = s.match(/([A-Z][a-z]{2}) (\d{1,2}),? \d{4}, (\d{1,2}):(\d\d) ([AP]M) ?- ?(\d{1,2}):(\d\d) ([AP]M)/);
+    if (!m || !MES[m[1]]) return '';
+    const h = (x, min, ap) => (+x % 12 + (ap === 'PM' ? 12 : 0)) + 'h' + (min === '00' ? '' : min);
+    return `${m[2].padStart(2, '0')}/${MES[m[1]]} ${h(m[3], m[4], m[5])}–${h(m[6], m[7], m[8])}`;
+  }
+  const CAPA = {paperback: 'Brochura', hardcover: 'Capa dura', 'mass market paperback': 'Livro de bolso', 'spiral-bound': 'Espiral', 'board book': 'Livro cartonado'};
+  // "Título [Paperback] [2025] Autor" -> título e "Brochura · 2025 · Autor"
+  function produto(s) {
+    const m = s.match(/^(.*?\S)\s*\[([^\]]+)\]\s*\[(\d{4})\]\s*(.*)$/);
+    return m ? {tit: m[1], var: [CAPA[m[2].toLowerCase()] || m[2], m[3], m[4]].filter(Boolean).join(' · ')} : {tit: s, var: ''};
+  }
+  function parseAmazon(rows, hi) {
+    const H = rows[hi].map(h => String(h || '').trim());
+    const v = (r, n) => { const i = H.indexOf(n); return i < 0 ? '' : semEntidade(String(r[i] ?? '').trim()); };
+    const map = new Map(), out = [];
+    for (let i = hi + 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r || !r.length) continue;
+      const ped = v(r, 'order-id'), nomeP = v(r, 'product-name'), item = v(r, 'order-item-id'), rast = v(r, 'tracking-id'), sku = v(r, 'sku');
+      if (!ped || !nomeP) continue;
+      // O mesmo pedido pode sair em mais de um pacote: quem separa é o rastreio, que entra no id.
+      const base = 'AZ:' + (v(r, 'package-identifier') || ped), pacs = map.get(base) || [];
+      map.set(base, pacs);
+      let p = rast ? pacs.find(x => x.rast === rast) || pacs.find(x => !x.rast) : pacs[0];
+      if (!p) {
+        const uf = v(r, 'ship-state'), serv = v(r, 'ship-service-level');
+        p = {id: base, src: 'Amazon', vendas: [ped], env: '', rast: '', st: 'A enviar', stPt: 'A enviar', can: false, desc: '', comp: '', cid: [v(r, 'ship-city'), uf.length === 2 ? uf.toUpperCase() : uf].filter(Boolean).join(' - '), forma: !serv || /^standard$/i.test(serv) ? 'Envio padrão' : serv, prazo: '', coleta: coleta(v(r, 'pickup-slot')), data: v(r, 'purchase-date'), itens: [], vistos: new Set()};
+        pacs.push(p); out.push(p);
+      }
+      if (rast) { p.rast = rast; p.id = base + '|' + rast; }
+      if (/^true$/i.test(v(r, 'verge-of-cancellation'))) p.st = p.stPt = 'Risco de cancelamento';
+      // A hora vem em UTC: 02:59 do dia 29 é 23:59 do dia 28 aqui. Vale o item que vence antes.
+      const env = v(r, 'expected-ship-date'), t = Date.parse(/T[\d:.]+$/.test(env) ? env + 'Z' : env), prazo = Number.isNaN(t) ? '' : brasilia(t);
+      if (prazo && (!p.prazo || prazo < p.prazo)) p.prazo = prazo;
+      // Linha repetida. O livro entra na conta porque o Excel estraga números compridos (1,23457E+14).
+      const k = [item, sku, nomeP].join('|');
+      if (item && p.vistos.has(k)) continue;
+      p.vistos.add(k);
+      p.itens.push({...produto(nomeP), sku, pub: v(r, 'asin'), un: parseFloat(v(r, 'quantity-purchased').replace(',', '.')) || 1});
+    }
+    return out.map(({vistos, ...p}) => p);
+  }
+  // A lista da Amazon é texto separado por tabulação. Devolve as linhas, ou null se for outro tipo de arquivo.
+  function linhasTexto(buf) {
+    const b = new Uint8Array(buf);
+    if ((b[0] === 0x50 && b[1] === 0x4B) || b[0] === 0xD0) return null; // .xlsx e .xls
+    let t;
+    try { t = new TextDecoder(b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : 'utf-8', {fatal: true}).decode(b); } catch (e) { t = new TextDecoder('windows-1252').decode(b); }
+    const l = t.split(/\r\n|\n|\r/);
+    return l.slice(0, 10).some(x => x.includes('order-id') && x.includes('\t')) ? l.map(x => x.split('\t')) : null;
   }
   // Procura o pacote a partir do texto lido no QR / código de barras.
   function acha(pk, txt) {
@@ -98,6 +176,17 @@
     const toks = up.match(/[A-Z0-9]{6,}/g) || [];
     const nums = up.match(/\d{8,}/g) || [];
     const chaves = p => [p.env, ...p.vendas, p.rast].filter(k => k && k.length > 5).map(k => k.toUpperCase());
+    // Amazon: número do pedido com ou sem traços, ou rastreio com ou sem o "tx" do final.
+    const az = pk.filter(p => p.src === 'Amazon');
+    if (az.length) {
+      const limpo = x => x.toUpperCase().replace(/TX$/, ''), lidos = new Set(toks.map(limpo));
+      let hit = az.find(p => p.rast && lidos.has(limpo(p.rast)));
+      if (hit) return {p: hit, how: 'rastreio'};
+      const peds = (up.match(/(?<!\d)\d{3}\D?\d{7}\D?\d{7}(?!\d)/g) || []).map(x => x.replace(/\D/g, ''));
+      const hits = az.filter(p => p.vendas.some(x => peds.includes(x.replace(/\D/g, ''))));
+      if (hits.length > 1) return {varios: hits};
+      if (hits.length) return {p: hits[0], how: 'venda'};
+    }
     for (const p of pk) {
       if (p.env && nums.includes(p.env)) return {p, how: 'envio'};
       if (p.vendas.some(x => toks.includes(x.toUpperCase()) || nums.includes(x))) return {p, how: 'venda'};
@@ -117,7 +206,7 @@
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (d && d.pk) {
-        S = Object.assign(S, d); S.files = S.files || {};
+        S = Object.assign(S, d); S.files = S.files || {}; S.prz = Array.isArray(S.prz) ? S.prz : [];
         if (d.file && !S.files['Mercado Livre']) S.files['Mercado Livre'] = d.file;
         S.pk.forEach(p => { p.src = p.src || 'Mercado Livre'; });
       }
@@ -127,18 +216,22 @@
   // Outra aba gravou: pega os pacotes e as conferências dela (aba e filtro abertos aqui não mudam).
   addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
-    const {tab, plat: pl} = S; carrega(); S.tab = tab; S.plat = pl; tudo();
+    const {tab, plat: pl, prz} = S; carrega(); S.tab = tab; S.plat = pl; S.prz = prz; tudo();
   });
 
   async function carregaArquivos(files) {
     const msgs = [], erros = [], lidas = new Set();
     for (const f of files) {
       try {
-        const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        // número comprido (ISBN, venda, envio) sairia como 9,78E+12: usa o valor inteiro
-        for (const k in ws) { const c = ws[k]; if (c && c.t === 'n' && Number.isInteger(c.v) && /E\+/i.test(c.w || XLSX.utils.format_cell(c))) c.w = String(c.v); }
-        const rows = XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''});
+        const buf = await f.arrayBuffer();
+        let rows = linhasTexto(buf);
+        if (!rows) {
+          const wb = XLSX.read(buf, {type: 'array'});
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          // número comprido (ISBN, venda, envio) sairia como 9,78E+12: usa o valor inteiro
+          for (const k in ws) { const c = ws[k]; if (c && c.t === 'n' && Number.isInteger(c.v) && /E\+/i.test(c.w || XLSX.utils.format_cell(c))) c.w = String(c.v); }
+          rows = XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''});
+        }
         const pk = parse(rows);
         if (!pk.length) throw new Error('nenhum pedido encontrado');
         const src = pk[0].src;
@@ -147,31 +240,48 @@
         S.pk = S.pk.filter(p => plat(p) !== src || (junto && !novos.has(p.id))).concat(pk);
         S.files[src] = junto ? S.files[src] + ' + ' + f.name : f.name;
         lidas.add(src);
-        msgs.push(`${pk.length} pacotes da ${src === 'Shopee' ? 'Shopee' : 'planilha do Mercado Livre'}`);
+        msgs.push(`${pk.length} ${pk.length > 1 ? 'pacotes' : 'pacote'} da ${src === 'Mercado Livre' ? 'planilha do Mercado Livre' : src}`);
       } catch (err) { erros.push(`${f.name}: ${err.message}`); }
     }
     const ids = new Set(S.pk.map(p => p.id));
+    // Pedido da Amazon conferido antes de ter rastreio: a conferência passa para o pacote, se for um só.
+    for (const k of Object.keys(S.done)) {
+      if (!k.startsWith('AZ:') || k.includes('|') || ids.has(k)) continue;
+      const pacs = S.pk.filter(p => p.id.startsWith(k + '|'));
+      if (pacs.length === 1 && !S.done[pacs[0].id]) S.done[pacs[0].id] = S.done[k];
+    }
     for (const k of Object.keys(S.done)) if (!ids.has(k)) delete S.done[k];
+    if (msgs.length) S.prz = []; // lista nova começa mostrando tudo
     salva(); tudo();
-    mostra((msgs.length ? `<div class="card pd-card ok"><div class="pd-verd"><span class="pd-dot"></span>Carregado: ${esc(msgs.join(' e '))}</div><p class="pd-meta">Agora leia a etiqueta de cada pacote.</p></div>` : '') +
+    const nPrz = k => S.pk.filter(p => lidas.has(plat(p)) && !p.can && situacao(p) === k).length;
+    const resumo = [['atras', 'atrasado', 'atrasados'], ['hoje', 'vence hoje', 'vencem hoje'], ['prox', 'para os próximos dias', 'para os próximos dias']].map(([k, um, mais]) => [nPrz(k), um, mais]).filter(x => x[0]).map(([n, um, mais]) => n + ' ' + (n > 1 ? mais : um)).join(', ');
+    mostra((msgs.length ? `<div class="card pd-card ok"><div class="pd-verd"><span class="pd-dot"></span>Carregado: ${esc(msgs.join(' e '))}</div>${resumo ? `<p class="pd-meta"><b>Prazo de envio:</b> ${resumo}.</p>` : ''}<p class="pd-meta">Agora leia a etiqueta de cada pacote.</p></div>` : '') +
       (erros.length ? `<div class="card pd-card no"><div class="pd-verd"><span class="pd-dot"></span>Não consegui ler</div><p class="pd-meta">${erros.map(esc).join('<br>')}</p></div>` : ''));
     if (msgs.length) $('pdCod').focus();
   }
   areaArquivo('pdDrop', 'pdXls', carregaArquivos, true);
   $('pdTroca').addEventListener('click', () => $('pdXls').click());
 
-  /* ---------- leitura do QR (jsQR só é carregado quando precisa) ---------- */
-  let jsqrP = null;
-  const precisaJsQR = () => jsqrP || (jsqrP = new Promise((ok, falha) => {
-    if (window.jsQR) return ok();
+  /* ---------- leitura do QR e do código de barras (os leitores só são carregados quando precisa) ---------- */
+  const script = src => { let p = null; return () => p || (p = new Promise((ok, falha) => {
     const s = document.createElement('script');
-    s.src = 'vendor/jsQR.js'; s.onload = ok; s.onerror = () => { jsqrP = null; falha(new Error('não consegui carregar o leitor de QR Code')); };
+    s.src = src; s.onload = ok; s.onerror = () => { p = null; s.remove(); falha(new Error('não consegui carregar o leitor de etiquetas')); };
     document.head.appendChild(s);
-  }));
+  })); };
+  const carregaJsQR = script('vendor/jsQR.js'), carregaZXing = script('vendor/zxing-reader.js');
+  const precisaJsQR = () => window.jsQR ? Promise.resolve() : carregaJsQR();
+  // Sem leitor próprio no navegador (iPhone), o rastreio em código de barras (Code 128) é lido pelo zxing.
+  async function lerBarras(img, realce) {
+    if (!window.LeitorZXing) await carregaZXing();
+    return (await LeitorZXing.ler(img, realce, true)).map(a => a.texto);
+  }
+  // O código lido é mesmo de um pacote da lista? A etiqueta pode trazer outros (CEP, site).
+  const serve = txt => { const r = acha(S.pk, txt); return !!(r && !r.livro); };
   async function lerImagem(file) {
+    const vistos = new Set(), bom = l => { l.forEach(x => vistos.add(x)); return serve([...vistos].join(' ')); };
     const bmp = await createImageBitmap(file);
     if ('BarcodeDetector' in window) {
-      try { const d = new BarcodeDetector(); const r = await d.detect(bmp); if (r.length) return r.map(x => x.rawValue); } catch (e) {}
+      try { const d = new BarcodeDetector(); const r = await d.detect(bmp); if (bom(r.map(x => x.rawValue))) return [...vistos]; } catch (e) {}
     }
     await precisaJsQR();
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
@@ -181,16 +291,22 @@
       cx.drawImage(bmp, 0, 0, cv.width, cv.height);
       const img = cx.getImageData(0, 0, cv.width, cv.height);
       const q = jsQR(img.data, img.width, img.height, {inversionAttempts: 'attemptBoth'});
-      if (q && q.data) return [q.data];
+      if (q && q.data && bom([q.data])) return [...vistos];
     }
-    return [];
+    for (const [max, realce] of [[2000, false], [2000, true], [1200, false]]) {
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      try { if (bom(await lerBarras(cx.getImageData(0, 0, cv.width, cv.height), realce))) break; } catch (e) { if (!vistos.size) throw e; break; }
+    }
+    return [...vistos];
   }
   $('pdFoto').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     mostra('<div class="card pd-card"><div class="pd-verd">Lendo etiqueta…</div></div>');
     try {
       const lidos = await lerImagem(f);
-      if (!lidos.length) mostra(`<div class="card pd-card no"><div class="pd-verd"><span class="pd-dot"></span>Não achei o QR Code na foto</div><p class="pd-meta">Tente de novo mais perto, com o QR inteiro e bem iluminado, ou digite o número do envio.</p></div>`);
+      if (!lidos.length) mostra(`<div class="card pd-card no"><div class="pd-verd"><span class="pd-dot"></span>Não achei o código na foto</div><p class="pd-meta">Tente de novo mais perto, com o código inteiro e bem iluminado, ou digite o número do pedido ou do rastreio.</p></div>`);
       else confere(lidos.join(' '));
     } catch (err) { mostra(`<div class="card pd-card no"><div class="pd-verd"><span class="pd-dot"></span>Erro ao ler a foto</div><p class="pd-meta">${esc(err.message)}</p></div>`); }
     e.target.value = '';
@@ -203,25 +319,39 @@
   $('pdLiveBtn').addEventListener('click', async () => {
     if (stream || abrindo) return;
     abrindo = true;
+    let meu = null; // esta abertura da câmera: se fechar e abrir outra, a leitura pendente não vale
     try {
-      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+      meu = stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
       if (location.hash !== '#pedidos') return fecha(); // saiu da tela enquanto a câmera abria
-      const v = $('pdVid'); v.srcObject = stream; await v.play(); $('pdLive').hidden = false;
+      const v = $('pdVid'); v.srcObject = stream; await v.play(); if (stream !== meu) return; $('pdLive').hidden = false;
       const det = 'BarcodeDetector' in window ? new BarcodeDetector() : null;
       if (!det) await precisaJsQR();
+      if (stream !== meu) return;
       const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
+      let n = 0, semAchar = 0;
+      const vistos = new Set();
       const tick = async () => {
-        if (!stream) return;
+        if (stream !== meu) return;
         let txt = '';
         try {
           if (det) { const r = await det.detect(v); if (r.length) txt = r.map(x => x.rawValue).join(' '); }
-          else if (v.videoWidth) { const k = Math.min(1, 800 / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cx.drawImage(v, 0, 0, cv.width, cv.height); const q = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); if (q) txt = q.data; }
+          else if (v.videoWidth) {
+            const quadro = max => { const k = Math.min(1, max / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cx.drawImage(v, 0, 0, cv.width, cv.height); return cx.getImageData(0, 0, cv.width, cv.height); };
+            const q = jsQR(quadro(800).data, cv.width, cv.height);
+            txt = q ? q.data : '';
+            if (!serve(txt)) txt = [txt, ...await lerBarras(quadro(1600), n++ % 2 === 1)].filter(Boolean).join(' ');
+          }
         } catch (e) {}
+        if (stream !== meu) return; // fechou enquanto lia
+        // Leu um código que não é da lista: tenta mais um pouco, o rastreio pode estar ao lado.
+        if (txt) { vistos.add(txt); txt = [...vistos].join(' '); }
+        if (txt && !serve(txt) && semAchar++ < 6) txt = '';
         if (txt) { fecha(); confere(txt); if (navigator.vibrate) navigator.vibrate(80); }
         else loop = setTimeout(tick, 200);
       };
       tick();
     } catch (e) {
+      if (meu && stream !== meu) return; // fecharam enquanto abria
       fecha();
       $('pdLiveBtn').hidden = true;
       mostra(`<div class="card pd-card dup"><div class="pd-verd"><span class="pd-dot"></span>Câmera ao vivo bloqueada aqui</div><p class="pd-meta">Use o botão "Ler etiqueta com a câmera", que tira uma foto.</p></div>`);
@@ -239,11 +369,19 @@
   function itensHTML(p) {
     return '<ul class="pd-its">' + p.itens.map(i => `<li><span class="pd-qty">${i.un}×</span><div><b>${esc(i.tit)}</b>${i.var && i.var !== '-' ? `<small>${esc(i.var)}</small>` : ''}<small>EAN/SKU ${esc(i.sku || '—')}</small></div></li>`).join('') + '</ul>';
   }
-  function tagsHTML(p, semPlat) {
-    return `${semPlat ? '' : platTag(p)}<span class="pd-tag">${esc(p.forma)}</span>${p.prazo ? `<span class="pd-tag">Enviar até ${esc(p.prazo.slice(8, 10) + '/' + p.prazo.slice(5, 7) + ' ' + p.prazo.slice(11, 16))}</span>` : ''}<span class="pd-tag${p.can ? ' r' : /Sem dados|Atrasado|pronta|Não pago/.test(p.stPt) ? ' w' : ''}">${esc(p.stPt)}</span>`;
+  function venceTag(p) {
+    if (p.can || /^Atrasado/.test(p.stPt)) return '';
+    const k = situacao(p), d = dias(p); if (k === 'sem') return '';
+    const txt = k === 'hoje' ? 'Vence hoje' : k === 'atras' ? `Atrasado ${-d} ${d < -1 ? 'dias' : 'dia'}` : d === 1 ? 'Vence amanhã' : `Vence em ${d} dias`;
+    return `<span class="pd-tag${k === 'atras' ? ' r' : k === 'hoje' ? ' w' : ''}">${txt}</span>`;
   }
+  function tagsHTML(p, semPlat) {
+    const prazo = /^\d{4}-\d\d-\d\d/.test(p.prazo || '') ? p.prazo.slice(8, 10) + '/' + p.prazo.slice(5, 7) + ' ' + p.prazo.slice(11, 16) : p.prazo;
+    return `${semPlat ? '' : platTag(p)}${venceTag(p)}${p.forma === 'Envio padrão' ? '' : `<span class="pd-tag">${esc(p.forma)}</span>`}${prazo ? `<span class="pd-tag">Enviar até ${esc(prazo)}</span>` : ''}${p.coleta ? `<span class="pd-tag">Coleta ${esc(p.coleta)}</span>` : ''}${p.src === 'Amazon' && p.stPt === 'A enviar' ? '' : `<span class="pd-tag${p.can || /^Atrasado/.test(p.stPt) ? ' r' : /Sem dados|pronta|Não pago|Risco/.test(p.stPt) ? ' w' : ''}">${esc(p.stPt)}</span>`}`;
+  }
+  const refHTML = p => `${p.comp ? `${rotVenda(p)} ${esc(p.vendas.join(', '))} · ` : ''}${p.env ? 'Envio ' + esc(p.env) : 'Rastreio ' + esc(p.rast || '—')}`;
   function metaHTML(p) {
-    return `<p class="pd-meta">${esc(p.comp)}${p.cid ? ' · ' + esc(p.cid) : ''}<br>${p.src === 'Shopee' ? 'Pedido' : 'Venda'} ${esc(p.vendas.join(', '))} · ${p.env ? 'Envio ' + esc(p.env) : 'Rastreio ' + esc(p.rast || '—')}</p>`;
+    return `<p class="pd-meta">${esc(nome(p))}${p.cid ? ' · ' + esc(p.cid) : ''}<br>${refHTML(p)}</p>`;
   }
   // Card do resultado com a faixa da cor da plataforma.
   const cardP = (p, est, corpo) => `<div class="card pd-card ${est} pl-${cls(plat(p))}">${corpo}</div>`;
@@ -251,9 +389,14 @@
     if (!S.pk.length) { mostra('<div class="card pd-card no"><div class="pd-verd"><span class="pd-dot"></span>Carregue a planilha primeiro</div></div>'); return; }
     const r = acha(S.pk, txt);
     if (!r) { mostra(`<div class="card pd-card no"><div class="pd-verd"><span class="pd-dot"></span>Não está na lista</div><p class="pd-meta">Código lido: ${esc(String(txt).slice(0, 120))}</p><p class="pd-meta">Pode ser um pedido de outro relatório. Confira se a planilha é a mais recente.</p></div>`); return; }
+    if (r.varios) {
+      const f = r.varios.filter(p => !S.done[p.id]).length;
+      mostra(`<div class="card pd-card dup"><div class="pd-verd"><span class="pd-dot"></span>Pedido com ${r.varios.length} pacotes: bipe o rastreio</div><p class="pd-meta">${f ? `${f > 1 ? 'Faltam' : 'Falta'} ${f}.` : 'Todos já conferidos.'}</p>${r.varios.map(p => `<div class="pd-pk pl-az"><h3>Rastreio ${esc(p.rast || '—')}</h3><span></span><p>${tagsHTML(p)}${S.done[p.id] ? ' conferido ' + esc(S.done[p.id]) : ''} ${p.itens.map(i => i.un + '× ' + esc(i.tit)).join(' + ')}</p></div>`).join('')}</div>`);
+      return;
+    }
     if (r.livro) {
       const pend = r.livro.filter(p => !S.done[p.id] && !p.can);
-      mostra(`<div class="card pd-card dup"><div class="pd-verd"><span class="pd-dot"></span>Esse código é de um livro</div><p class="pd-meta">EAN ${esc(r.sku)} aparece em ${r.livro.length} pacote(s), ${pend.length} ainda faltando.</p>${pend.slice(0, 8).map(p => `<div class="pd-pk pl-${cls(plat(p))}"><h3>${esc(p.comp)}</h3><span></span><p>${tagsHTML(p)} Venda ${esc(p.vendas.join(', '))} · ${p.itens.map(i => i.un + '× ' + esc(i.tit)).join(' + ')}</p></div>`).join('')}</div>`);
+      mostra(`<div class="card pd-card dup"><div class="pd-verd"><span class="pd-dot"></span>Esse código é de um livro</div><p class="pd-meta">EAN ${esc(r.sku)} aparece em ${r.livro.length} pacote(s), ${pend.length} ainda faltando.</p>${pend.slice(0, 8).map(p => `<div class="pd-pk pl-${cls(plat(p))}"><h3>${esc(nome(p))}</h3><span></span><p>${tagsHTML(p)} ${refHTML(p)} · ${p.itens.map(i => i.un + '× ' + esc(i.tit)).join(' + ')}</p></div>`).join('')}</div>`);
       return;
     }
     const p = r.p;
@@ -267,7 +410,11 @@
     mostra(cardP(p, 'ok', `<div class="pd-verd"><span class="pd-dot"></span>Na lista · ${n} ${n > 1 ? 'itens' : 'item'} no pacote</div>${metaHTML(p)}<div>${tagsHTML(p)}</div>${itensHTML(p)}<div class="acts"><button class="sec" data-un="${esc(p.id)}" type="button">Desfazer conferência</button></div>`));
     if (navigator.vibrate) navigator.vibrate(60);
   }
-  function mostra(h) { $('pdRes').innerHTML = h; }
+  function mostra(h) {
+    $('pdRes').innerHTML = h;
+    // No celular o botão da câmera é fixo: quem leu lá embaixo na lista precisa ver a resposta.
+    if (h && matchMedia('(max-width:760px)').matches) $('pdRes').scrollIntoView({block: 'nearest'});
+  }
   $('pdRes').addEventListener('click', e => {
     const b = e.target.closest('[data-un]');
     if (b) { delete S.done[b.dataset.un]; salva(); tudo(); mostra('<div class="card pd-card"><div class="pd-verd">Conferência desfeita</div></div>'); }
@@ -302,25 +449,42 @@
   });
 
   /* ---------- listas ---------- */
-  function filtra(arr) {
+  function filtra(arr, semPrazo) {
     const q = $('pdBusca').value.trim().toLowerCase(), f = $('pdEnvio').value;
-    return arr.filter(p => (!S.plat || plat(p) === S.plat) && (!f || p.forma === f) && (!q || [p.comp, p.cid, p.env, p.rast, ...p.vendas, ...p.itens.map(i => i.tit + ' ' + i.sku)].join(' ').toLowerCase().includes(q)));
+    return arr.filter(p => (!S.plat || plat(p) === S.plat) && (!f || p.forma === f) && (semPrazo || !S.prz.length || S.prz.includes(situacao(p))) && (!q || [p.comp, p.cid, p.env, p.rast, ...p.vendas, ...p.itens.map(i => i.tit + ' ' + i.var + ' ' + i.sku)].join(' ').toLowerCase().includes(q)));
   }
   function pkHTML(p, btn) {
-    return `<div class="pd-pk pl-${cls(plat(p))}"><h3>${esc(p.comp)}</h3><span>${btn}</span><p>${tagsHTML(p, true)} ${p.src === 'Shopee' ? 'Pedido' : 'Venda'} ${esc(p.vendas.join(', '))} · ${p.env ? 'Envio ' + esc(p.env) : 'Rastreio ' + esc(p.rast || '—')}${S.done[p.id] ? ' · conferido ' + esc(S.done[p.id]) : ''}</p><ul>${p.itens.map(i => `<li>${i.un}× ${esc(i.tit)}${i.var && i.var !== '-' ? ' (' + esc(i.var) + ')' : ''}</li>`).join('')}</ul></div>`;
+    return `<div class="pd-pk pl-${cls(plat(p))}"><h3>${esc(nome(p))}</h3><span>${btn}</span><p>${tagsHTML(p, true)} ${!p.comp && p.cid ? esc(p.cid) + ' · ' : ''}${refHTML(p)}${S.done[p.id] ? ' · conferido ' + esc(S.done[p.id]) : ''}</p><ul>${p.itens.map(i => `<li>${i.un}× ${esc(i.tit)}${i.var && i.var !== '-' ? ' (' + esc(i.var) + ')' : ''}</li>`).join('')}</ul></div>`;
   }
   // Separa a lista em blocos por plataforma, cada um com cabeçalho colorido.
-  function porPlat(arr, linha, vazio) {
+  // Com comPrazo = true, ordena pelo prazo e separa atrasados, hoje e próximos dias dentro de cada plataforma.
+  function porPlat(arr, linha, vazio, comPrazo) {
     if (!arr.length) return `<p class="pd-vazio">${vazio}</p>`;
     return plats().map(src => {
       const a = arr.filter(p => plat(p) === src); if (!a.length) return '';
-      return `<div class="pd-grupo pl-${cls(src)}"><div class="pd-grupo-cab"><span class="pd-pl ${cls(src)}">${esc(src)}</span><span>${a.length} pacote${a.length > 1 ? 's' : ''}</span></div>${a.map(linha).join('')}</div>`;
+      return `<div class="pd-grupo pl-${cls(src)}"><div class="pd-grupo-cab"><span class="pd-pl ${cls(src)}">${esc(src)}</span><span>${a.length} pacote${a.length > 1 ? 's' : ''}</span></div>${comPrazo ? blocosPrazo(a, linha) : a.map(linha).join('')}</div>`;
     }).join('');
   }
+  function blocosPrazo(arr, linha) {
+    if (arr.every(p => situacao(p) === 'sem')) return arr.map(linha).join('');
+    const a = porPrazo(arr);
+    return PRAZOS.map(([k, rot]) => { const b = a.filter(p => situacao(p) === k); return b.length ? `<div class="pd-prz-cab ${k}">${rot} <b>${b.length}</b></div>` + b.map(linha).join('') : ''; }).join('');
+  }
+  // Botões do prazo: dá para ligar mais de um (atrasados + hoje). Os números são os da aba aberta.
+  function filtroPrazo(base) {
+    const tem = new Set(S.pk.filter(p => !S.plat || plat(p) === S.plat).map(situacao)), usa = ['atras', 'hoje', 'prox'].some(k => tem.has(k));
+    S.prz = usa ? S.prz.filter(k => k !== 'sem' || tem.has('sem')) : [];
+    $('pdPrazo').hidden = !usa;
+    if (!usa) return;
+    const a = filtra(base, true), n = k => a.filter(p => situacao(p) === k).length;
+    $('pdPrazo').innerHTML = `<button type="button" class="chip${S.prz.length ? '' : ' on'}" data-prz="" aria-pressed="${!S.prz.length}">Todos <small>${a.length}</small></button>` + PRAZOS.filter(x => x[0] !== 'sem' || tem.has('sem')).map(([k, rot]) => `<button type="button" class="chip ${k}${S.prz.includes(k) ? ' on' : ''}" data-prz="${k}" aria-pressed="${S.prz.includes(k)}">${rot} <small>${n(k)}</small></button>`).join('');
+  }
+  let diaTela = '';
   function tudo() {
+    diaTela = hoje();
     const has = S.pk.length > 0;
     $('pdMain').hidden = !has; $('pdDrop').hidden = has;
-    if (!has) { $('pdSub').textContent = 'Carregue o relatório do Mercado Livre e/ou da Shopee (.xlsx) e leia as etiquetas.'; return; }
+    if (!has) { $('pdSub').textContent = 'Carregue a lista do Mercado Livre, da Shopee ou da Amazon e leia as etiquetas.'; return; }
     const ps = plats(); if (S.plat && !ps.includes(S.plat)) S.plat = '';
     progresso();
     $('pdArq').textContent = Object.values(S.files).join(' + ');
@@ -330,6 +494,7 @@
     sel.innerHTML = '<option value="">Todas as entregas</option>' + fs.map(f => `<option>${esc(f)}</option>`).join(''); sel.value = fs.includes(cur) ? cur : '';
 
     const val = S.pk.filter(p => !p.can), ok = val.filter(p => S.done[p.id]), falta = val.filter(p => !S.done[p.id]), can = S.pk.filter(p => p.can);
+    filtroPrazo({ok, can}[S.tab] || falta);
     const nLiv = new Set(filtra(falta).flatMap(p => p.itens.map(i => i.sku || i.tit))).size;
     const qt = {falta: filtra(falta).length, livros: nLiv, ok: filtra(ok).length, can: filtra(can).length};
     document.querySelectorAll('#pdTabs [data-t]').forEach(b => {
@@ -339,7 +504,7 @@
     });
 
     let h;
-    if (S.tab === 'falta') h = porPlat(filtra(falta), p => pkHTML(p, `<button class="pd-sm" data-ok="${esc(p.id)}" type="button">Conferir</button>`), 'Nada faltando aqui.');
+    if (S.tab === 'falta') h = porPlat(filtra(falta), p => pkHTML(p, `<button class="pd-sm" data-ok="${esc(p.id)}" type="button">Conferir</button>`), 'Nada faltando aqui.', true);
     else if (S.tab === 'ok') h = porPlat(filtra(ok).sort((x, y) => String(S.done[y.id]).localeCompare(String(S.done[x.id]))), p => pkHTML(p, `<button class="sec pd-sm" data-un2="${esc(p.id)}" type="button">Desfazer</button>`), 'Nenhum pacote conferido ainda.');
     else if (S.tab === 'can') h = porPlat(filtra(can), p => pkHTML(p, ''), 'Nenhum cancelado.');
     else {
@@ -355,6 +520,17 @@
     $('pdLista').innerHTML = h;
   }
   $('pdTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { S.tab = b.dataset.t; salva(); tudo(); } });
+  $('pdPrazo').addEventListener('click', e => {
+    const b = e.target.closest('[data-prz]'); if (!b) return;
+    const k = b.dataset.prz;
+    S.prz = !k ? [] : S.prz.includes(k) ? S.prz.filter(x => x !== k) : [...S.prz, k];
+    salva(); tudo();
+    $('pdPrazo').querySelector(`[data-prz="${k}"]`)?.focus();
+  });
+  // Virou o dia com a tela aberta: "hoje" muda.
+  const viraDia = () => { if (S.pk.length && diaTela !== hoje()) tudo(); };
+  setInterval(viraDia, 60000);
+  document.addEventListener('visibilitychange', viraDia);
   $('pdBusca').addEventListener('input', debounce(tudo, 150));
   $('pdEnvio').addEventListener('change', tudo);
   $('pdPlat').addEventListener('change', () => { S.plat = $('pdPlat').value; salva(); tudo(); });

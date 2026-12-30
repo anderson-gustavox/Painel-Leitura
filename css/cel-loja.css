@@ -92,7 +92,7 @@
 /* ===== Conferência de pedidos ===== */
 #v-ped:has(#pdMain:not([hidden]))>.sub{font-size:19px;font-weight:700;color:var(--text);margin-bottom:12px}
 #v-ped #pdMain:not([hidden]){display:flex;flex-direction:column;padding-bottom:76px}
-#v-ped #pdRes{order:-1}
+#v-ped #pdRes{order:-1;scroll-margin:70px 0 150px}
 /* leitura: o botão da câmera fica sempre no polegar */
 #v-ped .pd-cam{position:fixed;left:12px;right:12px;bottom:calc(10px + var(--pe) + env(safe-area-inset-bottom,0px));z-index:15;min-height:58px;border-radius:var(--radius);font-size:18px;box-shadow:var(--shadow-h),0 0 0 4px var(--bg)}
 #v-ped #pdMain>.card:has(.pd-scan){display:contents}
@@ -102,9 +102,10 @@
 #v-ped .pd-cod input{min-height:52px;padding:8px 12px;border-width:1px;border-color:color-mix(in srgb,var(--text) 40%,var(--line));text-overflow:ellipsis}
 #v-ped .pd-cod button{background:var(--surface);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));font-size:16px}
 #v-ped #pdLiveBtn{order:1;flex:1 1 100%}
+#v-ped input.tx::placeholder{color:var(--muted);opacity:1}
 /* trocar a planilha é raro: vai para o fim */
-#v-ped .pd-arq{order:1;align-items:center;flex-wrap:nowrap;margin:0}
-#v-ped .pd-arq span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-ped .pd-arq{order:1;align-items:center;gap:0 12px;margin:0}
+#v-ped .pd-arq span{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 #v-ped .pd-arq .nlink{flex:none;display:flex;align-items:center;min-height:44px;font-size:14px}
 /* resultado da etiqueta: a faixa inteira tem a cor da resposta */
 #v-ped .pd-card{--cr:var(--line);--ct:var(--text);padding:0 14px 14px;border-width:2px;border-color:var(--cr);background:var(--surface);overflow:hidden}
@@ -120,6 +121,14 @@
 #v-ped .pd-its .pd-qty{font-size:24px;min-width:54px}
 #v-ped .pd-card .acts{margin-top:8px}
 #v-ped .pd-card .acts button{width:100%}
+/* primeiro os livros que vão no pacote, depois o prazo e os números */
+#v-ped .pd-card:has(>.pd-its){display:flex;flex-direction:column}
+#v-ped .pd-card:has(>.pd-its)>div:not(.pd-verd,.acts){order:1}
+#v-ped .pd-card:has(>.pd-its)>.pd-meta{order:2;margin-bottom:0}
+#v-ped .pd-card:has(>.pd-its)>.acts{order:3}
+#v-ped .pd-its li:first-child{border-top:0}
+#v-ped .pd-card .pd-pk{padding-inline:0}
+#v-ped .pd-card .pd-pk:last-child{border-bottom:0;padding-bottom:0}
 /* progresso */
 #v-ped .pd-tot-cab{align-items:center}
 #v-ped .pd-tot-cab span{font-size:15px;color:var(--text)}
@@ -130,26 +139,48 @@
 #v-ped .pd-stats .stat{display:flex;flex-direction:column-reverse;padding:0;border:0;background:none}
 #v-ped .pd-stats .stat b{font-size:24px;font-weight:800;line-height:1.1;margin:0}
 #v-ped .pd-plats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
-#v-ped .pd-plat:only-child{grid-column:1/-1}
 #v-ped button.pd-plat{padding:10px 12px;gap:5px;border-left-width:1px}
 #v-ped .pd-plat-cab{flex-direction:column;align-items:flex-start;gap:0}
 #v-ped .pd-plat-nome{font-size:15px}
 #v-ped .pd-plat-cab b{font-size:24px;font-weight:800;line-height:1.15}
 #v-ped .pd-plat-num{font-size:13px;gap:0 8px}
 #v-ped .pd-plat-arq{display:none}
+/* uma ou três plataformas: uma linha para cada, sem sobrar buraco */
+#v-ped .pd-plat:is(:only-child,:nth-child(odd):last-child,:has(~:nth-child(3):last-child)){grid-column:1/-1}
+#v-ped .pd-plat:is(:only-child,:nth-child(odd):last-child,:has(~:nth-child(3):last-child)) .pd-plat-cab{flex-direction:row;align-items:center}
 /* listas */
 #v-ped #pdMain>.card:has(#pdTabs){padding:0;border:0;background:none;box-shadow:none;margin-top:6px}
-#v-ped .pd-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;margin:0 -14px;padding:4px 14px}
-#v-ped .pd-tabs::-webkit-scrollbar{display:none}
-#v-ped .pd-tabs .chip{flex:none;padding:6px 14px;font-size:15px}
-#v-ped .ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+/* abas: as quatro sempre à vista, com o número em cima */
+#v-ped .pd-tabs{display:grid;grid-template-columns:repeat(4,auto);gap:0;margin:0;padding:3px;border-radius:var(--radius-s);background:var(--surface)}
+#v-ped :is(.pd-tabs,.pd-prazo) .chip{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:58px;padding:5px 3px;border-radius:var(--radius-s);font-size:13.5px;line-height:1.1;text-align:center}
+#v-ped :is(.pd-tabs,.pd-prazo) .chip small{margin:0;font-size:19px;font-weight:800;line-height:1.15;opacity:1;font-variant-numeric:tabular-nums}
+#v-ped .pd-tabs .chip{border-color:transparent;background:none}
+#v-ped .pd-tabs .chip.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+/* prazo: todos cabem na largura, sem rolar para o lado; com "Sem prazo" em tela estreita viram duas linhas */
+#v-ped .pd-prazo:not([hidden]){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin:8px 0 0}
+#v-ped .pd-prazo .chip{grid-column:span 3}
+#v-ped .pd-prazo:has(:nth-child(5)) .chip{grid-column:span 4}
+#v-ped .pd-prazo .chip:nth-child(4):not(:last-child),#v-ped .pd-prazo .chip:nth-child(5){grid-column:span 6}
+#v-ped .ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:8px;margin-top:8px}
 #v-ped .ctrl label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #v-ped .ctrl select{width:100%;padding:8px 2px 8px 8px;text-overflow:ellipsis}
 #v-ped .pd-busca{grid-column:1/-1}
+/* uma plataforma só: não há o que escolher */
+#v-ped #pdMain:has(.pd-plat:only-child) .ctrl>div:has(#pdPlat){display:none}
+#v-ped #pdMain:has(.pd-plat:only-child) .ctrl>div:has(#pdEnvio){grid-column:1/-1}
 #v-ped .pd-grupo{border:0;border-radius:var(--radius);background:var(--surface)}
 #v-ped .pd-grupo-cab{min-height:44px;font-size:14.5px;color:var(--pct)}
 #v-ped .pd-grupo-cab .pd-pl{padding:0;background:none;box-shadow:none;font-size:17px;font-weight:800}
+#v-ped .pd-prz-cab{display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:4px 14px;font-size:15px}
+#v-ped .pd-prz-cab b{font-size:17px;font-weight:800}
 #v-ped .pd-pl{box-shadow:none}
+/* só o que pede atenção (prazo vencendo, risco) tem cara de etiqueta; o resto é texto corrido */
+#v-ped :is(.pd-pk p,.pd-card>div:not(.pd-verd,.acts,.pd-pk)){display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;font-size:14px;line-height:1.4}
+#v-ped :is(.pd-pk p,.pd-card>div) :is(.pd-tag,.pd-pl){order:-1;margin:0;font-size:13px}
+#v-ped :is(.pd-pk p,.pd-card>div) .pd-tag:not(.r,.w){order:0;padding:0;border:0;background:none;color:var(--muted);font-size:14px;font-weight:400}
+#v-ped .pd-tag:not(.r,.w):has(~.pd-tag:not(.r,.w))::after{content:" ·"}
+/* "Vence hoje" já está no cabeçalho do bloco */
+#v-ped .pd-prz-cab.hoje~.pd-pk p>.pd-tag.w:first-child{display:none}
 #v-ped .pd-tag.r{color:color-mix(in srgb,var(--no) 70%,var(--text))}
 #v-ped .pd-pk{align-items:center;gap:6px 12px;border-left:0}
 #v-ped .pd-pk h3{font-size:16.5px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
@@ -254,6 +285,16 @@
   /* deitado sobra pouca altura: o botão volta para o lugar dele */
   #v-ped .pd-cam{position:static;flex:1 1 100%;min-height:52px;box-shadow:none}
   #v-ped #pdMain:not([hidden]){padding-bottom:0}
+}
+@media (max-width:384px){
+  #v-ped .ctrl select{letter-spacing:-.03em}
+}
+@media (max-width:350px){
+  #v-ped .ctrl{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:385px){
+  #v-ped .pd-prazo:has(:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+  #v-ped .pd-prazo:has(:nth-child(5)) .chip:nth-child(n){grid-column:auto;font-size:13px;letter-spacing:-.01em}
 }
 /* folhas que sobem de baixo */
 #v-ilh .ill-folha-cab{padding-top:12px}
