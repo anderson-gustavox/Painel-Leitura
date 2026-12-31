@@ -88,7 +88,7 @@ with sync_playwright() as pw:
 
     print('\n# Tela e importação')
     teste('abre a página Metas sem erro e as outras páginas continuam lá', lambda: (
-        igual(erros, []), verdade(page.is_visible('#v-metas')), igual(page.locator('nav a').count(), 6)))
+        igual(erros, []), verdade(page.is_visible('#v-metas')), igual(page.locator('nav a').count(), 7)))
 
     def importar_lote():
         page.click('.mt-abas button[data-aba=imp]')
