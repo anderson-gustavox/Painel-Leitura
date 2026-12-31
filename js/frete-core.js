@@ -246,6 +246,8 @@ const FreteCore = (() => {
   // Só estas podem ser marcadas e entrar numa fila nova.
   const livre = id => /^(pendente|erro)$/.test(situacaoLanc(id));
   // Notas do histórico em andamento, interrompidas ou em dúvida, mesmo as que já saíram da lista.
+  // Notas que a pessoa disse que lançou sem o robô.
+  const A_MAO = 'Marcada à mão', aMao = () => problema() === 'ilegivel' ? [] : Object.entries(lancados()).filter(([, x]) => x && x.s === 'lancada' && x.obs === A_MAO).map(([id]) => id);
   const emAberto = () => Object.keys(lancados()).filter(id => !livre(id) && situacaoLanc(id) !== 'lancada');
   // Devolve false se não conseguiu guardar: quem lança precisa parar, senão a nota pode repetir.
   function marcarLanc(id, s, obs, em) {
@@ -261,5 +263,5 @@ const FreteCore = (() => {
       valor: notas.reduce((s, n) => n.situacao === 'fora' ? s : s + Math.round(n.valor * 100), 0) / 100};
   }
 
-  return {MODELO, canceladas, aplicarCancelamentos, problema, escolher, lerArquivos, deDoc, resumo, guardar, recuperar, limpar, ESTADOS, lanc, situacaoLanc, livre, emAberto, marcarLanc, dvChave};
+  return {MODELO, canceladas, aplicarCancelamentos, problema, escolher, lerArquivos, deDoc, resumo, guardar, recuperar, limpar, ESTADOS, lanc, situacaoLanc, livre, emAberto, A_MAO, aMao, marcarLanc, dvChave};
 })();

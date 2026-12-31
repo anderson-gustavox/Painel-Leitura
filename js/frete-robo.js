@@ -13,6 +13,8 @@ window.FreteRobo = (() => {
   const pedidos = new Map();      // id -> {s, t}: resposta da pessoa que o robô ainda não confirmou
   const semProtocolo = new Set(); // ids que a pessoa disse que estão no Nerus sem protocolo e chave
   const completar = new Map();    // id -> quando foi mandada ao robô para completar
+  const avisados = new Map();     // id -> quando o robô foi avisado do que a pessoa fez aqui
+  let doRobo = null;              // última resposta do robô: {lanc, fila}
   const p = {};                   // as partes do cartão
 
   function el(tag, classe, texto) {
@@ -46,6 +48,16 @@ window.FreteRobo = (() => {
 
   // ----- Conversa com o robô -----
   const mandar = (tipo, dados) => document.dispatchEvent(new CustomEvent('frete-robo:' + tipo, {detail: JSON.stringify({v: VERSAO, ...dados})}));
+  // O robô guarda a fila dele. O que mudou aqui depois do envio (lançada à mão, cancelada) precisa chegar lá.
+  function contar() {
+    if (robo !== 'ok' || !doRobo) return;
+    const agora = Date.now(), novas = l => l.filter(id => !(agora - avisados.get(id) < 5000)), canc = FreteCore.canceladas();
+    const mao = novas(FreteCore.aMao().filter(id => (doRobo.lanc[id] || {}).s !== 'lancada')), fora = novas((doRobo.fila || []).filter(id => canc.has(id)));
+    [...mao, ...fora].forEach(id => avisados.set(id, agora));
+    if (mao.length) { if (doRobo.fila) mandar('mao', {ids: mao}); else mao.filter(id => doRobo.lanc[id]).forEach(id => mandar('resolver', {id, s: 'lancada'})); } // robô antigo só entende uma por vez
+    if (fora.length) mandar('tirar', {ids: fora});
+  }
+  function desfazer(id) { avisados.delete(id); if (robo === 'ok') mandar('desfazer', {ids: [id]}); }
   function ola() {
     clearTimeout(espera);
     espera = setTimeout(() => { if (robo === 'procurando') { robo = 'sem'; atualizar(); } }, 1500);
@@ -80,6 +92,7 @@ window.FreteRobo = (() => {
     robo = 'ok'; versao = texto(d.versao, 12);
     clearTimeout(esperaFila);
     const conhecidas = new Set([...todas().map(n => n.id), ...FreteCore.emAberto()]), lanc = objeto(d.lanc) ? d.lanc : null;
+    if (lanc) doRobo = {lanc, fila: Array.isArray(d.fila) ? d.fila : null};
     let mudou = false, estranhas = 0;
     if (falhou) falhou = !guardarLocal('frete:prova', '1');
     // o que faltou guardar é tentado de novo, mesmo que o robô não repita
@@ -200,6 +213,7 @@ window.FreteRobo = (() => {
   function escrever(e, t) { if (e.textContent !== t) e.textContent = t; } // não repete a leitura em voz alta
   function atualizar() {
     if (!p.raiz) return;
+    contar();
     // chegou nota nova na lista: o robô pode já conhecer alguma
     const agora = todas().map(n => n.id).join(' ');
     if (agora !== ids) { ids = agora; if (robo === 'ok' && agora) { ola(); } }
@@ -268,7 +282,7 @@ window.FreteRobo = (() => {
     ids = todas().map(n => n.id).join(' ');
     atualizar(); ola();
     // o tempo passa sem evento nenhum: é assim que uma nota em andamento vira interrompida
-    setInterval(() => { if (!div.closest('[hidden]') && FreteCore.emAberto().length) atualizar(); }, 20000);
+    setInterval(() => { if (!div.closest('[hidden]') && FreteCore.emAberto().length) { if (robo === 'ok') mandar('ola'); atualizar(); } }, 20000);
   }
-  return {montar, atualizar, enviada: id => enviadas.has(id) && estado(id) !== 'erro'};
+  return {montar, atualizar, desfazer, enviada: id => enviadas.has(id) && estado(id) !== 'erro'};
 })();

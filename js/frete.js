@@ -269,6 +269,7 @@
         b.addEventListener('click', () => {
           if ((FreteCore.lanc(n.id) || {}).obs !== A_MAO) return; // o robô já confirmou que está lançada
           if (!FreteCore.marcarLanc(n.id, 'pendente')) { $('frAviso').textContent = NAO_GUARDOU; return; }
+          if (window.FreteRobo) FreteRobo.desfazer(n.id);
           mudouLanc();
         });
         quando.push(el('small', '', A_MAO), b);
@@ -288,7 +289,7 @@
   }
 
   // ----- Lançada à mão -----
-  const A_MAO = 'Marcada à mão', NAO_GUARDOU = 'Não deu para guardar neste navegador. Nada foi marcado.';
+  const A_MAO = FreteCore.A_MAO, NAO_GUARDOU = 'Não deu para guardar neste navegador. Nada foi marcado.';
   function mudouLanc() {
     document.dispatchEvent(new CustomEvent('frete:lanc'));
     linhas.forEach(l => { if (abertas.has(l.n.id)) abrir(l, true); });
