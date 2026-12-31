@@ -12,16 +12,17 @@
 <meta name="apple-mobile-web-app-title" content="Leitura">
 <link rel="icon" type="image/png" href="icons/icone-192.png">
 <link rel="apple-touch-icon" href="icons/icone-180.png">
-<link rel="stylesheet" href="css/style.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-estante.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-extras.css?v=202612266">
-<link rel="stylesheet" href="css/ilhas-temas.css?v=202612266">
-<link rel="stylesheet" href="css/moldura.css?v=202612266">
-<link rel="stylesheet" href="css/pc-loja.css?v=202612266">
-<link rel="stylesheet" href="css/pc-gestao.css?v=202612266">
-<link rel="stylesheet" href="css/cel-loja.css?v=202612266">
-<link rel="stylesheet" href="css/cel-gestao.css?v=202612266">
+<link rel="stylesheet" href="css/style.css?v=202612310">
+<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612310">
+<link rel="stylesheet" href="css/ilhas-estante.css?v=202612310">
+<link rel="stylesheet" href="css/ilhas-extras.css?v=202612310">
+<link rel="stylesheet" href="css/ilhas-temas.css?v=202612310">
+<link rel="stylesheet" href="css/moldura.css?v=202612310">
+<link rel="stylesheet" href="css/pc-loja.css?v=202612310">
+<link rel="stylesheet" href="css/pc-gestao.css?v=202612310">
+<link rel="stylesheet" href="css/cel-loja.css?v=202612310">
+<link rel="stylesheet" href="css/cel-gestao.css?v=202612310">
+<link rel="stylesheet" href="css/frete.css?v=202612310">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,6 +33,7 @@
 <a id="nPed" href="#pedidos" title="Confere os pacotes do Mercado Livre e da Shopee lendo a etiqueta de envio" aria-label="Conferência de pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/></svg><span class="n-l">Conferência de pedidos</span><span class="n-c">Pedidos</span></a>
 <a id="nIlh" href="#ilhas" title="Lê os livros pela câmera, mostra o que está em cada ilha e estante e acusa livro fora do tema" aria-label="Ilhas e estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V6h4v14M9 20V9h4v11M13.500 9.700l3.700-1 2.900 10.800"/></svg><span class="n-l">Ilhas e estantes</span><span class="n-c">Ilhas</span></a>
 <a id="nEst" href="#estoque" title="Lê a planilha de estoque do sistema base e organiza por ano e editora" aria-label="Controle de estoque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-7h8v7M8 16.500h8"/></svg><span class="n-l">Controle de estoque</span><span class="n-c">Estoque</span></a>
+<a id="nFre" href="#frete" title="Lê os XMLs das notas de frete e confere número, série, modelo, chave e protocolo" aria-label="Entrada de frete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17H3V6h11v11H9M14 10h4l3 3.500V17h-2M14 17h1"/><circle cx="7" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/></svg><span class="n-l">Entrada de frete</span><span class="n-c">Frete</span></a>
 <a id="nMet" href="#metas" title="Compara as vendas com o ano anterior (dia da semana com dia da semana) e acompanha as metas da loja e dos setores" aria-label="Metas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="m7.500 15 4-4.500 3 2.500L20 7"/><path d="M16 7h4v4"/></svg><span class="n-l">Metas</span><span class="n-c">Metas</span></a>
 </nav>
 <button type="button" id="btInstalar" class="sec" title="Coloca o Painel na tela inicial, como um aplicativo" hidden>Instalar app</button>
@@ -304,6 +306,49 @@
 </div>
 </section>
 
+<!-- ===== Entrada de frete (CT-e) ===== -->
+<section id="v-frete" hidden>
+<h1>Entrada de frete</h1>
+<p class="sub">Envie os XMLs das notas de frete e confira se tudo foi lido.</p>
+<div class="card frt-prog" id="frProg" hidden><b id="frProgT" role="status">Abrindo os arquivos…</b><div class="prog"><i id="frProgB"></i></div></div>
+<div class="frt-topo">
+<div class="card drop" id="frDrop" title="Carrega os XMLs das notas de frete. Pode ser uma nota ou mais de cem de uma vez"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> os XMLs das notas de frete</strong><span class="hint">Pode mandar 100 ou mais de uma vez. Também aceita .zip e .rar com XMLs dentro.</span>
+<input type="file" id="frFile" accept=".xml,.zip,.rar,text/xml,application/xml,application/zip,application/vnd.rar,application/x-rar-compressed" multiple hidden>
+<button type="button" id="frAbrir"><span class="frt-esc">Escolher os arquivos</span><span class="frt-mais">Adicionar mais notas</span></button>
+<div class="err" id="frErr" role="alert"></div></div>
+<ol class="frt-guia"><li><b>Envie os XMLs</b><span>Todos de uma vez, soltos ou em um .zip.</span></li><li><b>Confira o resumo</b><span>Número, série, modelo, chave e protocolo de cada nota.</span></li><li><b>Resolva só o que falhou</b><span>As notas com problema aparecem primeiro, com o motivo.</span></li></ol>
+</div>
+
+<div id="frOut" hidden>
+<div class="card frt-res" id="frRes">
+<div class="frt-resp"><p id="frFrase" role="status"></p><div class="frt-valor"><span>Valor dos fretes</span><b id="frValor">—</b><small id="frValorN" hidden>sem as que ficaram de fora</small></div></div>
+<div class="chips" id="frFil" role="group" aria-label="Filtrar as notas">
+<button type="button" class="chip on" data-f="" aria-pressed="true">Todas <b>0</b></button>
+<button type="button" class="chip" data-f="pronta" aria-pressed="false">Prontas <b>0</b></button>
+<button type="button" class="chip" data-f="atencao" aria-pressed="false">Atenção <b>0</b></button>
+<button type="button" class="chip" data-f="fora" aria-pressed="false">Fora <b>0</b></button>
+</div>
+<p class="frt-aviso" id="frAviso" role="status"></p>
+</div>
+
+<div id="frRobo"></div>
+
+<div class="frt-barra">
+<div class="frt-busca"><label for="frQ">Pesquisar</label><input class="tx" id="frQ" type="search" autocomplete="off" placeholder="Número, chave ou transportadora"></div>
+<div class="acts"><button id="frExp" type="button" class="sec" title="Baixa uma planilha Excel com todas as notas da lista">Exportar Excel</button><button id="frLimpar" type="button" class="sec" title="Tira todas as notas da tela">Limpar lista</button></div>
+<div class="frt-sel"><label class="chk"><input type="checkbox" id="frTodas"> <span>Marcar todas as prontas <span id="frTodasN"></span></span></label><b id="frSelN"></b><span id="frSelAv"></span></div>
+</div>
+<div class="frt-lista">
+<table id="frTab">
+<thead><tr><th><span class="frt-so">Marcar</span></th><th class="l">Número</th><th class="l">Série</th><th class="l">Modelo</th><th class="l">Chave de acesso</th><th class="l">Protocolo</th><th class="l">Transportadora</th><th>Valor</th><th class="l">Lançamento</th><th><span class="frt-so">Detalhes</span></th></tr></thead>
+</table>
+<div class="frt-vazio" id="frVazio" hidden><p>Nenhuma nota encontrada.</p><button type="button" class="sec" id="frVer">Ver todas as notas</button></div>
+</div>
+</div>
+<span class="frt-so" id="frFala" role="status"></span>
+<dialog id="frConf" class="capadlg" aria-labelledby="frConfH"><h3 id="frConfH">Limpar a lista?</h3><p class="sub"><span id="frConfT"></span> O painel continua lembrando quais já foram lançadas.</p><div class="acts" style="justify-content:center"><button id="frSim" type="button">Limpar lista</button><button id="frNao" class="sec" type="button">Cancelar</button></div></dialog>
+</section>
+
 <!-- ===== Metas: acompanhamento de vendas ===== -->
 <section id="v-metas" hidden>
 <div class="mt-titulo"><div><h1>Metas</h1>
@@ -510,35 +555,39 @@
 </dialog>
 
 <script src="vendor/xlsx.full.min.js?v=0.20.3"></script>
-<script src="js/comum.js?v=202612266"></script>
-<script src="js/cfop-dados.js?v=202612266"></script>
-<script src="js/cfop.js?v=202612266"></script>
-<script src="js/capas.js?v=202612266"></script>
-<script src="js/nfe.js?v=202612266"></script>
-<script src="js/precificacao.js?v=202612266"></script>
-<script src="js/lote.js?v=202612266"></script>
-<script src="js/conferencia.js?v=202612266"></script>
-<script src="js/pedidos.js?v=202612266"></script>
-<script src="js/estoque-parse.js?v=202612266"></script>
-<script src="js/estoque.js?v=202612266"></script>
-<script src="js/metas-core.js?v=202612266"></script>
-<script src="js/metas-planilha.js?v=202612266"></script>
-<script src="js/metas-modelo.js?v=202612266"></script>
-<script src="js/metas-db.js?v=202612266"></script>
-<script src="js/metas-equipe.js?v=202612266"></script>
-<script src="js/metas-vendedores.js?v=202612266"></script>
-<script src="js/metas-escala.js?v=202612266"></script>
-<script src="js/metas-analise.js?v=202612266"></script>
-<script src="js/metas.js?v=202612266"></script>
-<script src="js/ilhas-core.js?v=202612266"></script>
-<script src="js/ilhas-dados.js?v=202612266"></script>
-<script src="js/ilhas-extras.js?v=202612266"></script>
-<script src="js/ilhas-leitor.js?v=202612266"></script>
-<script src="js/ilhas-leitura.js?v=202612266"></script>
-<script src="js/ilhas-temas.js?v=202612266"></script>
-<script src="js/ilhas-estante.js?v=202612266"></script>
-<script src="js/ilhas.js?v=202612266"></script>
-<script src="js/pwa.js?v=202612266"></script>
-<script src="js/app.js?v=202612266"></script>
+<script src="js/comum.js?v=202612310"></script>
+<script src="js/cfop-dados.js?v=202612310"></script>
+<script src="js/cfop.js?v=202612310"></script>
+<script src="js/capas.js?v=202612310"></script>
+<script src="js/nfe.js?v=202612310"></script>
+<script src="js/xmls.js?v=202612310"></script>
+<script src="js/precificacao.js?v=202612310"></script>
+<script src="js/lote.js?v=202612310"></script>
+<script src="js/conferencia.js?v=202612310"></script>
+<script src="js/pedidos.js?v=202612310"></script>
+<script src="js/frete-core.js?v=202612310"></script>
+<script src="js/frete-robo.js?v=202612310"></script>
+<script src="js/frete.js?v=202612310"></script>
+<script src="js/estoque-parse.js?v=202612310"></script>
+<script src="js/estoque.js?v=202612310"></script>
+<script src="js/metas-core.js?v=202612310"></script>
+<script src="js/metas-planilha.js?v=202612310"></script>
+<script src="js/metas-modelo.js?v=202612310"></script>
+<script src="js/metas-db.js?v=202612310"></script>
+<script src="js/metas-equipe.js?v=202612310"></script>
+<script src="js/metas-vendedores.js?v=202612310"></script>
+<script src="js/metas-escala.js?v=202612310"></script>
+<script src="js/metas-analise.js?v=202612310"></script>
+<script src="js/metas.js?v=202612310"></script>
+<script src="js/ilhas-core.js?v=202612310"></script>
+<script src="js/ilhas-dados.js?v=202612310"></script>
+<script src="js/ilhas-extras.js?v=202612310"></script>
+<script src="js/ilhas-leitor.js?v=202612310"></script>
+<script src="js/ilhas-leitura.js?v=202612310"></script>
+<script src="js/ilhas-temas.js?v=202612310"></script>
+<script src="js/ilhas-estante.js?v=202612310"></script>
+<script src="js/ilhas.js?v=202612310"></script>
+<script src="js/pwa.js?v=202612310"></script>
+<script src="js/app.js?v=202612310"></script>
 </body>
 </html>

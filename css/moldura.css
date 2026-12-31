@@ -34,7 +34,7 @@ nav .n-c{display:none}
   nav a{padding:0 10px;min-height:44px;gap:7px}
   nav .n-l{display:none}nav .n-c{display:inline}
 }
-@media (min-width:761px) and (max-width:900px){nav a svg{display:none}}
+@media (min-width:761px) and (max-width:1000px){nav a svg{display:none}}
 /* Celular */
 @media (max-width:760px){
   :root{--pe:64px}

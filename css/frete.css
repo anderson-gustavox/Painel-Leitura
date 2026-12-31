@@ -1,0 +1,204 @@
+/* Entrada de frete: envio, resumo do que foi lido e lista de notas.
+   A lista é tabela quando cabe e vira cartões quando a área fica estreita (container, não janela: o menu lateral também ocupa espaço). */
+.frt-so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.frt-i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#v-frete{position:relative}
+#v-frete input[type=checkbox]{width:20px;height:20px}
+#v-frete button:focus-visible,#v-frete input[type=checkbox]:focus-visible{outline:3px solid var(--accent);outline-offset:2px;box-shadow:none}
+
+/* ===== Envio ===== */
+#frDrop{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:min(440px,56vh);background:var(--marca);border-color:var(--marca-m);color:#fff}
+#frDrop:is(:hover,.over){background:var(--marca-2);border-color:#fff}
+#frDrop .ico{width:76px;height:76px;margin:0 0 20px;border-radius:50%;background:var(--marca-2);color:#fff}
+#frDrop:is(:hover,.over) .ico{background:var(--marca)}
+#frDrop .ico svg{width:36px;height:36px}
+#frDrop strong{font-size:27px;font-weight:800;letter-spacing:-.025em;line-height:1.15;max-width:15em;text-wrap:balance}
+#frDrop .hint{color:var(--marca-m);font-size:16px;margin-top:10px;max-width:28em}
+#frDrop .err{color:#fff;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+#frAbrir{margin-top:24px;min-height:52px;padding:10px 28px;font-size:17px;font-weight:700;background:var(--limao);border-color:var(--limao);color:var(--limao-t)}
+#frAbrir:hover{background:#fff;border-color:#fff}
+#v-frete #frAbrir:focus-visible{outline-color:#fff;outline-offset:3px}
+.frt-mais{display:none}
+.frt-topo{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:36px;align-items:center}
+.frt-guia{list-style:none;counter-reset:p;margin:0;padding:0;display:grid;gap:30px}
+.frt-guia li{counter-increment:p;position:relative;padding-left:62px}
+.frt-guia li::before{content:counter(p);position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:21px;font-weight:800}
+.frt-guia b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+.frt-guia span{display:block;color:var(--muted);line-height:1.5;margin-top:3px}
+.frt-prog b{font-size:20px;font-variant-numeric:tabular-nums}
+.frt-prog .prog{margin:10px 0 0}
+.frt-prog .prog i{background:var(--accent)}
+
+/* com a lista aberta, o envio vira uma faixa para somar mais notas */
+#v-frete:has(#frOut:not([hidden]))>.sub,#v-frete:has(#frOut:not([hidden])) .frt-guia,#v-frete:has(#frOut:not([hidden])) #frDrop :is(.ico,strong,.hint),#v-frete:has(#frOut:not([hidden])) .frt-esc{display:none}
+#v-frete:has(#frOut:not([hidden])) .frt-mais{display:inline}
+#v-frete:has(#frOut:not([hidden])) .frt-topo{display:block;margin:12px 0 16px}
+#v-frete:has(#frOut:not([hidden])) #frDrop{min-height:0;padding:8px;background:var(--surface-2);border-color:var(--line);color:var(--text)}
+#v-frete:has(#frOut:not([hidden])) #frDrop:is(:hover,.over){background:var(--accent-soft);border-color:var(--accent)}
+#v-frete:has(#frOut:not([hidden])) #frAbrir{margin:0;min-height:44px;padding:8px 18px;font-size:15px;background:none;border-color:transparent;color:var(--accent)}
+#v-frete:has(#frOut:not([hidden])) #frAbrir:focus-visible{outline-color:var(--accent)}
+#v-frete:has(#frOut:not([hidden])) #frDrop .err{color:var(--warn);font-size:15px;margin:0 0 6px}
+
+/* ===== Resumo ===== */
+.frt-res{padding:20px 24px}
+.frt-resp{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 32px}
+#frFrase{margin:0;font-size:26px;font-weight:800;letter-spacing:-.025em;line-height:1.2;max-width:24em;text-wrap:balance}
+.frt-res.tudo-ok #frFrase{color:var(--certo)}
+.frt-valor{flex:none;text-align:right}
+.frt-valor span,.frt-valor small{display:block;color:var(--muted);font-size:13px;font-weight:600}
+.frt-valor small{font-weight:500}
+.frt-valor b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+#frFil{margin-top:16px}
+#frFil .chip{min-height:42px;font-size:15px}
+#frFil .chip b{margin-left:4px;font-weight:800;font-variant-numeric:tabular-nums}
+.frt-aviso{margin:14px 0 0;color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.frt-aviso:empty{display:none}
+#frRobo:not(:empty){margin-bottom:16px}
+
+/* ===== Barra da lista ===== */
+.frt-barra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:end;margin:24px 0 12px}
+.frt-busca input{width:100%;max-width:440px;min-height:44px}
+.frt-barra .acts{margin:0}
+.frt-barra .acts button{min-height:44px}
+.frt-sel{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px}
+.frt-sel .chk{margin:0;min-height:44px;font-size:15px;font-weight:600}
+.frt-sel>b{font-variant-numeric:tabular-nums}
+#frSelAv{color:var(--warn);font-weight:600;font-size:15px}
+#frSelAv:empty{display:none}
+
+/* ===== Lista ===== */
+.frt-lista{container:frt/inline-size}
+#frTab{min-width:0;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);font-size:15px}
+#frTab[hidden]{display:none}
+#frTab th{top:60px;z-index:2;font-size:12.5px;padding:9px 6px}
+#frTab th:first-child{border-top-left-radius:var(--radius)}
+#frTab th:last-child{border-top-right-radius:var(--radius)}
+@media (min-width:1100px){#frTab th{top:0}}
+#frTab td{border:0;padding:5px 6px}
+#frTab .frt-n:not(:last-child)>tr:last-child>td{border-bottom:1px solid var(--line)}
+#frTab tr:hover{background:none}
+#frTab .frt-n:hover .frt-l{background:var(--surface-2)}
+.frt-l{cursor:pointer}
+#frTab .frt-ck{width:44px;padding:0;text-align:center}
+.frt-ck label{display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;cursor:pointer}
+.frt-ck label:has(:disabled){cursor:not-allowed}
+.frt-c>*{vertical-align:middle}
+.frt-c .frt-i{color:var(--certo);margin-right:5px}
+.frt-c.ruim{color:var(--warn);font-weight:700}
+.frt-c.ruim .frt-i{color:inherit}
+.frt-rot{display:none}
+.c-num .frt-v{font-weight:800}
+.frt-cp{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;min-height:32px;font-size:13px}
+.frt-cp .frt-i,.frt-c .frt-cp .frt-i{width:16px;height:16px;margin:0;color:inherit}
+.c-chave .frt-cp{padding:4px;margin-left:4px;border-color:transparent;background:none;color:var(--accent)}
+.c-chave .frt-cp:hover{border-color:var(--accent)}
+#frTab .frt-tr{white-space:normal;line-height:1.25;overflow-wrap:anywhere;min-width:110px}
+.frt-tr span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.frt-val{font-weight:700}
+.frt-doc{white-space:nowrap}
+.frt-la>*{vertical-align:middle}
+.frt-la .frt-i{width:16px;height:16px;margin-right:5px}
+.frt-la{color:var(--muted);font-size:14px}
+.frt-la.lancada{color:var(--certo);font-weight:700}
+.frt-la.erro{color:var(--warn);font-weight:700}
+#frTab .frt-cab{width:44px;padding:0}
+.frt-ab{display:grid;place-items:center;width:40px;height:40px;padding:0;background:none;border-color:transparent;color:var(--muted)}
+.frt-ab .frt-i{transition:transform .15s}
+.aberta .frt-ab .frt-i{transform:rotate(180deg)}
+
+/* motivo da falha, sempre à vista */
+#frTab .frt-m td{padding:0 8px 10px 44px;white-space:normal}
+.frt-m td>div{display:flex;gap:10px;padding:8px 12px;border-radius:var(--radius-s);background:var(--warn-soft);color:var(--text);line-height:1.4}
+.frt-m .frt-i{color:var(--warn);margin-top:2px}
+.frt-m p{margin:0;overflow-wrap:anywhere}
+.frt-m b{color:var(--warn)}
+.fora .frt-m td>div{background:var(--surface-2)}
+.fora .frt-m :is(.frt-i,b){color:var(--muted)}
+
+/* detalhe */
+#frTab .frt-d td{padding:4px 16px 18px 44px;white-space:normal}
+.frt-d dl{margin:0;padding-top:14px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px}
+.frt-d .g{grid-column:1/-1}
+.frt-d dt{color:var(--muted);font-size:13px;font-weight:600}
+.frt-d dd{margin:0;font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+.frt-d small{display:block;color:var(--muted);font-size:13.5px;font-weight:500}
+.frt-cod{margin-right:10px;font-variant-numeric:tabular-nums}
+.frt-d ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:260px;overflow:auto}
+.frt-d li b{margin-right:10px}
+.frt-d li .frt-cod{font-weight:500}
+.frt-vazio{padding:32px 16px;text-align:center;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.frt-vazio p{margin:0 0 12px;font-size:17px;font-weight:600}
+
+/* sem largura para a tabela: um cartão por nota */
+@container frt (max-width:1019px){
+  #frTab,#frTab tbody{display:block}
+  #frTab{border:0;background:none}
+  #frTab thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #frTab .frt-n{margin-bottom:8px;padding:2px 0 10px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface)}
+  #frTab .frt-n>tr>td{border:0 !important}
+  #frTab .frt-n:hover .frt-l{background:none}
+  .frt-l{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding-right:12px}
+  #frTab .frt-l>td{padding:0}
+  #frTab .frt-ck{width:auto;margin-right:-10px}
+  #frTab .frt-cab{order:3;width:auto;margin:0 -10px 0 -6px}
+  .frt-l .c-num{order:1;flex:1 1 40%;font-size:17px}
+  .frt-l .c-num .frt-i{display:none}
+  .frt-l .c-num.ruim .frt-i{display:inline}
+  .frt-rot{display:inline;margin-right:4px}
+  .frt-l .frt-val{order:2;font-size:16px}
+  #frTab .frt-tr{order:4;flex:1 1 55%;margin-left:44px;min-width:0}
+  .frt-l .frt-la{order:5}
+  .frt-l::after{content:"";order:6;flex:1 1 100%}
+  .frt-l .frt-c:not(.c-num){order:7;font-size:14px}
+  .frt-l .c-serie{margin-left:44px}
+  .frt-c:not(.c-num) .frt-i{width:16px;height:16px;margin-right:3px}
+  /* chave e protocolo lidos: basta saber que foram; o número inteiro está no detalhe */
+  :is(.c-chave,.c-protocolo):not(.ruim) .frt-v,.c-chave .frt-cp{display:none}
+  .frt-m,.frt-d,#frTab .frt-m td,#frTab .frt-d td{display:block}
+  #frTab .frt-m td{padding:8px 12px 0}
+  #frTab .frt-d td{padding:12px 12px 4px}
+}
+@container frt (max-width:600px){
+  .frt-d dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+  .frt-l{gap:2px 7px;padding-left:12px}
+  #frTab .frt-ck{margin-left:-12px}
+  #frTab .frt-tr{margin-left:32px}
+  .frt-l .c-serie{margin-left:0}
+  .frt-l .frt-c:not(.c-num){font-size:13px}
+  .frt-c:not(.c-num) .frt-i{width:15px;height:15px;margin-right:2px}
+  .frt-rot{margin-right:3px}
+  .frt-d .frt-cp{min-height:44px;padding:4px 12px}
+  .frt-cod{display:block;margin:0 0 4px}
+}
+
+@media (max-width:760px){
+  #v-frete>h1{font-size:25px;margin-bottom:4px}
+  #v-frete .sub{margin-bottom:16px;line-height:1.4}
+  .frt-topo{grid-template-columns:minmax(0,1fr);gap:22px}
+  #frDrop{min-height:min(40vh,290px);padding:26px 18px;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--text)}
+  #frDrop:is(:hover,.over){background:var(--surface);border-color:var(--accent)}
+  #frDrop .ico,#frDrop:is(:hover,.over) .ico{margin-bottom:14px;background:var(--accent-soft);color:var(--accent)}
+  /* no celular não se arrasta: vale o botão */
+  #frDrop strong{display:none}
+  #frDrop .hint{color:var(--muted);font-size:14.5px;order:2}
+  #frDrop .err{order:3;color:var(--warn);font-size:15.5px}
+  #frAbrir,#frAbrir:hover{margin:0;width:100%;max-width:340px;min-height:56px;font-size:19px;font-weight:800;background:var(--accent);border-color:var(--accent);color:var(--accent-t)}
+  #v-frete #frAbrir:focus-visible{outline-color:var(--accent)}
+  .frt-guia{gap:18px;margin:0 2px}
+  .frt-guia li{padding-left:46px;font-size:15px}
+  .frt-guia li::before{width:34px;height:34px;font-size:17px}
+  .frt-guia b{font-size:17px}
+  .frt-guia span{margin:0;line-height:1.4}
+  .frt-res{padding:16px 14px}
+  .frt-resp{flex-direction:column}
+  #frFrase{font-size:22px}
+  .frt-valor{text-align:left}
+  #frFil{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  #frFil .chip{display:flex;flex-direction:column-reverse;align-items:center;padding:7px 2px;border-radius:var(--radius-s);font-size:14px;line-height:1.2}
+  #frFil .chip b{margin:0;font-size:20px}
+  .frt-barra{grid-template-columns:minmax(0,1fr);margin-top:18px}
+  .frt-busca input{max-width:none;font-size:16px}
+  .frt-barra .acts button{flex:1}
+  #frConf .acts button{flex:1;min-height:50px;font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){#v-frete *{transition:none !important}}
