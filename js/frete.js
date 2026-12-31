@@ -1,6 +1,6 @@
 'use strict';
 // ===== Entrada de frete: a tela =====
-// Recebe os XMLs, mostra o que foi lido em cada nota e deixa escolher quais serão lançadas.
+// Recebe os XMLs e PDFs, mostra o que foi lido em cada nota e deixa escolher quais serão lançadas.
 // A leitura é do FreteCore (js/frete-core.js); a automação é do FreteRobo (js/frete-robo.js).
 // Tudo o que vem do XML entra na página como texto (textContent), nunca como HTML.
 (() => {
@@ -14,7 +14,7 @@
   // ----- Peças -----
   const TRACOS = {
     ok: 'm5 12.5 4.500 4.500L19 7.500', erro: 'M6.500 6.500l11 11M17.500 6.500l-11 11', atencao: 'M12 3.500 2.500 20h19zM12 10v4.500M12 17v.01',
-    fora: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.700 5.700l12.600 12.600', copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', seta: 'm6 9 6 6 6-6', espera: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500V12l3 2'
+    fora: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.700 5.700l12.600 12.600', copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', seta: 'm6 9 6 6 6-6', andando: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5', espera: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500V12l3 2'
   };
   function icone(nome) {
     const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
@@ -35,7 +35,9 @@
   const cnpjBR = c => c.length === 14 ? c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5') : c.length === 11 ? c.replace(/^(.{3})(.{3})(.{3})(.{2})$/, '$1.$2.$3-$4') : c;
   const nomeNota = n => n.num ? 'nota ' + n.num : 'nota do arquivo ' + n.arquivo;
   const escolhivel = n => n.situacao !== 'fora';
-  const lancada = n => FreteCore.situacaoLanc(n.id) === 'lancada';
+  const estado = n => FreteCore.situacaoLanc(n.id);
+  const lancada = n => estado(n) === 'lancada';
+  const marcavel = n => escolhivel(n) && FreteCore.livre(n.id); // só a que está por lançar ou deu erro
   const reais = lista => brl(lista.reduce((t, n) => t + Math.round(n.valor * 100), 0) / 100);
   // problemas primeiro, depois pelo número
   const ORDEM = {atencao: 0, fora: 1, pronta: 2};
@@ -92,12 +94,12 @@
     const {novas, repetidas} = somar(r.notas), foraAntes = notas.filter(n => n.cancelada).length;
     const guardou = !notas.length || FreteCore.guardar(notas); // também marca as canceladas que chegaram agora
     const canceladas = notas.filter(n => n.cancelada).length - foraAntes;
-    novas.forEach(n => { if (n.situacao === 'pronta' && !lancada(n)) sel.add(n.id); });
+    novas.forEach(n => { if (n.situacao === 'pronta' && estado(n) === 'pendente') sel.add(n.id); });
     filtro = busca = $('frQ').value = '';
     const av = [], rep = r.repetidas.length + repetidas;
     if (rep) av.push(plural(rep, 'nota repetida não entrou de novo.', 'notas repetidas não entraram de novo.'));
     if (canceladas > 0) av.push(plural(canceladas, 'nota da lista foi cancelada e ficou de fora.', 'notas da lista foram canceladas e ficaram de fora.'));
-    if (r.ignorados.length) av.push(plural(r.ignorados.length, 'arquivo não é XML e foi ignorado: ', 'arquivos não são XML e foram ignorados: ') + r.ignorados.slice(0, 3).join(', ') + (r.ignorados.length > 3 ? ' e outros' : '') + '.');
+    if (r.ignorados.length) av.push(plural(r.ignorados.length, 'arquivo não é XML nem PDF e foi ignorado: ', 'arquivos não são XML nem PDF e foram ignorados: ') + r.ignorados.slice(0, 3).join(', ') + (r.ignorados.length > 3 ? ' e outros' : '') + '.');
     if (!guardou) av.push('Não deu para guardar a lista neste navegador. Se fechar a página, envie de novo.');
     if (!notas.length) { $('frErr').textContent = ['Nenhuma nota de frete nestes arquivos.', ...av].join(' '); return; }
     $('frAviso').textContent = av.join(' ');
@@ -110,8 +112,11 @@
     lista.forEach(n => {
       const i = onde.get(n.id);
       if (i === undefined) { notas.push(n); novas.push(n); }
-      else if (n.situacao === 'pronta' && notas[i].situacao !== 'pronta') { notas[i] = n; novas.push(n); }
-      else repetidas++;
+      else {
+        const antes = notas[i], fica = notas[i] = FreteCore.escolher(antes, n);
+        // trocar PDF por XML não mexe na marca que a pessoa já fez
+        if (fica === n && antes.situacao !== 'pronta') novas.push(n); else repetidas++;
+      }
     });
     return {novas, repetidas};
   }
@@ -127,7 +132,8 @@
   function tudo() {
     $('frOut').hidden = !notas.length;
     // o cancelamento pode ter chegado depois: nota de fora nunca fica marcada
-    notas.forEach(n => { if (!escolhivel(n)) sel.delete(n.id); });
+    notas.forEach(n => { if (!marcavel(n)) sel.delete(n.id); });
+    notas.forEach(n => ultima.set(n.id, estado(n)));
     const r = FreteCore.resumo(notas);
     $('frFrase').textContent = notas.length ? frase(r).replace(/(\d) /g, '$1\u00a0') : '';
     $('frRes').classList.toggle('tudo-ok', r.prontas === r.total);
@@ -182,9 +188,8 @@
     const corpo = el('tbody', 'frt-n ' + n.situacao), tr = el('tr', 'frt-l'), l = {n, corpo, tr};
     linhas.set(n.id, l);
     const rot = el('label'), cx = l.caixa = el('input');
-    cx.type = 'checkbox'; cx.checked = sel.has(n.id); cx.disabled = !escolhivel(n);
+    cx.type = 'checkbox'; cx.checked = sel.has(n.id);
     cx.setAttribute('aria-label', 'Marcar ' + nomeNota(n) + ' para lançar');
-    if (cx.disabled) rot.title = 'Esta nota ficou de fora e não pode ser lançada';
     cx.addEventListener('change', () => { if (cx.checked) sel.add(n.id); else sel.delete(n.id); selecao(); });
     rot.appendChild(cx);
     td(tr, '', 'frt-ck').appendChild(rot);
@@ -206,13 +211,19 @@
     return corpo;
   }
 
-  const LANC = {pendente: ['espera', 'Por lançar'], lancada: ['ok', 'Já lançada'], erro: ['atencao', 'Deu erro']};
+  // situação: [ícone, texto, título da observação]
+  const LANC = {
+    pendente: ['espera', 'Por lançar'], preenchendo: ['andando', 'Preenchendo'], gravando: ['andando', 'Gravando'], gravada: ['andando', 'Incompleta'], completando: ['andando', 'Completando'],
+    lancada: ['ok', 'Já lançada'], erro: ['atencao', 'Deu erro', 'Erro ao lançar:'], conferir: ['atencao', 'Conferir', 'Confira no Nerus:']
+  };
   function situacao(l) {
-    const x = l.n.situacao === 'fora' ? {s: 'nada'} : FreteCore.lanc(l.n.id) || {s: 'pendente'}, r = LANC[x.s], velha = l.corpo.querySelector('.frt-er');
-    l.lanc.className = 'l frt-la ' + x.s;
-    if (r) l.lanc.replaceChildren(icone(r[0]), el('span', '', r[1])); else l.lanc.replaceChildren(el('span', '', 'Não lança'));
+    const fora = !escolhivel(l.n), s = estado(l.n), r = fora ? ['fora', 'Não lança'] : LANC[s], x = FreteCore.lanc(l.n.id), velha = l.corpo.querySelector('.frt-er');
+    l.lanc.className = 'l frt-la ' + (fora ? 'nada' : s);
+    l.lanc.replaceChildren(...(fora ? [] : [icone(r[0])]), el('span', '', r[1]));
+    l.caixa.disabled = !marcavel(l.n);
+    l.caixa.parentNode.title = fora ? 'Esta nota ficou de fora e não pode ser lançada' : s === 'lancada' ? 'Esta nota já foi lançada' : l.caixa.disabled ? 'Esta nota está em andamento ou precisa ser conferida no Nerus' : '';
     if (velha) velha.remove();
-    if (x.s === 'erro' && x.obs) l.tr.after(aviso('frt-er', 'atencao', 'Erro ao lançar:', [x.obs]));
+    if (r[2] && x && x.obs) l.tr.after(aviso('frt-er', 'atencao', r[2], [x.obs]));
   }
 
   // ----- Detalhe -----
@@ -250,7 +261,20 @@
     item('Destinatário', quem(n.dest));
     item('Valor do frete', [brl(n.valor)]);
     item('ICMS', [brl(n.icms), el('small', '', 'Base ' + brl(n.bc) + ', alíquota ' + fmtPct.format(n.aliq) + '%' + (n.cst ? ', CST ' + n.cst : ''))]);
-    if (la && la.s === 'lancada' && la.em) item('Lançada em', [new Date(la.em).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})]);
+    if (la && la.s === 'lancada' && la.em) {
+      const quando = [new Date(la.em).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})];
+      if (la.obs === A_MAO) {
+        const b = el('button', 'sec', 'Desfazer');
+        b.type = 'button'; b.setAttribute('aria-label', 'Desfazer: a ' + nomeNota(n) + ' não foi lançada à mão');
+        b.addEventListener('click', () => {
+          if ((FreteCore.lanc(n.id) || {}).obs !== A_MAO) return; // o robô já confirmou que está lançada
+          if (!FreteCore.marcarLanc(n.id, 'pendente')) { $('frAviso').textContent = NAO_GUARDOU; return; }
+          mudouLanc();
+        });
+        quando.push(el('small', '', A_MAO), b);
+      }
+      item('Lançada em', quando);
+    }
     const ul = el('ul');
     n.nfes.forEach(k => {
       const li = el('li');
@@ -263,20 +287,37 @@
     return tr;
   }
 
+  // ----- Lançada à mão -----
+  const A_MAO = 'Marcada à mão', NAO_GUARDOU = 'Não deu para guardar neste navegador. Nada foi marcado.';
+  function mudouLanc() {
+    document.dispatchEvent(new CustomEvent('frete:lanc'));
+    linhas.forEach(l => { if (abertas.has(l.n.id)) abrir(l, true); });
+  }
+  // A que já foi mandada ao robô fica de fora: ele pode estar com ela na fila.
+  const paraMao = () => selecionadas().filter(n => !(window.FreteRobo && FreteRobo.enviada(n.id)));
+  function marcarMao(ids) {
+    const l = paraMao().filter(n => ids.has(n.id)), foram = l.filter(n => FreteCore.marcarLanc(n.id, 'lancada', A_MAO)).length;
+    $('frAviso').textContent = foram < l.length ? foram ? 'Só deu para guardar ' + plural(foram, 'nota', 'notas') + ' neste navegador. Confira as outras.' : NAO_GUARDOU
+      : plural(foram, 'nota marcada como lançada', 'notas marcadas como lançadas') + ' à mão.' + (foram < ids.size ? ' As outras mudaram de situação e não foram marcadas.' : '');
+    mudouLanc();
+  }
+
   // ----- Seleção -----
-  const selecionadas = () => notas.filter(n => sel.has(n.id) && escolhivel(n)).sort((a, b) => num(a.num) - num(b.num));
+  // a nota pode ter sido cancelada em outra aba: confere na hora
+  const selecionadas = () => { const c = FreteCore.canceladas(); return notas.filter(n => sel.has(n.id) && marcavel(n) && !c.has(n.chave)).sort((a, b) => num(a.num) - num(b.num)); };
   function selecao() {
-    const s = selecionadas(), feitas = new Set(notas.filter(n => escolhivel(n) && lancada(n)).map(n => n.id));
-    const livres = notas.filter(n => n.situacao === 'pronta' && !feitas.has(n.id)), marc = livres.filter(n => sel.has(n.id)).length;
+    const s = selecionadas(), presas = notas.filter(n => escolhivel(n) && !marcavel(n)), feitas = presas.filter(lancada).length, meio = presas.length - feitas;
+    const livres = notas.filter(n => n.situacao === 'pronta' && marcavel(n)), marc = livres.filter(n => sel.has(n.id)).length;
     const todas = $('frTodas');
     todas.checked = !!livres.length && marc === livres.length;
     todas.indeterminate = marc > 0 && marc < livres.length;
     todas.disabled = !livres.length;
     $('frTodasN').textContent = '(' + nf(livres.length) + ')';
     $('frSelN').textContent = s.length ? plural(s.length, 'nota marcada', 'notas marcadas') + ', ' + reais(s) : 'Nenhuma nota marcada';
-    const ja = s.filter(n => feitas.has(n.id)).length, resto = feitas.size - ja, av = [];
-    if (ja) av.push(plural(ja, 'nota marcada já foi lançada.', 'notas marcadas já foram lançadas.') + ' Confira para não lançar duas vezes.');
-    if (resto) av.push(plural(resto, 'nota já foi lançada e está desmarcada.', 'notas já foram lançadas e estão desmarcadas.'));
+    $('frMao').hidden = !paraMao().length;
+    const av = [];
+    if (feitas) av.push(plural(feitas, 'nota já foi lançada e não entra', 'notas já foram lançadas e não entram') + ' de novo.');
+    if (meio) av.push(plural(meio, 'nota está em andamento ou espera', 'notas estão em andamento ou esperam') + ' conferência no Nerus.');
     $('frSelAv').textContent = av.join(' ');
     try { sessionStorage.setItem(SEL, JSON.stringify([...sel])); } catch (e) {}
     if (window.FreteRobo) FreteRobo.atualizar();
@@ -284,12 +325,12 @@
   const caixas = () => linhas.forEach(l => { l.caixa.checked = sel.has(l.n.id); });
 
   // O andamento do lançamento mudou, aqui ou em outra aba: só as situações são redesenhadas.
-  // Nota que acabou de ser lançada sai da seleção, para não entrar duas vezes.
+  // Nota que mudou de situação sai da seleção, para não entrar duas vezes. A que deu erro pode ser marcada de novo à mão.
   function lancamentos() {
     if (!notas.length) return;
     notas.forEach(n => {
-      const s = FreteCore.situacaoLanc(n.id);
-      if (s === 'lancada' && ultima.get(n.id) !== s) sel.delete(n.id);
+      const s = estado(n);
+      if (!marcavel(n) || (s === 'erro' && ultima.get(n.id) !== s)) sel.delete(n.id);
       ultima.set(n.id, s);
     });
     linhas.forEach(situacao); caixas(); selecao();
@@ -303,7 +344,7 @@
       ['Chave de acesso', 47, n => n.chave], ['Protocolo', 18, n => n.protocolo], ['Emissão', 11, n => dataBR(n.data)], ['Transportadora', 32, n => n.emit.nome], ['CNPJ da transportadora', 20, n => cnpjBR(n.emit.cnpj)],
       ['Valor do frete', 13, n => n.valor], ['CFOP', 7, n => n.cfop], ['Natureza', 28, n => n.natOp], ['Tomador', 28, n => n.tomador.nome], ['Remetente', 28, n => n.remet.nome], ['Destinatário', 28, n => n.dest.nome],
       ['Base do ICMS', 13, n => n.bc], ['Alíquota (%)', 11, n => n.aliq], ['ICMS', 11, n => n.icms], ['CST', 6, n => n.cst], ['Chaves das NF-e', 47, n => n.nfes.join(' ').slice(0, 32000)], // o Excel aceita até 32.767 letras por célula
-      ['Lançamento', 12, n => escolhivel(n) ? LANC[FreteCore.situacaoLanc(n.id)][1] : 'Não lança'], ['Arquivo', 30, n => n.arquivo]];
+      ['Lançamento', 12, n => escolhivel(n) ? LANC[estado(n)][1] : 'Não lança'], ['Arquivo', 30, n => n.arquivo]];
     const ws = XLSX.utils.aoa_to_sheet([COL.map(c => c[0]), ...[...notas].sort(porOrdem).map(n => COL.map(c => c[2](n)))]);
     // texto continua texto (chave e protocolo não viram número); valores com duas casas
     for (const k in ws) if (k[0] !== '!') ws[k].z = ws[k].t === 's' ? '@' : '#,##0.00';
@@ -316,7 +357,7 @@
 
   // ----- Ligações -----
   areaArquivo('frDrop', 'frFile', enviar, true);
-  // soltar um pouco fora do quadro também vale (senão o navegador abriria o XML)
+  // soltar um pouco fora do quadro também vale (senão o navegador abriria o arquivo)
   const tela = $('v-frete');
   tela.addEventListener('dragover', e => e.preventDefault());
   tela.addEventListener('drop', e => { if (e.defaultPrevented) return; e.preventDefault(); enviar([...e.dataTransfer.files]); });
@@ -324,7 +365,7 @@
   $('frQ').addEventListener('input', debounce(() => { busca = $('frQ').value; lista(); }, 150));
   $('frVer').addEventListener('click', () => { filtro = busca = $('frQ').value = ''; lista(); $('frQ').focus(); });
   $('frTodas').addEventListener('change', e => {
-    notas.forEach(n => { if (n.situacao === 'pronta' && !lancada(n)) { if (e.target.checked) sel.add(n.id); else sel.delete(n.id); } });
+    notas.forEach(n => { if (n.situacao === 'pronta' && marcavel(n)) { if (e.target.checked) sel.add(n.id); else sel.delete(n.id); } });
     caixas(); selecao();
   });
   $('frExp').addEventListener('click', exportar);
@@ -332,6 +373,16 @@
     $('frConfT').textContent = notas.length === 1 ? 'A nota sai da tela.' : 'As ' + nf(notas.length) + ' notas saem da tela.';
     $('frConf').showModal();
   });
+  let aMarcar = new Set();
+  $('frMao').addEventListener('click', () => {
+    const l = paraMao(), foraDaqui = selecionadas().length - l.length;
+    if (!l.length) return;
+    aMarcar = new Set(l.map(n => n.id));
+    $('frMaoH').textContent = (l.length === 1 ? 'A nota ' + l[0].num + ' já está no Nerus?' : 'As ' + nf(l.length) + ' notas marcadas já estão no Nerus?') + (foraDaqui ? ' As já enviadas ao robô não entram.' : '');
+    $('frMaoD').showModal(); $('frMaoNao').focus();
+  });
+  $('frMaoNao').addEventListener('click', () => $('frMaoD').close());
+  $('frMaoSim').addEventListener('click', () => { $('frMaoD').close(); marcarMao(aMarcar); });
   $('frNao').addEventListener('click', () => $('frConf').close());
   $('frSim').addEventListener('click', () => {
     $('frConf').close();
@@ -344,16 +395,19 @@
     $('frAbrir').focus();
   });
   document.addEventListener('frete:lanc', lancamentos);
-  addEventListener('storage', e => { if (e.key === 'frete:lanc') lancamentos(); });
+  addEventListener('storage', e => {
+    if (e.key === 'frete:lanc') lancamentos();
+    if (e.key === 'frete:canceladas' && notas.length) { FreteCore.aplicarCancelamentos(notas); tudo(); }
+  });
 
-  // A lista aberta volta depois do F5, com as mesmas notas marcadas.
+  // A lista aberta volta depois do F5, com as mesmas notas marcadas. A que deu erro volta desmarcada.
   notas = FreteCore.recuperar() || [];
   if (notas.length) {
     let s = null;
     try { s = JSON.parse(sessionStorage.getItem(SEL)); } catch (e) {}
     const ids = Array.isArray(s) ? new Set(s) : null;
-    notas.forEach(n => { if (!lancada(n) && (ids ? ids.has(n.id) : n.situacao === 'pronta')) sel.add(n.id); });
+    notas.forEach(n => { if (estado(n) === 'pendente' && (ids ? ids.has(n.id) : n.situacao === 'pronta')) sel.add(n.id); });
   }
-  if (window.FreteRobo) FreteRobo.montar($('frRobo'), selecionadas);
+  if (window.FreteRobo) FreteRobo.montar($('frRobo'), selecionadas, () => notas);
   tudo();
 })();

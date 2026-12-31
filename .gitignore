@@ -7,3 +7,6 @@ faturamento_*.xlsx
 
 # planilhas reais de localizações do SimpleSet
 localizacoes_*.xlsx
+
+# robô do Nerus: teclas, loja e conta de despesas não vão para o repositório público
+robo-nerus/

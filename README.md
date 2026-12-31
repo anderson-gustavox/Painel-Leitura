@@ -7,7 +7,7 @@ Ferramentas da livraria que rodam direto no navegador. Nada é enviado para serv
 - **Conferência de nota**: carrega o XML de uma nota emitida e confere o físico bipando os ISBNs. O progresso fica salvo no navegador.
 - **Conferência de pedidos**: carrega o relatório de vendas do Mercado Livre e/ou o de pedidos da Shopee (.xlsx) e confere os pacotes lendo a etiqueta (foto do QR Code, câmera ao vivo ou leitor de código de barras). Mostra a barra de progresso total e uma por plataforma (clicar nela filtra as listas), e separa as listas de faltam, conferidos, cancelados e livros a separar por plataforma. O progresso fica salvo no navegador.
 - **Ilhas e estantes**: já vem com uma planilha de localizações (`dados/localizacoes-base.json`, pública como o resto do site; para atualizar: `node tools/gerar-base-localizacoes.js planilha.xlsx`) e aceita outra do SimpleSet (.xlsx), que passa a valer no aparelho. Ela mostra o que está em cada ilha (parte de cima e saia) e estante (prateleiras), com capa, autor e tema. A câmera do celular lê os ISBNs um atrás do outro, sem apertar botão, e avisa livro repetido, fora do tema da ilha ou que consta em outra localização. Tem filtro por local (parte de cima, saia ou prateleira), por um ou mais temas e por leitura, e sugestão de ordem pelas três primeiras letras do autor, só na saia (a estante na lateral da ilha) e nas estantes. O tema e o autor vêm da BrasilAPI e da Open Library (só o ISBN é enviado) e podem ser corrigidos à mão. As leituras ficam salvas só no aparelho. A câmera precisa do site em https.
-- **Entrada de frete**: lê de uma vez os XMLs das notas de frete (CT-e, modelo 57), soltos ou em .zip/.rar, e confere número, série, modelo, chave de acesso e protocolo de cada uma. Separa em prontas, atenção e fora, sempre com o motivo, e exporta Excel. O lançamento automático no ERP ainda não existe.
+- **Entrada de frete**: lê de uma vez as notas de frete (CT-e, modelo 57) em XML ou PDF, soltos ou em .zip/.rar, e confere número, série, modelo, chave de acesso e protocolo de cada uma. Separa em prontas, atenção e fora, sempre com o motivo, e exporta Excel. As notas marcadas podem ser enviadas ao robô de lançamento, que é instalado à parte no navegador e não faz parte deste repositório.
 - **Controle de estoque**: lê a planilha de estoque do sistema base, agrupa por ano da última entrada e por editora, e exporta a planilha de devolução.
 - **Metas** (Fase 1): importa em lote as planilhas de faturamento do sistema base (.xlsx ou .zip) para um histórico único por data e mostra o calendário do mês, ou de um período livre, contra o ano anterior, dia da semana com dia da semana (data menos 364 dias). Tem filtros de loja, Livraria, Papelaria e Informática e Games, cadastro de metas da loja e dos setores, acumulado, projeção e situação da meta, dia parcial, loja fechada (25/12 e 01/01 todo ano), anotações e backup em JSON. Os dados ficam no IndexedDB do navegador.
   - **Vendedores** (Fase 2): painel da equipe com ranking por função (padrão: Vendedor), quem precisa de atenção e destaques sempre com o motivo em números, venda por função e mapa pessoa × dia; página de cada pessoa com projeção pelos dias restantes (da escala ou informados), gráficos do dia e do acumulado contra o ritmo da meta, comparação com outra pessoa ou outro mês, escala marcada à mão, histórico, acompanhamento e resumo para imprimir; gerenciar equipe (funções com data de início, entrada, saída, unir nomes parecidos); metas dos vendedores; importação de vendedor × categoria colada da tela ou em CSV. A venda diária de uma pessoa só existe com planilhas de um dia: o total do mês nunca é dividido pelos dias.
@@ -60,8 +60,9 @@ tests/metas_navegador.py testes no navegador (Playwright): python tests/metas_na
 tests/logica*.py/.js    testes das contas e dos dados salvos nas outras telas
 js/xmls.js              abre .xml, .zip e .rar (lote e frete)
 js/frete-core.js        Frete: leitura e conferência do CT-e, histórico do que já foi lançado
+js/frete-pdf.js         Frete: leitura do PDF (DACTE) no layout do Qive
 js/frete.js             Frete: tela
-js/frete-robo.js        Frete: lançamento no ERP (a fazer)
+js/frete-robo.js        Frete: monta a fila para o robô de lançamento e mostra o andamento
 tests/frete_*.py        testes do frete: python tests/frete_tela.py [chromium|firefox]
 js/ilhas-core.js        Ilhas: regras (localizações, temas, repetidos, ordem por autor)
 js/ilhas-dados.js       Ilhas: banco no navegador (IndexedDB) e consulta de tema e autor
@@ -78,6 +79,7 @@ js/app.js               navegação entre as telas
 tools/gerar-unrar.py    gera vendor/unrar.js a partir do pacote node-unrar-js
 vendor/unrar.js         node-unrar-js 2.0.2 (MIT) com o WASM embutido, para abrir .rar no navegador
 vendor/zxing-reader.js  zxing-wasm 3.1.9 (MIT; zxing-cpp Apache-2.0), lê o código de barras quando o navegador não tem leitor próprio; gerado por tools/gerar-zxing.py
+vendor/pdf-leitor.js    pdf.js 6.5.438 (Apache-2.0), lê o PDF da nota de frete; gerado por tools/gerar-pdfjs.js
 vendor/jsQR.js          jsQR 1.4.0 (Apache-2.0), lê QR Code da foto quando o navegador não tem leitor próprio
 vendor/xlsx.full.min.js biblioteca SheetJS 0.20.3 (Excel), guardada no projeto para não depender de CDN
 ```

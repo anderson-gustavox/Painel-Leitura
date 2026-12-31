@@ -46,6 +46,7 @@
 .frt-res.tudo-ok #frFrase{color:var(--certo)}
 .frt-valor{flex:none;text-align:right}
 .frt-valor span,.frt-valor small{display:block;color:var(--muted);font-size:13px;font-weight:600}
+.frt-valor small[hidden]{display:none}
 .frt-valor small{font-weight:500}
 .frt-valor b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
 #frFil{margin-top:16px}
@@ -53,7 +54,43 @@
 #frFil .chip b{margin-left:4px;font-weight:800;font-variant-numeric:tabular-nums}
 .frt-aviso{margin:14px 0 0;color:var(--muted);font-size:15px;overflow-wrap:anywhere}
 .frt-aviso:empty{display:none}
-#frRobo:not(:empty){margin-bottom:16px}
+
+/* ===== Lançar no Nerus ===== */
+.frt-robo{padding:20px 24px}
+.frt-robo h2{margin:0 0 4px;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.frt-robo p{margin:0}
+.frt-robo [hidden]{display:none !important}
+.frt-robo button{min-height:44px;font-size:15px}
+.frt-rzero{color:var(--muted);line-height:1.45}
+.frt-rlin,.frt-renv{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px}
+.frt-renv{justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}
+.frt-renv b{font-size:17px;font-variant-numeric:tabular-nums}
+.frt-robo #frEnviar{min-height:50px;padding:10px 24px;font-size:17px;font-weight:700}
+.frt-rtem{position:relative;padding-left:20px;font-weight:600}
+.frt-rtem::before{content:"";position:absolute;left:0;top:.45em;width:11px;height:11px;border-radius:50%;background:var(--muted)}
+.frt-rtem.ok{color:var(--certo)}
+.frt-rtem:is(.sem,.versao){color:var(--warn)}
+.frt-rtem:not(.procurando)::before{background:currentColor}
+.frt-robo :is(.frt-rav,.frt-rmsg){margin-top:12px;overflow-wrap:anywhere}
+.frt-rav{color:var(--warn);font-weight:600}
+.frt-robo :is(.frt-rav,.frt-rmsg):empty{display:none}
+.frt-rand{margin-top:14px}
+.frt-rand b{font-size:17px;font-variant-numeric:tabular-nums}
+.frt-rand span{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.frt-rand .prog{margin:6px 0}
+.frt-rand .prog i{background:var(--certo)}
+.frt-rcx{margin-top:14px;padding:14px 16px;border-radius:var(--radius-s);background:var(--surface-2)}
+.frt-rcx.conf{background:var(--warn-soft)}
+.frt-rcx h3{margin:0;font-size:16px;font-weight:800}
+.frt-rcx.conf h3{color:var(--warn)}
+.frt-rcx ul{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.frt-rcx li{padding:10px 0;line-height:1.4;overflow-wrap:anywhere}
+.frt-rcx li+li{border-top:1px solid var(--line)}
+.frt-rcx li:last-child{padding-bottom:0}
+.frt-rcx li b,.frt-rcx li span{display:block}
+.frt-rcx.conf .acts{margin-top:8px}
+.frt-rcomp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-weight:600}
+.frt-robo dialog .acts{justify-content:center}
 
 /* ===== Barra da lista ===== */
 .frt-barra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:end;margin:24px 0 12px}
@@ -100,7 +137,8 @@
 .frt-la .frt-i{width:16px;height:16px;margin-right:5px}
 .frt-la{color:var(--muted);font-size:14px}
 .frt-la.lancada{color:var(--certo);font-weight:700}
-.frt-la.erro{color:var(--warn);font-weight:700}
+.frt-la:is(.erro,.conferir){color:var(--warn);font-weight:700}
+.frt-la:is(.preenchendo,.gravando,.gravada,.completando){color:var(--accent);font-weight:700}
 #frTab .frt-cab{width:44px;padding:0}
 .frt-ab{display:grid;place-items:center;width:40px;height:40px;padding:0;background:none;border-color:transparent;color:var(--muted)}
 .frt-ab .frt-i{transition:transform .15s}
@@ -199,6 +237,9 @@
   .frt-barra{grid-template-columns:minmax(0,1fr);margin-top:18px}
   .frt-busca input{max-width:none;font-size:16px}
   .frt-barra .acts button{flex:1}
-  #frConf .acts button{flex:1;min-height:50px;font-size:16px}
+  :is(#frConf,.frt-robo dialog) .acts button{flex:1;min-height:50px;font-size:16px}
+  .frt-robo{padding:16px 14px}
+  .frt-rcx ul{max-height:none}
+  .frt-robo #frEnviar,.frt-rcx button{width:100%}
 }
 @media (prefers-reduced-motion:reduce){#v-frete *{transition:none !important}}

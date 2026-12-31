@@ -37,4 +37,4 @@ with sync_playwright() as p:
     ok('funciona abrindo o index.html direto do computador', g.locator('.frt-n.pronta').count() == 1)
     ok('nenhum erro na página', not erros, erros)
     n.close()
-print('\n%d falha(s) em %s' % (falhas, NAV)); sys.exit(1 if falhas else 0)
+fim()

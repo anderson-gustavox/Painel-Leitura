@@ -12,17 +12,17 @@
 <meta name="apple-mobile-web-app-title" content="Leitura">
 <link rel="icon" type="image/png" href="icons/icone-192.png">
 <link rel="apple-touch-icon" href="icons/icone-180.png">
-<link rel="stylesheet" href="css/style.css?v=202612310">
-<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612310">
-<link rel="stylesheet" href="css/ilhas-estante.css?v=202612310">
-<link rel="stylesheet" href="css/ilhas-extras.css?v=202612310">
-<link rel="stylesheet" href="css/ilhas-temas.css?v=202612310">
-<link rel="stylesheet" href="css/moldura.css?v=202612310">
-<link rel="stylesheet" href="css/pc-loja.css?v=202612310">
-<link rel="stylesheet" href="css/pc-gestao.css?v=202612310">
-<link rel="stylesheet" href="css/cel-loja.css?v=202612310">
-<link rel="stylesheet" href="css/cel-gestao.css?v=202612310">
-<link rel="stylesheet" href="css/frete.css?v=202612310">
+<link rel="stylesheet" href="css/style.css?v=202612314">
+<link rel="stylesheet" href="css/ilhas-leitura.css?v=202612314">
+<link rel="stylesheet" href="css/ilhas-estante.css?v=202612314">
+<link rel="stylesheet" href="css/ilhas-extras.css?v=202612314">
+<link rel="stylesheet" href="css/ilhas-temas.css?v=202612314">
+<link rel="stylesheet" href="css/moldura.css?v=202612314">
+<link rel="stylesheet" href="css/pc-loja.css?v=202612314">
+<link rel="stylesheet" href="css/pc-gestao.css?v=202612314">
+<link rel="stylesheet" href="css/cel-loja.css?v=202612314">
+<link rel="stylesheet" href="css/cel-gestao.css?v=202612314">
+<link rel="stylesheet" href="css/frete.css?v=202612314">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -309,14 +309,14 @@
 <!-- ===== Entrada de frete (CT-e) ===== -->
 <section id="v-frete" hidden>
 <h1>Entrada de frete</h1>
-<p class="sub">Envie os XMLs das notas de frete e confira se tudo foi lido.</p>
+<p class="sub">Envie as notas de frete em XML ou PDF e confira se tudo foi lido.</p>
 <div class="card frt-prog" id="frProg" hidden><b id="frProgT" role="status">Abrindo os arquivos…</b><div class="prog"><i id="frProgB"></i></div></div>
 <div class="frt-topo">
-<div class="card drop" id="frDrop" title="Carrega os XMLs das notas de frete. Pode ser uma nota ou mais de cem de uma vez"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> os XMLs das notas de frete</strong><span class="hint">Pode mandar 100 ou mais de uma vez. Também aceita .zip e .rar com XMLs dentro.</span>
-<input type="file" id="frFile" accept=".xml,.zip,.rar,text/xml,application/xml,application/zip,application/vnd.rar,application/x-rar-compressed" multiple hidden>
+<div class="card drop" id="frDrop" title="Carrega as notas de frete em XML ou PDF. Pode ser uma nota ou mais de cem de uma vez"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><strong><span class="so-pc">Clique aqui ou arraste</span><span class="so-cel">Toque para escolher</span> as notas de frete</strong><span class="hint">Pode mandar 100 ou mais de uma vez. XML ou PDF, soltos ou dentro de .zip e .rar. Se tiver os dois, prefira o XML.</span>
+<input type="file" id="frFile" accept=".xml,.pdf,application/pdf,.zip,.rar,text/xml,application/xml,application/zip,application/vnd.rar,application/x-rar-compressed" multiple hidden>
 <button type="button" id="frAbrir"><span class="frt-esc">Escolher os arquivos</span><span class="frt-mais">Adicionar mais notas</span></button>
 <div class="err" id="frErr" role="alert"></div></div>
-<ol class="frt-guia"><li><b>Envie os XMLs</b><span>Todos de uma vez, soltos ou em um .zip.</span></li><li><b>Confira o resumo</b><span>Número, série, modelo, chave e protocolo de cada nota.</span></li><li><b>Resolva só o que falhou</b><span>As notas com problema aparecem primeiro, com o motivo.</span></li></ol>
+<ol class="frt-guia"><li><b>Envie os XMLs ou PDFs</b><span>Todos de uma vez, soltos ou em um .zip.</span></li><li><b>Confira o resumo</b><span>Número, série, modelo, chave e protocolo de cada nota.</span></li><li><b>Resolva só o que falhou</b><span>As notas com problema aparecem primeiro, com o motivo.</span></li></ol>
 </div>
 
 <div id="frOut" hidden>
@@ -336,7 +336,7 @@
 <div class="frt-barra">
 <div class="frt-busca"><label for="frQ">Pesquisar</label><input class="tx" id="frQ" type="search" autocomplete="off" placeholder="Número, chave ou transportadora"></div>
 <div class="acts"><button id="frExp" type="button" class="sec" title="Baixa uma planilha Excel com todas as notas da lista">Exportar Excel</button><button id="frLimpar" type="button" class="sec" title="Tira todas as notas da tela">Limpar lista</button></div>
-<div class="frt-sel"><label class="chk"><input type="checkbox" id="frTodas"> <span>Marcar todas as prontas <span id="frTodasN"></span></span></label><b id="frSelN"></b><span id="frSelAv"></span></div>
+<div class="frt-sel"><label class="chk"><input type="checkbox" id="frTodas"> <span>Marcar todas as prontas <span id="frTodasN"></span></span></label><b id="frSelN"></b><button id="frMao" class="sec" type="button" hidden>Já lancei à mão</button><span id="frSelAv"></span></div>
 </div>
 <div class="frt-lista">
 <table id="frTab">
@@ -346,6 +346,7 @@
 </div>
 </div>
 <span class="frt-so" id="frFala" role="status"></span>
+<dialog id="frMaoD" class="capadlg" aria-labelledby="frMaoH"><h3 id="frMaoH"></h3><p class="sub">O robô não vai lançar o que você marcar aqui. Confirme só se já estiver no Nerus.</p><div class="acts" style="justify-content:center"><button id="frMaoSim" type="button">Já está no Nerus</button><button id="frMaoNao" class="sec" type="button">Cancelar</button></div></dialog>
 <dialog id="frConf" class="capadlg" aria-labelledby="frConfH"><h3 id="frConfH">Limpar a lista?</h3><p class="sub"><span id="frConfT"></span> O painel continua lembrando quais já foram lançadas.</p><div class="acts" style="justify-content:center"><button id="frSim" type="button">Limpar lista</button><button id="frNao" class="sec" type="button">Cancelar</button></div></dialog>
 </section>
 
@@ -555,39 +556,40 @@
 </dialog>
 
 <script src="vendor/xlsx.full.min.js?v=0.20.3"></script>
-<script src="js/comum.js?v=202612310"></script>
-<script src="js/cfop-dados.js?v=202612310"></script>
-<script src="js/cfop.js?v=202612310"></script>
-<script src="js/capas.js?v=202612310"></script>
-<script src="js/nfe.js?v=202612310"></script>
-<script src="js/xmls.js?v=202612310"></script>
-<script src="js/precificacao.js?v=202612310"></script>
-<script src="js/lote.js?v=202612310"></script>
-<script src="js/conferencia.js?v=202612310"></script>
-<script src="js/pedidos.js?v=202612310"></script>
-<script src="js/frete-core.js?v=202612310"></script>
-<script src="js/frete-robo.js?v=202612310"></script>
-<script src="js/frete.js?v=202612310"></script>
-<script src="js/estoque-parse.js?v=202612310"></script>
-<script src="js/estoque.js?v=202612310"></script>
-<script src="js/metas-core.js?v=202612310"></script>
-<script src="js/metas-planilha.js?v=202612310"></script>
-<script src="js/metas-modelo.js?v=202612310"></script>
-<script src="js/metas-db.js?v=202612310"></script>
-<script src="js/metas-equipe.js?v=202612310"></script>
-<script src="js/metas-vendedores.js?v=202612310"></script>
-<script src="js/metas-escala.js?v=202612310"></script>
-<script src="js/metas-analise.js?v=202612310"></script>
-<script src="js/metas.js?v=202612310"></script>
-<script src="js/ilhas-core.js?v=202612310"></script>
-<script src="js/ilhas-dados.js?v=202612310"></script>
-<script src="js/ilhas-extras.js?v=202612310"></script>
-<script src="js/ilhas-leitor.js?v=202612310"></script>
-<script src="js/ilhas-leitura.js?v=202612310"></script>
-<script src="js/ilhas-temas.js?v=202612310"></script>
-<script src="js/ilhas-estante.js?v=202612310"></script>
-<script src="js/ilhas.js?v=202612310"></script>
-<script src="js/pwa.js?v=202612310"></script>
-<script src="js/app.js?v=202612310"></script>
+<script src="js/comum.js?v=202612314"></script>
+<script src="js/cfop-dados.js?v=202612314"></script>
+<script src="js/cfop.js?v=202612314"></script>
+<script src="js/capas.js?v=202612314"></script>
+<script src="js/nfe.js?v=202612314"></script>
+<script src="js/xmls.js?v=202612314"></script>
+<script src="js/precificacao.js?v=202612314"></script>
+<script src="js/lote.js?v=202612314"></script>
+<script src="js/conferencia.js?v=202612314"></script>
+<script src="js/pedidos.js?v=202612314"></script>
+<script src="js/frete-pdf.js?v=202612314"></script>
+<script src="js/frete-core.js?v=202612314"></script>
+<script src="js/frete-robo.js?v=202612314"></script>
+<script src="js/frete.js?v=202612314"></script>
+<script src="js/estoque-parse.js?v=202612314"></script>
+<script src="js/estoque.js?v=202612314"></script>
+<script src="js/metas-core.js?v=202612314"></script>
+<script src="js/metas-planilha.js?v=202612314"></script>
+<script src="js/metas-modelo.js?v=202612314"></script>
+<script src="js/metas-db.js?v=202612314"></script>
+<script src="js/metas-equipe.js?v=202612314"></script>
+<script src="js/metas-vendedores.js?v=202612314"></script>
+<script src="js/metas-escala.js?v=202612314"></script>
+<script src="js/metas-analise.js?v=202612314"></script>
+<script src="js/metas.js?v=202612314"></script>
+<script src="js/ilhas-core.js?v=202612314"></script>
+<script src="js/ilhas-dados.js?v=202612314"></script>
+<script src="js/ilhas-extras.js?v=202612314"></script>
+<script src="js/ilhas-leitor.js?v=202612314"></script>
+<script src="js/ilhas-leitura.js?v=202612314"></script>
+<script src="js/ilhas-temas.js?v=202612314"></script>
+<script src="js/ilhas-estante.js?v=202612314"></script>
+<script src="js/ilhas.js?v=202612314"></script>
+<script src="js/pwa.js?v=202612314"></script>
+<script src="js/app.js?v=202612314"></script>
 </body>
 </html>
