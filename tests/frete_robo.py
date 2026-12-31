@@ -49,6 +49,12 @@ with sync_playwright() as p:
     ok('recusada aparece com o motivo, como texto', '1 nota recusada pelo robô' in texto(g) and 'Sem código' in texto(g) and '<b>Fila recebida</b>' in texto(g) and g.locator('.frt-robo img').count() == 0 and g.evaluate('window.xss') is None, texto(g))
     g.evaluate('extra = {}')
 
+    # verificar antes de lançar
+    ok('robô antigo não mostra a opção', g.is_hidden('#frVerificar') and f[0][2]['verificar'] is True)
+    h = abrir(antes='extra = {verifica: true};'); h.wait_for_selector('#frVerificar'); ok('verificar vem marcado', h.is_checked('#frVerificar'))
+    h.uncheck('#frVerificar'); h.click('#frEnviar'); ok('desmarcado: avisa do risco', 'gravada em dobro' in h.text_content('.frt-robo dialog'))
+    h.click('.frt-robo dialog button:not(.sec)'); ok('leva a escolha e volta a marcar', foi(h, 'fila')[0][2]['verificar'] is False and h.is_checked('#frVerificar'))
+
     # andamento
     agora = g.evaluate('new Date().toISOString()'); velho = '2026-01-01T10:00:00.000Z'
     diz(g, {1: {'s': 'lancada', 'obs': '', 'em': agora}, 2: {'s': 'preenchendo', 'obs': '', 'em': agora}, 3: {'s': 'erro', 'obs': 'Fornecedor não achado', 'em': agora}})

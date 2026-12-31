@@ -64,6 +64,7 @@
 .frt-rzero{color:var(--muted);line-height:1.45}
 .frt-rlin,.frt-renv{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px}
 .frt-renv{justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}
+.frt-rver{margin-top:10px;min-height:44px}
 .frt-renv b{font-size:17px;font-variant-numeric:tabular-nums}
 .frt-robo #frEnviar{min-height:50px;padding:10px 24px;font-size:17px;font-weight:700}
 .frt-rtem{position:relative;padding-left:20px;font-weight:600}

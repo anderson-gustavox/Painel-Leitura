@@ -6,7 +6,7 @@
 window.FreteRobo = (() => {
   const VERSAO = 1, ENVIADAS = 'frete:enviadas', PARADA = 120000; // sem novidade por 2 minutos: a nota foi interrompida
   const ANDANDO = ['preenchendo', 'gravando', 'gravada', 'completando'];
-  let selecionadas, todas, robo = 'procurando', versao = '', espera, esperaFila, ids = '', falhou = false, travado = false, desenhado = '';
+  let selecionadas, todas, robo = 'procurando', versao = '', verifica = false, espera, esperaFila, ids = '', falhou = false, travado = false, desenhado = '';
   const naoGuardou = new Map();   // id -> situação que o robô mandou e o navegador não conseguiu guardar
   let recusadas = new Map();      // id -> motivo
   let enviadas = new Set();       // ids mandados nesta aba, para contar o andamento
@@ -89,7 +89,7 @@ window.FreteRobo = (() => {
     if (!objeto(d)) { avisar('Chegou uma resposta do robô que o Painel não entendeu. Ela foi ignorada.'); return; }
     clearTimeout(espera);
     if (d.v !== VERSAO) { robo = 'versao'; atualizar(); return; }
-    robo = 'ok'; versao = texto(d.versao, 12);
+    robo = 'ok'; versao = texto(d.versao, 12); verifica = d.verifica === true;
     clearTimeout(esperaFila);
     const conhecidas = new Set([...todas().map(n => n.id), ...FreteCore.emAberto()]), lanc = objeto(d.lanc) ? d.lanc : null;
     if (lanc) doRobo = {lanc, fila: Array.isArray(d.fila) ? d.fila : null};
@@ -135,7 +135,8 @@ window.FreteRobo = (() => {
     const l = selecionadas(), escolhidas = new Set(l.map(n => n.id)), jaForam = l.filter(n => enviadas.has(n.id) && estado(n.id) === 'pendente').length;
     if (!podeEnviar()) return;
     perguntar('Enviar ' + plural(l.length, 'nota', 'notas') + ' para o robô?', 'Total de ' + reais(l) + '.'
-      + (jaForam ? ' ' + plural(jaForam, 'delas já foi enviada', 'delas já foram enviadas') + ' e ainda não ' + (jaForam === 1 ? 'começou' : 'começaram') + '. Veja se o robô não está com a fila antes de enviar de novo.' : ''),
+      + (jaForam ? ' ' + plural(jaForam, 'delas já foi enviada', 'delas já foram enviadas') + ' e ainda não ' + (jaForam === 1 ? 'começou' : 'começaram') + '. Veja se o robô não está com a fila antes de enviar de novo.' : '')
+      + (verifica && !p.ver.checked ? ' O robô não vai verificar se elas já foram lançadas. Se alguma já estiver no Nerus, ela será gravada em dobro.' : ''),
     'Enviar', () => enviar(escolhidas));
   }
   function enviar(escolhidas) {
@@ -160,11 +161,12 @@ window.FreteRobo = (() => {
     document.dispatchEvent(new CustomEvent('frete:lanc'));
     clearTimeout(esperaFila);
     esperaFila = setTimeout(() => avisar('O robô não confirmou que recebeu a fila. Veja se ele está com as notas antes de enviar de novo.'), 3000);
-    mandar('fila', {notas: l.map(n => ({
+    mandar('fila', {verificar: p.ver.checked, notas: l.map(n => ({
       id: n.id, num: n.num, serie: n.serie, modelo: n.modelo, chave: n.chave, protocolo: n.protocolo, data: n.data, cfop: n.cfop,
       emit: {nome: n.emit.nome, cnpj: n.emit.cnpj}, tomador: {nome: n.tomador.nome, cnpj: n.tomador.cnpj},
       valor: n.valor, bc: n.bc, aliq: n.aliq, icms: n.icms, cst: n.cst, avisos: n.motivos || []
     }))});
+    p.ver.checked = true; // desligar vale para um envio só
     atualizar();
     return true;
   }
@@ -225,6 +227,7 @@ window.FreteRobo = (() => {
     escrever(p.quantas, l.length ? plural(l.length, 'nota vai', 'notas vão') + ' para o robô, ' + reais(l) : 'Marque na lista as notas que vão para o robô.');
     p.enviar.textContent = l.length ? 'Enviar ' + plural(l.length, 'nota', 'notas') + ' para o robô' : 'Enviar notas para o robô';
     p.enviar.disabled = !podeEnviar();
+    p.verL.hidden = robo !== 'ok' || !verifica; // robô antigo não sabe verificar
     andamento();
     const rec = [...recusadas], comp = paraCompletar();
     const assinatura = JSON.stringify([robo, conf.map(id => [nome(id), FreteCore.lanc(id), pedidos.has(id), todas().some(n => n.id === id && n.cancelada)]), rec, comp.map(n => n.id), trava]);
@@ -258,6 +261,10 @@ window.FreteRobo = (() => {
     p.quantas = el('b'); p.enviar = botao('', '', pedirEnvio); p.enviar.id = 'frEnviar';
     envio.append(p.quantas, p.enviar);
 
+    p.verL = el('label', 'chk frt-rver'); p.ver = el('input'); p.ver.type = 'checkbox'; p.ver.id = 'frVerificar'; p.ver.checked = true;
+    p.verL.append(p.ver, ' Verificar se as notas já foram lançadas no Nerus');
+    p.verL.title = 'O robô procura cada nota pela chave de acesso antes de lançar e pula as que já existem. Desmarque para ganhar tempo só quando tiver certeza de que nenhuma foi lançada.';
+
     p.aviso = el('p', 'frt-rav'); p.aviso.setAttribute('role', 'alert');
     p.msg = el('p', 'frt-rmsg'); p.msg.setAttribute('role', 'status');
 
@@ -276,7 +283,7 @@ window.FreteRobo = (() => {
     const a = el('div', 'acts'); a.append(p.dS, p.dN);
     p.dlg.append(p.dT, p.dP, a);
 
-    r.append(tem, envio, p.aviso, p.msg, p.and, p.conf, p.rec, p.dlg);
+    r.append(tem, envio, p.verL, p.aviso, p.msg, p.and, p.conf, p.rec, p.dlg);
     div.replaceChildren(r);
     document.addEventListener('frete-robo:estado', receber);
     ids = todas().map(n => n.id).join(' ');
