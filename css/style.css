@@ -329,6 +329,32 @@ button.pd-plat.on{box-shadow:0 0 0 2px var(--pc)}
 .pd-prazo .chip small{opacity:.75;font-weight:700;margin-left:2px}
 .pd-prazo .chip.atras:not(.on){color:color-mix(in srgb,var(--no) 70%,var(--text))}
 .pd-prazo .chip.hoje:not(.on){color:var(--warn)}
+.pd-data{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0}
+#pdDataX[hidden]{display:none}#pdDataBtn{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+#pdDataBtn svg{width:20px;height:20px;flex:none}
+#pdDataBtn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.pd-cal{flex:0 1 380px;min-width:0;width:100%;max-width:380px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-h)}
+.pd-data:has(.pd-cal:not([hidden])) .pd-cal{flex-basis:100%}
+.pd-cal[hidden]{display:none}
+.pd-cal-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pd-cal-cab button{width:44px;min-height:44px;padding:0;font-size:22px;line-height:1}
+.pd-cal-sem,.pd-cal-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pd-cal-sem{margin:8px 0 4px;font-size:12px;color:var(--muted);text-align:center}
+#pdCal .pd-dia{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:46px;padding:2px;border:2px solid transparent;border-radius:var(--radius-s);background:none;color:var(--muted);box-shadow:none;line-height:1.1}
+#pdCal .pd-dia b{font-size:16px;font-weight:500}
+#pdCal .pd-dia small{font-size:12px;font-weight:700;min-height:13px}
+#pdCal .pd-dia:disabled{opacity:.55;cursor:default}
+#pdCal .pd-dia.tem{background:color-mix(in srgb,var(--accent) 20%,var(--surface));color:var(--accent)}
+#pdCal .pd-dia.pronto{background:var(--certo-soft);color:var(--certo)}
+#pdCal .pd-dia.tem b{font-weight:800}
+#pdCal .pd-dia.tem:hover{border-color:currentColor}
+#pdCal .pd-dia.hoje b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+#pdCal .pd-dia.on{background:var(--accent);border-color:var(--accent);color:var(--accent-t)}
+.pd-cal-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:13px;color:var(--muted)}
+.pd-cal-leg span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:5px;border-radius:3px;vertical-align:-1px;border:1px solid var(--line)}
+.pd-cal-leg .tem::before{background:color-mix(in srgb,var(--accent) 20%,var(--surface));border-color:var(--accent)}
+.pd-cal-leg .pronto::before{background:var(--certo-soft);border-color:var(--certo)}
+.pd-cal-obs{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .pd-prz-cab{padding:8px 14px;font-size:13.5px;font-weight:700;border-bottom:1px solid var(--line);background:var(--surface-2)}
 .pd-prz-cab.atras{background:color-mix(in srgb,var(--no) 14%,var(--surface));color:color-mix(in srgb,var(--no) 70%,var(--text))}
 .pd-prz-cab.hoje{background:var(--warn-soft);color:var(--warn)}

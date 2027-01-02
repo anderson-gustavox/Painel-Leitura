@@ -221,6 +221,42 @@ def busca(G):
     G.ok('Shopee com segundos na data e sem data', blocos(g) == {'hoje': ['1'], 'sem': ['2', '3']}, blocos(g))
     c.close()
 
+def calendario(G):
+    c, g = G.novo(viewport={'width': 1280, 'height': 900})
+    dia = lambda d: g.get_attribute('#pdCal [data-dia="%s"]' % d, 'class') or ''
+    num = lambda d: g.text_content('#pdCal [data-dia="%s"] small' % d)
+    clica = lambda d: g.click('#pdCal [data-dia="%s"]' % d)
+    G.ok('calendário começa fechado', g.is_hidden('#pdCal'))
+    carregar(g, az(lin(1, ATRAS), lin(2), lin(3), lin(4, PROX)), arq('sp.xlsx', xlsx(g, [CAB_SP, sp(1, '2027-01-04 23:59'), sp(2, '2027-01-06 23:59'), sp(3, '2027-01-08 23:59', 'Cancelado')])), arq('ml.xlsx', xlsx(g, [CAB_ML, ml(1)])))
+    todos = pacotes(g); g.click('#pdDataBtn')
+    G.ok('abre no mês do próximo prazo', 'dezembro de 2026' in g.text_content('#pdCal') and 'hoje' in dia('2026-12-28'))
+    G.ok('dia com pedido tem cor e quantidade', 'tem' in dia('2026-12-28') and num('2026-12-28') == '2' and 'tem' in dia('2026-12-23'), dia('2026-12-28'))
+    G.ok('dia sem pedido fica cinza e não clica', 'tem' not in dia('2026-12-27') and g.is_disabled('#pdCal [data-dia="2026-12-27"]'))
+    cor = lambda d: g.evaluate("d => getComputedStyle(pdCal.querySelector(`[data-dia=\"${d}\"]`)).backgroundColor", d)
+    G.ok('as cores são mesmo diferentes', cor('2026-12-28') != cor('2026-12-27'))
+    G.ok('avisa dos pacotes sem data', '1 pacote (Mercado Livre) sem data' in g.text_content('#pdCal'), g.text_content('#pdCal'))
+    g.click('#pdCal [data-mes="1"]')
+    G.ok('janeiro: soma plataformas, começa na sexta, cancelado não conta', num('2027-01-04') == '2' and num('2027-01-06') == '1' and 'tem' not in dia('2027-01-08') and g.evaluate("[...pdCal.querySelector('.pd-cal-dias').children].findIndex(x => x.dataset.dia === '2027-01-01')") == 5)
+    G.ok('não passa do último mês com pedido', g.is_disabled('#pdCal [data-mes="1"]'))
+    clica('2027-01-04'); G.ok('filtra pelo dia', pacotes(g) == 2 and g.text_content('#pdDataTxt') == '04/01', pacotes(g))
+    clica('2027-01-06'); G.ok('marca mais de um dia', pacotes(g) == 3)
+    clica('2027-01-06'); G.ok('desmarca o dia', pacotes(g) == 2)
+    g.select_option('#pdPlat', 'Shopee'); G.ok('junto com a plataforma', pacotes(g) == 1 and num('2027-01-04') == '1'); g.select_option('#pdPlat', '')
+    for _ in range(2): g.click('#pdLista [data-ok]')
+    G.ok('dia todo conferido muda de cor e a lista avisa', 'pronto' in dia('2027-01-04') and 'Nada faltando para essa data' in g.text_content('#pdLista'))
+    aba(g, 'ok'); G.ok('vale na aba Conferidos', pacotes(g) == 2); aba(g, 'can'); G.ok('aba Cancelados marca o dia do cancelado', 'tem' in dia('2027-01-08')); aba(g, 'falta')
+    g.reload(); G.ok('o dia continua depois de recarregar', g.text_content('#pdDataTxt') == '04/01')
+    prazo(g, 'hoje'); G.ok('botão de prazo troca o filtro do dia', g.text_content('#pdDataTxt') == 'todas' and pacotes(g) == 2)
+    g.click('#pdDataBtn'); clica('2026-12-23'); G.ok('dia troca o botão de prazo', pacotes(g) == 1 and 'on' in g.get_attribute('#pdPrazo [data-prz=""]', 'class'), pacotes(g))
+    g.keyboard.press('Escape'); G.ok('Esc fecha', g.is_hidden('#pdCal'))
+    g.click('#pdDataX'); G.ok('ver todas as datas', pacotes(g) == todos - 2 and g.is_hidden('#pdDataX'), pacotes(g))
+    g.click('#pdDataBtn')
+    for w in (1280, 360, 320):
+        g.set_viewport_size({'width': w, 'height': 800}); G.ok('cabe em %d px' % w, g.evaluate("document.documentElement.scrollWidth <= innerWidth && pdCal.scrollWidth <= pdCal.clientWidth"))
+        if os.environ.get('FOTOS'): g.locator('#pdCal').scroll_into_view_if_needed(); g.screenshot(path=os.path.join(os.environ['FOTOS'], 'cal%d.png' % w))
+    carregar(g, az(lin(9))); G.ok('lista nova mostra tudo', g.text_content('#pdDataTxt') == 'todas')
+    c.close()
+
 def guardar(G):
     c, g = G.novo()
     antigo = {'pk': [{'id': '45600000001', 'vendas': ['2000000000000001'], 'env': '45600000001', 'rast': '', 'st': 'x', 'stPt': 'Atrasado 2 dias', 'desc': '', 'comp': 'Fulano', 'cid': '', 'forma': 'Flex', 'data': '', 'itens': [{'tit': 'Livro 1', 'var': '', 'sku': A, 'pub': '', 'un': 1}], 'can': False},
@@ -292,6 +328,6 @@ def executar(item):
     global falhas
     with trava: falhas += G.falhas; print('# %s (%.0f s)' % (titulo, time.time() - t)); print('\n'.join(G.saida), flush=True)
 
-GRUPOS = [('Prazo e fusos', prazos), ('Formatos de arquivo', formatos), ('Itens e pacotes', pacote), ('Busca e filtros', busca), ('Dados guardados', guardar), ('Etiqueta e câmera', etiqueta)]
+GRUPOS = [('Prazo e fusos', prazos), ('Formatos de arquivo', formatos), ('Itens e pacotes', pacote), ('Busca e filtros', busca), ('Calendário', calendario), ('Dados guardados', guardar), ('Etiqueta e câmera', etiqueta)]
 with concurrent.futures.ThreadPoolExecutor(3) as ex: list(ex.map(executar, GRUPOS))
 print('%d falha(s)' % falhas); sys.exit(1 if falhas else 0)

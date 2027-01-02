@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Leitura">
 <link rel="icon" type="image/png" href="icons/icone-192.png">
 <link rel="apple-touch-icon" href="icons/icone-180.png">
-<link rel="stylesheet" href="css/style.css?v=202612316">
+<link rel="stylesheet" href="css/style.css?v=202701021">
 <link rel="stylesheet" href="css/ilhas-leitura.css?v=202612316">
 <link rel="stylesheet" href="css/ilhas-estante.css?v=202612316">
 <link rel="stylesheet" href="css/ilhas-extras.css?v=202612316">
@@ -240,6 +240,11 @@
 <button role="tab" class="chip" data-t="can" type="button">Cancelados</button>
 </div>
 <div class="chips pd-prazo" id="pdPrazo" role="group" aria-label="Prazo de envio" hidden></div>
+<div class="pd-data">
+<button id="pdDataBtn" class="sec" type="button" aria-expanded="false" aria-controls="pdCal" title="Abre o calendário e mostra só os pedidos com prazo de envio nos dias marcados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Data de envio: <b id="pdDataTxt">todas</b></span></button>
+<button id="pdDataX" class="nlink" type="button" hidden>Ver todas as datas</button>
+<div id="pdCal" class="pd-cal" role="group" aria-label="Calendário dos prazos de envio" hidden></div>
+</div>
 <div class="ctrl">
 <div class="pd-busca"><label for="pdBusca">Buscar</label><input class="tx" id="pdBusca" type="search" placeholder="Livro, comprador, nº da venda"></div>
 <div><label for="pdPlat">Plataforma</label><select id="pdPlat"><option value="">Plataformas: todas</option></select></div>
@@ -566,7 +571,7 @@
 <script src="js/precificacao.js?v=202612316"></script>
 <script src="js/lote.js?v=202612316"></script>
 <script src="js/conferencia.js?v=202612316"></script>
-<script src="js/pedidos.js?v=202612316"></script>
+<script src="js/pedidos.js?v=202701021"></script>
 <script src="js/frete-pdf.js?v=202612316"></script>
 <script src="js/frete-core.js?v=202612316"></script>
 <script src="js/frete-robo.js?v=202612317"></script>

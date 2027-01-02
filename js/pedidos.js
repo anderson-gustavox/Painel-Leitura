@@ -5,7 +5,7 @@
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const KEY = 'ml-conferencia-v1';
-  let S = {pk: [], done: {}, files: {}, tab: 'falta', plat: '', prz: []};
+  let S = {pk: [], done: {}, files: {}, tab: 'falta', plat: '', prz: [], dias: []};
 
   // Plataformas: ordem fixa e classe de cor.
   const ORDEM = ['Mercado Livre', 'Shopee', 'Amazon'];
@@ -31,6 +31,8 @@
     const d = /^(enviad|conclu|entreg|a caminho)/i.test(p.stPt) ? null : dias(p); // já saiu: não vence mais
     return d === null ? 'sem' : d < 0 ? 'atras' : d ? 'prox' : 'hoje';
   }
+  // Dia do prazo ("2027-01-04"), para o calendário. '' = o relatório não traz a data.
+  const diaDe = p => dias(p) === null ? '' : p.prazo.slice(0, 10);
   const rank = p => PRAZOS.findIndex(x => x[0] === situacao(p));
   const porPrazo = arr => [...arr].sort((a, b) => rank(a) - rank(b) || String(a.prazo || '').localeCompare(String(b.prazo || '')));
 
@@ -206,7 +208,7 @@
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (d && d.pk) {
-        S = Object.assign(S, d); S.files = S.files || {}; S.prz = Array.isArray(S.prz) ? S.prz : [];
+        S = Object.assign(S, d); S.files = S.files || {}; S.prz = Array.isArray(S.prz) ? S.prz : []; S.dias = Array.isArray(S.dias) ? S.dias : [];
         if (d.file && !S.files['Mercado Livre']) S.files['Mercado Livre'] = d.file;
         S.pk.forEach(p => { p.src = p.src || 'Mercado Livre'; });
       }
@@ -216,7 +218,7 @@
   // Outra aba gravou: pega os pacotes e as conferências dela (aba e filtro abertos aqui não mudam).
   addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
-    const {tab, plat: pl, prz} = S; carrega(); S.tab = tab; S.plat = pl; S.prz = prz; tudo();
+    const {tab, plat: pl, prz, dias: ds} = S; carrega(); S.tab = tab; S.plat = pl; S.prz = prz; S.dias = ds; tudo();
   });
 
   async function carregaArquivos(files) {
@@ -251,7 +253,7 @@
       if (pacs.length === 1 && !S.done[pacs[0].id]) S.done[pacs[0].id] = S.done[k];
     }
     for (const k of Object.keys(S.done)) if (!ids.has(k)) delete S.done[k];
-    if (msgs.length) S.prz = []; // lista nova começa mostrando tudo
+    if (msgs.length) { S.prz = []; S.dias = []; calMes = ''; } // lista nova começa mostrando tudo
     salva(); tudo();
     const nPrz = k => S.pk.filter(p => lidas.has(plat(p)) && !p.can && situacao(p) === k).length;
     const resumo = [['atras', 'atrasado', 'atrasados'], ['hoje', 'vence hoje', 'vencem hoje'], ['prox', 'para os próximos dias', 'para os próximos dias']].map(([k, um, mais]) => [nPrz(k), um, mais]).filter(x => x[0]).map(([n, um, mais]) => n + ' ' + (n > 1 ? mais : um)).join(', ');
@@ -451,7 +453,7 @@
   /* ---------- listas ---------- */
   function filtra(arr, semPrazo) {
     const q = $('pdBusca').value.trim().toLowerCase(), f = $('pdEnvio').value;
-    return arr.filter(p => (!S.plat || plat(p) === S.plat) && (!f || p.forma === f) && (semPrazo || !S.prz.length || S.prz.includes(situacao(p))) && (!q || [p.comp, p.cid, p.env, p.rast, ...p.vendas, ...p.itens.map(i => i.tit + ' ' + i.var + ' ' + i.sku)].join(' ').toLowerCase().includes(q)));
+    return arr.filter(p => (!S.plat || plat(p) === S.plat) && (!f || p.forma === f) && (semPrazo || ((!S.prz.length || S.prz.includes(situacao(p))) && (!S.dias.length || S.dias.includes(diaDe(p))))) && (!q || [p.comp, p.cid, p.env, p.rast, ...p.vendas, ...p.itens.map(i => i.tit + ' ' + i.var + ' ' + i.sku)].join(' ').toLowerCase().includes(q)));
   }
   function pkHTML(p, btn) {
     return `<div class="pd-pk pl-${cls(plat(p))}"><h3>${esc(nome(p))}</h3><span>${btn}</span><p>${tagsHTML(p, true)} ${!p.comp && p.cid ? esc(p.cid) + ' · ' : ''}${refHTML(p)}${S.done[p.id] ? ' · conferido ' + esc(S.done[p.id]) : ''}</p><ul>${p.itens.map(i => `<li>${i.un}× ${esc(i.tit)}${i.var && i.var !== '-' ? ' (' + esc(i.var) + ')' : ''}</li>`).join('')}</ul></div>`;
@@ -479,6 +481,58 @@
     const a = filtra(base, true), n = k => a.filter(p => situacao(p) === k).length;
     $('pdPrazo').innerHTML = `<button type="button" class="chip${S.prz.length ? '' : ' on'}" data-prz="" aria-pressed="${!S.prz.length}">Todos <small>${a.length}</small></button>` + PRAZOS.filter(x => x[0] !== 'sem' || tem.has('sem')).map(([k, rot]) => `<button type="button" class="chip ${k}${S.prz.includes(k) ? ' on' : ''}" data-prz="${k}" aria-pressed="${S.prz.includes(k)}">${rot} <small>${n(k)}</small></button>`).join('');
   }
+
+  /* ---------- calendário: filtra pelo dia do prazo de envio ---------- */
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  let calAberto = false, calMes = ''; // calMes: "2027-01"; vazio = escolhe sozinho
+  const ddmm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const somaMes = (m, n) => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a, b - 1 + n, 1)).toISOString().slice(0, 7); };
+  // base: pacotes da aba (nas abas Faltam, Livros e Conferidos, todos os válidos, para o dia já conferido continuar marcado).
+  function calendario(base) {
+    const todos = [...new Set(S.pk.map(diaDe).filter(Boolean))].sort();
+    S.dias = S.dias.filter(d => todos.includes(d)).sort();
+    const n = S.dias.length;
+    $('pdDataTxt').textContent = !n ? 'todas' : n < 4 ? S.dias.map(ddmm).join(', ') : n + ' dias';
+    $('pdDataBtn').classList.toggle('on', n > 0);
+    $('pdDataBtn').setAttribute('aria-expanded', calAberto);
+    $('pdDataX').hidden = !n;
+    $('pdCal').hidden = !calAberto;
+    if (!calAberto) return;
+    const h = hoje(), porDia = new Map(), a = filtra(base, true);
+    for (const p of a) { const d = diaDe(p); if (!d) continue; const x = porDia.get(d) || {n: 0, falta: 0}; x.n++; if (!S.done[p.id]) x.falta++; porDia.set(d, x); }
+    const ds = [...porDia.keys()].sort();
+    if (!calMes) calMes = (S.dias[0] || ds.find(d => d >= h) || ds[ds.length - 1] || h).slice(0, 7);
+    const meses = [...todos, h].map(d => d.slice(0, 7)).sort(), [ano, mes] = calMes.split('-').map(Number);
+    const vazios = new Date(Date.UTC(ano, mes - 1, 1)).getUTCDay(), fim = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+    const cel = [];
+    for (let i = 1; i <= fim; i++) {
+      const d = calMes + '-' + String(i).padStart(2, '0'), x = porDia.get(d), on = S.dias.includes(d), pronto = x && !x.falta && S.tab !== 'can';
+      const diz = !x ? 'sem pedidos' : `${x.n} ${x.n > 1 ? 'pacotes' : 'pacote'}${S.tab === 'can' ? '' : pronto ? ', tudo conferido' : `, ${x.falta > 1 ? 'faltam' : 'falta'} ${x.falta}`}`;
+      cel.push(`<button type="button" class="pd-dia${x ? pronto ? ' tem pronto' : ' tem' : ''}${on ? ' on' : ''}${d === h ? ' hoje' : ''}" data-dia="${d}" aria-pressed="${on}" aria-label="${i} de ${MESES[mes - 1]}${d === h ? ' (hoje)' : ''}: ${diz}" title="${diz}"${x || on ? '' : ' disabled'}><b>${i}</b><small>${!x ? '' : pronto ? '✓' : S.tab === 'can' ? x.n : x.falta}</small></button>`);
+    }
+    const sem = a.filter(p => !diaDe(p)), de = [...new Set(sem.map(plat))].join(', ');
+    $('pdCal').innerHTML = `<div class="pd-cal-cab"><button type="button" class="sec" data-mes="-1" aria-label="Mês anterior"${calMes <= meses[0] ? ' disabled' : ''}>‹</button><b aria-live="polite">${MESES[mes - 1]} de ${ano}</b><button type="button" class="sec" data-mes="1" aria-label="Próximo mês"${calMes >= meses[meses.length - 1] ? ' disabled' : ''}>›</button></div>
+<div class="pd-cal-sem" aria-hidden="true">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<span>${x}</span>`).join('')}</div>
+<div class="pd-cal-dias">${'<span></span>'.repeat(vazios)}${cel.join('')}</div>
+<p class="pd-cal-leg">${S.tab === 'can' ? '<span class="tem">Com cancelados</span>' : '<span class="tem">Com pedidos (quantos faltam)</span><span class="pronto">Tudo conferido</span>'}<span>Sem pedidos</span></p>
+${sem.length ? `<p class="pd-cal-obs">${sem.length} ${sem.length > 1 ? 'pacotes' : 'pacote'} (${esc(de)}) sem data de envio no relatório: só ${sem.length > 1 ? 'aparecem' : 'aparece'} com "todas" as datas.</p>` : ''}
+<div class="acts"><button type="button" data-fecha>Pronto</button></div>`;
+  }
+  const fechaCal = () => { calAberto = false; tudo(); $('pdDataBtn').focus(); };
+  $('pdDataBtn').addEventListener('click', () => { calAberto = !calAberto; calMes = ''; tudo(); });
+  $('pdDataX').addEventListener('click', () => { S.dias = []; salva(); tudo(); $('pdDataBtn').focus(); });
+  $('pdCal').addEventListener('keydown', e => { if (e.key === 'Escape') fechaCal(); });
+  $('pdCal').addEventListener('click', e => {
+    const d = e.target.closest('[data-dia]')?.dataset.dia, m = e.target.closest('[data-mes]')?.dataset.mes;
+    if (e.target.closest('[data-fecha]')) return fechaCal();
+    if (m) { calMes = somaMes(calMes, +m); tudo(); $('pdCal').querySelector(`[data-mes="${m}"]`).focus(); }
+    if (!d) return;
+    S.dias = S.dias.includes(d) ? S.dias.filter(x => x !== d) : [...S.dias, d];
+    S.prz = []; // o dia vale no lugar de "Atrasados", "Vencem hoje"…
+    salva(); tudo();
+    $('pdCal').querySelector(`[data-dia="${d}"]`)?.focus();
+  });
+
   let diaTela = '';
   function tudo() {
     diaTela = hoje();
@@ -494,6 +548,7 @@
     sel.innerHTML = '<option value="">Todas as entregas</option>' + fs.map(f => `<option>${esc(f)}</option>`).join(''); sel.value = fs.includes(cur) ? cur : '';
 
     const val = S.pk.filter(p => !p.can), ok = val.filter(p => S.done[p.id]), falta = val.filter(p => !S.done[p.id]), can = S.pk.filter(p => p.can);
+    calendario(S.tab === 'can' ? can : val);
     filtroPrazo({ok, can}[S.tab] || falta);
     const nLiv = new Set(filtra(falta).flatMap(p => p.itens.map(i => i.sku || i.tit))).size;
     const qt = {falta: filtra(falta).length, livros: nLiv, ok: filtra(ok).length, can: filtra(can).length};
@@ -504,7 +559,7 @@
     });
 
     let h;
-    if (S.tab === 'falta') h = porPlat(filtra(falta), p => pkHTML(p, `<button class="pd-sm" data-ok="${esc(p.id)}" type="button">Conferir</button>`), 'Nada faltando aqui.', true);
+    if (S.tab === 'falta') h = porPlat(filtra(falta), p => pkHTML(p, `<button class="pd-sm" data-ok="${esc(p.id)}" type="button">Conferir</button>`), S.dias.length ? 'Nada faltando para essa data.' : 'Nada faltando aqui.', true);
     else if (S.tab === 'ok') h = porPlat(filtra(ok).sort((x, y) => String(S.done[y.id]).localeCompare(String(S.done[x.id]))), p => pkHTML(p, `<button class="sec pd-sm" data-un2="${esc(p.id)}" type="button">Desfazer</button>`), 'Nenhum pacote conferido ainda.');
     else if (S.tab === 'can') h = porPlat(filtra(can), p => pkHTML(p, ''), 'Nenhum cancelado.');
     else {
@@ -523,6 +578,7 @@
   $('pdPrazo').addEventListener('click', e => {
     const b = e.target.closest('[data-prz]'); if (!b) return;
     const k = b.dataset.prz;
+    S.dias = [];
     S.prz = !k ? [] : S.prz.includes(k) ? S.prz.filter(x => x !== k) : [...S.prz, k];
     salva(); tudo();
     $('pdPrazo').querySelector(`[data-prz="${k}"]`)?.focus();
